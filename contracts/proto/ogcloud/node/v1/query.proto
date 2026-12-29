@@ -2,8 +2,11 @@ syntax = "proto3";
 
 package ogcloud.node.v1;
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "ogcloud/events/v1/common.proto";
+import "ogcloud/events/v1/moderation.proto";
+import "ogcloud/events/v1/punishment.proto";
 
 option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.node.v1";
@@ -60,6 +63,8 @@ message PlayerLocation {
   string player_name = 2;
   string proxy_id = 3;
   string server_id = 4;
+  // Offline for everybody but holders of ogcloud.mod.vanish (D-0363).
+  bool hidden = 5;
 }
 
 message GetPlayerProfileRequest {
@@ -70,7 +75,7 @@ message GetPlayerProfileResponse {
   PlayerProfile profile = 1;
 }
 
-// What a node needs to apply a player's rank: permissions, chat and tablist display.
+// What a node needs to apply a player's rank (permissions, chat and tablist display) and what they may not do.
 message PlayerProfile {
   string player_uuid = 1;
   string player_name = 2;
@@ -79,6 +84,16 @@ message PlayerProfile {
   google.protobuf.Timestamp rank_expires_at = 4;
   // Read-model version; nodes ignore older updates.
   uint64 version = 5;
+  // The mute and the ban that end last, if any runs (D-0364). They run out by themselves.
+  ogcloud.events.v1.Punishment mute = 6;
+  ogcloud.events.v1.Punishment ban = 7;
+  // A moderator who does not want to read of new reports in the chat (D-0363).
+  bool report_notices_off = 8;
+  // Only holders of ogcloud.mod.vanish see them, as long as they hold it themselves (D-0363).
+  bool hidden = 9;
+  // Told to a game server on which OgCloud does not see the player (yet): only until when they are muted, not why or by
+  // whom, and nothing of whether they hide. A server they have just come to asks again.
+  bool elsewhere = 10;
 }
 
 message GetPermissionGroupRequest {
@@ -166,6 +181,98 @@ message NpcTransfer {
   ogcloud.events.v1.RoutingStrategy routing_strategy = 2;
 }
 
+message ListPortalsRequest {
+  string group_id = 1;
+}
+
+// Also the portals-by-group read model (D-0361).
+message ListPortalsResponse {
+  repeated Portal portals = 1;
+}
+
+// A portal that moves players to a group; the nodes draw it, the world's blocks stay as they are (D-0361).
+message Portal {
+  string portal_id = 1;
+  string group_id = 2;
+  string name = 3;
+  PortalPlace place = 4;
+  PortalTarget target = 5;
+}
+
+// The block a portal is made of and how it lies.
+enum PortalKind {
+  PORTAL_KIND_UNSPECIFIED = 0;
+  // A nether portal along the x axis.
+  PORTAL_KIND_NETHER_X = 1;
+  PORTAL_KIND_NETHER_Z = 2;
+  // An end portal, always flat.
+  PORTAL_KIND_END = 3;
+}
+
+message PortalPlace {
+  PortalKind kind = 1;
+  string world = 2;
+  // The block with its lowest coordinates.
+  int32 x = 3;
+  int32 y = 4;
+  int32 z = 5;
+  // '#' for a block of portal, '.' for none; the top row first, or the northernmost of a flat one.
+  repeated string rows = 6;
+}
+
+message PortalTarget {
+  string group_id = 1;
+  ogcloud.events.v1.RoutingStrategy routing_strategy = 2;
+}
+
+// A portal update naming only what changes, as NpcPatch; fields left unset keep their stored values.
+message PortalPatch {
+  string portal_id = 1;
+  optional string name = 2;
+  PortalPlace place = 3;
+  PortalTarget target = 4;
+}
+
+message ListChatRulesRequest {}
+
+// Also the chat-rule-list read model: the rules that are on (D-0366).
+message ListChatRulesResponse {
+  repeated ChatRule rules = 1;
+}
+
+// What nobody may write; backends hold back what matches.
+message ChatRule {
+  string rule_id = 1;
+  // The gateway wants to hear of what it held back.
+  bool punishes = 2;
+  oneof check {
+    WordCheck words = 3;
+    LinkCheck links = 4;
+    RepeatCheck repeats = 5;
+    CapitalsCheck capitals = 6;
+  }
+}
+
+message WordCheck {
+  repeated string words = 1;
+}
+
+message LinkCheck {
+  // Addresses that may be written, with whatever is below them.
+  repeated string allowed = 1;
+}
+
+message RepeatCheck {
+  // For how long nobody may say the same again.
+  uint32 seconds = 1;
+}
+
+message CapitalsCheck {
+  uint32 percent = 1;
+  // Messages with fewer letters pass.
+  uint32 letters = 2;
+}
+
 message ListGroupsRequest {}
 
 // Also the group-list read model, which the controller keeps current (D-0132).
@@ -198,4 +305,70 @@ message ListPlayersRequest {
 
 message ListPlayersResponse {
   repeated PlayerLocation players = 1;
+}
+
+message ListPunishmentTemplatesRequest {}
+
+// Also the punishment-template-list read model, which the controller keeps current (D-0364).
+message ListPunishmentTemplatesResponse {
+  repeated PunishmentTemplate templates = 1;
+}
+
+message PunishmentTemplate {
+  string template_id = 1;
+  // Also the reason players read.
+  string name = 2;
+  ogcloud.events.v1.PunishmentKind kind = 3;
+  // How long it lasts each time, the last one also every time after; none for kicks.
+  repeated PunishmentStep steps = 4;
+}
+
+message PunishmentStep {
+  // Unset when it never ends.
+  google.protobuf.Duration duration = 1;
+}
+
+message GetPunishmentsRequest {
+  // Also one who is offline.
+  string player_name = 1;
+  // Who asks, and learns of no case about themselves; empty for the console.
+  string acting_player_uuid = 2;
+}
+
+message GetPunishmentsResponse {
+  // As the player writes it.
+  string player_name = 1;
+  repeated ogcloud.events.v1.Punishment punishments = 2;
+  repeated PlayerNote notes = 3;
+  // Those about the player, the newest first.
+  repeated ogcloud.events.v1.CaseInfo cases = 4;
+  // Others from the same address, where one of the two is banned (D-0365); who joined last comes first.
+  repeated SecondAccount second_accounts = 5;
+}
+
+message SecondAccount {
+  string player_name = 1;
+  google.protobuf.Timestamp joined_at = 2;
+  // What keeps them out now, if anything does.
+  ogcloud.events.v1.Punishment ban = 3;
+}
+
+// What a moderator wrote about a player for the others (D-0363).
+message PlayerNote {
+  string text = 1;
+  google.protobuf.Timestamp written_at = 2;
+  // Empty once they were erased.
+  string moderator = 3;
+}
+
+message ListCasesRequest {
+  // The moderator who asks.
+  string acting_player_uuid = 1;
+}
+
+message ListCasesResponse {
+  // Their own first, then those nobody works on, each with the oldest first; as many as one can read in the chat.
+  repeated ogcloud.events.v1.CaseInfo cases = 1;
+  // How many there are beside these.
+  uint32 more = 2;
 }

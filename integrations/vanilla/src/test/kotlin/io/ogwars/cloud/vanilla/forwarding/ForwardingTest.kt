@@ -19,6 +19,7 @@ class ForwardingTest {
     private val uuid = UUID.fromString("0192d2c1-0000-7000-8000-0000000000aa")
     private val skin = """{"name":"textures","value":"abc","signature":"sig"}"""
     private val warnings = mutableListOf<String>()
+    private val arriving = mutableListOf<ForwardedLogin>()
     private val refusal = Component.literal("Join through the network's address.")
     private val gate =
         HandshakeGate(
@@ -26,6 +27,7 @@ class ForwardingTest {
                 "known\n"
             },
             refusal,
+            arriving::add,
             warnings::add,
         )
     private val proxy = InetSocketAddress("10.42.0.7", 41234)
@@ -41,12 +43,14 @@ class ForwardingTest {
         forwarded.login.uuid shouldBe uuid
         forwarded.address shouldBe InetSocketAddress("203.0.113.9", 41234)
         warnings shouldBe emptyList()
+        arriving.map { it.uuid } shouldBe listOf(uuid)
     }
 
     @Test
     fun `an unknown token is refused with the network's text and logged`() {
         gate.check(handshake("forged"), proxy).shouldBeInstanceOf<HandshakeOutcome.Refused>().reason shouldBe refusal
         warnings.single().startsWith("Refused a handshake from /10.42.0.7:41234") shouldBe true
+        arriving shouldBe emptyList()
     }
 
     @Test

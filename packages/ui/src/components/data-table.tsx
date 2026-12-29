@@ -49,7 +49,7 @@ export const tableFeatureSet = tableFeatures({
 export const columnsFor = <T extends RowData>() =>
   createColumnHelper<typeof tableFeatureSet, T>();
 
-type Columns<T extends RowData> = ReturnType<
+export type Columns<T extends RowData> = ReturnType<
   ReturnType<typeof columnsFor<T>>["columns"]
 >;
 

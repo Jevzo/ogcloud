@@ -28,6 +28,7 @@ sealed interface HandshakeOutcome {
 class HandshakeGate(
     private val tokens: ForwardingTokens,
     private val refusal: Component,
+    private val arriving: (ForwardedLogin) -> Unit,
     private val warn: (String) -> Unit,
 ) {
     fun check(
@@ -36,6 +37,7 @@ class HandshakeGate(
     ): HandshakeOutcome =
         when (val verdict = tokens.check(host)) {
             is HandshakeVerdict.Accepted -> {
+                arriving(verdict.login)
                 val port = (remote as? InetSocketAddress)?.port ?: 0
                 // A literal, so a forwarded address never causes a DNS lookup.
                 HandshakeOutcome.Forwarded(

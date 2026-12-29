@@ -3,6 +3,8 @@ syntax = "proto3";
 package ogcloud.node.v1;
 
 import "google/protobuf/duration.proto";
+import "ogcloud/events/v1/moderation.proto";
+import "ogcloud/events/v1/punishment.proto";
 
 option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.node.v1";
@@ -26,4 +28,74 @@ message RankChange {
   string permission_group_id = 2;
   // Unset for a permanent rank.
   google.protobuf.Duration duration = 3;
+}
+
+// Needs ogcloud.mod.mute, .kick or .ban (D-0364). The API picks the length of a template's punishment, refuses protected
+// players and tells the admin with an AdminOutcome.
+message PunishmentOrder {
+  // Also one who is offline.
+  string player_name = 1;
+  oneof sentence {
+    // A template by its name.
+    string template_name = 2;
+    CustomPunishment custom = 3;
+  }
+}
+
+// Needs ogcloud.mod.custom too.
+message CustomPunishment {
+  ogcloud.events.v1.PunishmentKind kind = 1;
+  string reason = 2;
+  // Unset for one that never ends, and for kicks.
+  google.protobuf.Duration duration = 3;
+}
+
+// Ends every mute or ban of the player that still runs; needs ogcloud.mod.lift.
+message PunishmentLift {
+  string player_name = 1;
+  ogcloud.events.v1.PunishmentKind kind = 2;
+}
+
+// A player tells the team about another one, for a reason the owner configured (D-0363). Everybody may.
+message PlayerReport {
+  // Whoever was online within the last hour.
+  string player_name = 1;
+  string reason = 2;
+}
+
+// A moderator works on a case; needs ogcloud.mod.reports.
+message CaseCommand {
+  uint64 number = 1;
+  oneof command {
+    bool take = 2;
+    // Gives it back, so somebody else can take it.
+    bool release = 3;
+    // Another moderator who is online, by name.
+    string assign_to = 4;
+    ogcloud.events.v1.CaseOutcome close = 5;
+    // Brings the moderator beside the player, hidden; needs ogcloud.mod.vanish too.
+    bool join = 6;
+  }
+}
+
+// Hides the moderator from everybody but the team, or shows them again; needs ogcloud.mod.vanish.
+message HidingChange {
+  bool hidden = 1;
+}
+
+// Whether new reports show in the moderator's chat; needs ogcloud.mod.reports.
+message ReportNotices {
+  bool shown = 1;
+}
+
+// What a plugin asks for (D-0364), a backend's only about players on it. What the API decides after the gateway took it
+// is told to nobody.
+message PluginModeration {
+  string player_uuid = 1;
+  oneof request {
+    // Punishes by the template of this name, but nobody who is protected.
+    string punish_template = 2;
+    // Tells the team, for a reason in the plugin's own words.
+    string report_reason = 3;
+  }
 }

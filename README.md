@@ -17,14 +17,14 @@
 
 <p align="center">
   <a href="https://github.com/Jevzo/ogcloud/releases"><img alt="Newest release" src="https://img.shields.io/github/v/release/Jevzo/ogcloud?include_prereleases&filter=v2.*&label=release"></a>
-  <a href="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml?query=branch%3Av2"><img alt="CI on v2" src="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml/badge.svg?branch=v2"></a>
-  <a href="https://github.com/Jevzo/ogcloud/actions/workflows/heavy.yml?query=branch%3Av2"><img alt="Heavy tests on v2" src="https://github.com/Jevzo/ogcloud/actions/workflows/heavy.yml/badge.svg?branch=v2"></a>
+  <a href="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI on main" src="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Jevzo/ogcloud/actions/workflows/heavy.yml?query=branch%3Amain"><img alt="Heavy tests on main" src="https://github.com/Jevzo/ogcloud/actions/workflows/heavy.yml/badge.svg?branch=main"></a>
   <a href="https://discord.gg/pE9gCBm822"><img alt="Join the Discord" src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white"></a>
 </p>
 
-> **Status: alpha.** OgCloud 2 is a rewrite from scratch on the `v2` branch, released as `2.0.0-alpha.N`. A public
-> test network runs on it, but expect changes until 2.0. OgCloud 1.x stays on `main` until then and gets no further updates.
-> [What is done and what is coming](#progress) is listed below.
+> **OgCloud 2 is written from scratch** and replaces 1.x, which gets no further updates and stays on the branch `v1`.
+> [Moving from 1.x](https://docs.ogcloud.dev/install/moving-from-1x/) says what you can bring along, and
+> [what is done and what is coming](#progress) is listed below.
 
 Questions, ideas or trouble with an install? Come to the [Discord](https://discord.gg/pE9gCBm822).
 
@@ -47,6 +47,13 @@ Questions, ideas or trouble with an install? Come to the [Discord](https://disco
   one.
 - Ranks with prefixes, gradients, permissions and an end date, shown in chat, tablist and nametags.
 - NPCs that send players to a group, with live player counts, set up in the dashboard or in game.
+- Nether and end portals of any shape that take players to a group, painted in game block by block. `/hub` brings
+  everybody back.
+- Mutes, kicks and bans by templates that last longer each time, or for a reason and a length of your own, in game and in
+  the dashboard.
+- Reports with `/report` become cases with the chat before them, pictures and videos, which one moderator at a time works
+  on, in game or in the dashboard.
+- A chat filter for words, links, repetitions and shouting, which can punish whoever keeps trying.
 - Maintenance for the whole network or a single group.
 
 **Running it**
@@ -89,7 +96,7 @@ You need Docker with about 6 CPUs and 14 GB of memory to spare, and [mise](https
 other tool in its pinned version.
 
 ```sh
-git clone -b v2 https://github.com/Jevzo/ogcloud.git && cd ogcloud
+git clone https://github.com/Jevzo/ogcloud.git && cd ogcloud
 mise install
 mise run dev         # OgCloud on minikube, rebuilt while you work
 ```
@@ -132,8 +139,8 @@ server.transferPlayerToGroup(player.getUniqueId(), "lobby", RoutingStrategy.LEAS
 server.getLiveChannels().subscribe("party", message -> handle(message.payload()));
 ```
 
-[The docs](https://docs.ogcloud.dev/plugins/set-up/) show how to get it and what it can do. It comes to Maven Central as
-`io.ogwars.cloud:ogcloud-sdk` with 2.0; until then you build it yourself.
+It is on Maven Central as `io.ogwars.cloud:ogcloud-sdk`. [The docs](https://docs.ogcloud.dev/plugins/set-up/) show what it
+can do, with a page for [every class and method](https://docs.ogcloud.dev/sdk/).
 
 ## Progress
 
@@ -149,14 +156,13 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [x] [Website](https://ogcloud.dev) with a small network to play with
 - [x] [Demo](https://demo.ogcloud.dev) of the dashboard with made-up players, open to everybody
 - [x] [Documentation](https://docs.ogcloud.dev): installing, running, the dashboard, plugins, every API call, and moving from 1.x
-
-**In progress**
-- [ ] Bedrock with a real device and Xbox sign-in
-
-**Coming next**
-- [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
+- [x] Nether and end portals that take players to another group, and `/hub`
+- [x] Moderation: mutes, kicks and bans, reports that become cases, joining a reported player unseen, pictures and videos on
+  cases, hints at second accounts, a chat filter, and the SDK's part for plugins
+- [x] **2.0**, which replaces 1.x, with the SDK on Maven Central
 
 **Later**
+- [ ] Bedrock with a real device and Xbox sign-in
 - [ ] The first live install on Hetzner: built and checked offline, paused to save costs
 - [ ] Minecraft 26.4, once Paper, Folia and NeoForge have stable builds for it
 - [ ] Discord bot
@@ -191,5 +197,8 @@ mise run gen             # regenerate code from contracts/
 OgCloud is licensed under the [OgCloud License v1.1](LICENSE): run your own servers and network with it and earn from
 your players, but do not sell OgCloud or offer it as a hosting service. The SDK, the public APIs and the generated clients
 are under [MIT](LICENSE-MIT).
+
+Whatever OgCloud hands out names the software of others in it, with the licences: every image in `/licenses`, the desktop app
+in its `licenses` folder, the websites and the dashboard at `/third-party.txt`.
 
 OgCloud is not affiliated with Mojang or Microsoft.

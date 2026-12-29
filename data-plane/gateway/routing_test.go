@@ -87,6 +87,15 @@ func recipients(got map[string][]*nodev1.SessionResponse) []string {
 	return names
 }
 
+// beside takes the player beside another one, hidden.
+func beside(serverID string) *eventsv1.TransferRequested {
+	return &eventsv1.TransferRequested{
+		Subject:       &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: playerUUID},
+		Destination:   &eventsv1.TransferRequested_ServerId{ServerId: serverID},
+		HiddenArrival: &eventsv1.HiddenArrival{BesidePlayerUuid: visitorUUID, ProfileVersion: 4},
+	}
+}
+
 func TestEachRecordReachesOnlyTheSessionsThatNeedIt(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -104,6 +113,10 @@ func TestEachRecordReachesOnlyTheSessionsThatNeedIt(t *testing.T) {
 			[]string{"lobby-1", "proxy-1", "proxy-2"}},
 		{"npc", kafkatopics.NodeBroadcast, &eventsv1.NodeBroadcast{Update: &eventsv1.NodeBroadcast_Npc{Npc: &eventsv1.NpcUpdated{GroupId: "bedwars"}}},
 			[]string{"bedwars-1"}},
+		{"portals", kafkatopics.NodeBroadcast, &eventsv1.NodeBroadcast{Update: &eventsv1.NodeBroadcast_Portals{Portals: &eventsv1.PortalsUpdated{GroupId: "bedwars"}}},
+			[]string{"bedwars-1"}},
+		{"chat rules", kafkatopics.NodeBroadcast, &eventsv1.NodeBroadcast{Update: &eventsv1.NodeBroadcast_ChatRules{ChatRules: &eventsv1.ChatRulesUpdated{}}},
+			[]string{"bedwars-1", "lobby-1"}},
 		{"player permissions", kafkatopics.NodeBroadcast, &eventsv1.NodeBroadcast{Update: &eventsv1.NodeBroadcast_PlayerPermissions{PlayerPermissions: &eventsv1.PlayerPermissionsUpdated{PlayerUuid: playerUUID}}},
 			[]string{"lobby-1", "proxy-1"}},
 		{"offline player's permissions", kafkatopics.NodeBroadcast, &eventsv1.NodeBroadcast{Update: &eventsv1.NodeBroadcast_PlayerPermissions{PlayerPermissions: &eventsv1.PlayerPermissionsUpdated{PlayerUuid: "nobody"}}},
@@ -116,6 +129,8 @@ func TestEachRecordReachesOnlyTheSessionsThatNeedIt(t *testing.T) {
 			[]string{"proxy-1", "proxy-2"}},
 		{"player transfer", kafkatopics.PlayerTransfer, &eventsv1.TransferRequested{Subject: &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: playerUUID}},
 			[]string{"proxy-1"}},
+		{"moderator to another server", kafkatopics.PlayerTransfer, beside("bedwars-1"), []string{"proxy-1"}},
+		{"moderator to somebody on their own server", kafkatopics.PlayerTransfer, beside("lobby-1"), []string{"lobby-1"}},
 		{"server transfer", kafkatopics.PlayerTransfer, &eventsv1.TransferRequested{Subject: &eventsv1.TransferRequested_FromServerId{FromServerId: "lobby-1"}},
 			[]string{"proxy-1", "proxy-2"}},
 		// The player's session names proxy-1, where they logged in again.
@@ -125,6 +140,11 @@ func TestEachRecordReachesOnlyTheSessionsThatNeedIt(t *testing.T) {
 			nil},
 		{"link code", kafkatopics.AccountLink, &eventsv1.LinkCodeIssued{PlayerUuid: playerUUID, Code: "123456"},
 			[]string{"proxy-1"}},
+		{"admin outcome", kafkatopics.AdminOutcome, &eventsv1.AdminOutcome{PlayerUuid: playerUUID, SubjectName: "Steve"},
+			[]string{"proxy-1"}},
+		{"news about a case", kafkatopics.CaseChanged, &eventsv1.CaseChanged{News: &eventsv1.CaseChanged_Freed{Freed: &eventsv1.CaseFreed{}}},
+			[]string{"proxy-1", "proxy-2"}},
+		{"a case that changed without news", kafkatopics.CaseChanged, &eventsv1.CaseChanged{CaseId: "x"}, nil},
 		{"template push", kafkatopics.ServerCommand, &eventsv1.ServerCommand{ServerId: "lobby-1", Command: &eventsv1.ServerCommand_PushTemplate{PushTemplate: &eventsv1.PushTemplate{}}},
 			[]string{"agent"}},
 		{"other server commands", kafkatopics.ServerCommand, &eventsv1.ServerCommand{ServerId: "lobby-1", Command: &eventsv1.ServerCommand_Stop{Stop: &eventsv1.StopServer{}}},

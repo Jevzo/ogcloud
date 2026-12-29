@@ -1,0 +1,7 @@
+# Where the pictures and videos on moderation cases live in object storage (D-0363): <prefix><case>/<file>, both UUIDs.
+# Regenerate with `mise run gen` after editing.
+object: CaseFileObjects
+doc: The object-storage layout of files on cases.
+constants:
+  - name: prefix
+    value: case-files/

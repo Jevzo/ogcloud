@@ -6,7 +6,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use crate::support::{CODE, FakeNetwork, FakeVault, Fault, browse, signs_in};
+use crate::support::{CASES, CODE, FakeNetwork, FakeVault, Fault, browse, signs_in};
 use ogcloud_desktop::{
     api::Api,
     auth::Session,
@@ -137,6 +137,48 @@ async fn events_bring_news_and_a_fresh_look() {
         })
     );
     assert_eq!(watcher.hears().await, online(6, &["NO_LEADER"]));
+}
+
+#[tokio::test]
+async fn cases_are_counted_first_and_with_each_change() {
+    let network = FakeNetwork::start().await;
+    network.has_cases(1);
+    let mut watcher = Watcher::signed_in(&network);
+    watcher.hears_until(&News::Cases(1)).await;
+
+    network.has_cases(2);
+    for _ in 0..3 {
+        network.sends("case", &json!({ "caseId": NETWORK }));
+    }
+    watcher.hears_until(&News::Cases(2)).await;
+}
+
+#[tokio::test]
+async fn cases_that_cannot_be_counted_lose_no_network() {
+    let network = FakeNetwork::start().await;
+    network.counts(5, &[]);
+    network.has_cases(1);
+    network.knows("before");
+    let vault = FakeVault::holding(NETWORK, "before");
+    let mut watcher = Watcher::new(&network, vault, SOON);
+    watcher.hears_until(&News::Cases(1)).await;
+
+    network.cannot_count_cases();
+    network.sends("case", &json!({ "caseId": NETWORK }));
+    let counted = || {
+        network
+            .asked()
+            .iter()
+            .filter(|asked| *asked == CASES)
+            .count()
+    };
+    let before = counted();
+    while counted() < before + 2 {
+        assert_eq!(watcher.hears().await, online(5, &[]));
+    }
+
+    network.has_cases(3);
+    watcher.hears_until(&News::Cases(3)).await;
 }
 
 #[tokio::test]

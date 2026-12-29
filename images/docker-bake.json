@@ -23,12 +23,16 @@
   "target": {
     "fabric-26_3": {
       "context": "images/server",
+      "contexts": {
+        "artifacts": "build/images"
+      },
       "target": "fabric",
       "args": {
         "JVM_FLAGS": "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1",
         "LOADER_VERSION": "0.20.1",
         "MINECRAFT_VERSION": "26.3",
         "SERVER_LICENSE": "Apache-2.0",
+        "SERVER_NAME": "Fabric",
         "SERVER_SHA256": "156f5daf48d3a50157c79259cb5221ccb775a19ce7ccfb2ebc4c4284e2715f71",
         "SERVER_SOURCE": "https://github.com/FabricMC/fabric-loader/tree/0.20.1",
         "SERVER_URL": "https://maven.fabricmc.net/net/fabricmc/fabric-installer/2.0.1/fabric-installer-2.0.1.jar"
@@ -39,13 +43,18 @@
     },
     "folia-26_3": {
       "context": "images/server",
+      "contexts": {
+        "artifacts": "build/images"
+      },
       "target": "paper",
       "args": {
         "JVM_FLAGS": "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1",
         "SERVER_LICENSE": "GPL-3.0",
+        "SERVER_NAME": "Folia",
         "SERVER_SHA256": "c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e",
         "SERVER_SOURCE": "https://github.com/PaperMC/Folia/commit/78a3f6279967dbc6dc26f7683e29ab7c35106861",
-        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e/folia-26.3-31.jar"
+        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e/folia-26.3-31.jar",
+        "SERVER_VERSION": "26.3"
       },
       "tags": [
         "${REGISTRY}/folia:26.3-${VERSION}"
@@ -53,12 +62,17 @@
     },
     "geyser": {
       "context": "images/server",
+      "contexts": {
+        "artifacts": "build/images"
+      },
       "target": "geyser",
       "args": {
         "SERVER_LICENSE": "MIT",
-        "SERVER_SHA256": "4bf5b58ff1b56508c1df0059f2954d31611305d7f7ca622cbb28bc578206c2be",
-        "SERVER_SOURCE": "https://github.com/GeyserMC/Geyser/commit/c1372cfba503766264a34f7a87c8576973e93f49",
-        "SERVER_URL": "https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1354/downloads/standalone"
+        "SERVER_NAME": "Geyser",
+        "SERVER_SHA256": "a1204ad80cec054f1d7f0f11ce82a6850119529d914c9566c1dc5aa8d0cc7f09",
+        "SERVER_SOURCE": "https://github.com/GeyserMC/Geyser/commit/d34130ba123c4a6e9a3b7bde2c8180faf1b56f7e",
+        "SERVER_URL": "https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1358/downloads/standalone",
+        "SERVER_VERSION": "2.13.0"
       },
       "tags": [
         "${REGISTRY}/geyser:${VERSION}"
@@ -66,6 +80,9 @@
     },
     "neoforge-26_3": {
       "context": "images/server",
+      "contexts": {
+        "artifacts": "build/images"
+      },
       "target": "neoforge",
       "args": {
         "JVM_FLAGS": "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1",
@@ -74,6 +91,7 @@
         "MINECRAFT_SERVER_URL": "https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar",
         "MINECRAFT_VERSION": "26.3",
         "SERVER_LICENSE": "LGPL-2.1",
+        "SERVER_NAME": "NeoForge",
         "SERVER_SHA256": "59c2e0cc29382afba2935f8314e42d5f4ce8b22b361a7ed27a15cedcd21a7309",
         "SERVER_SOURCE": "https://github.com/neoforged/NeoForge/tree/26.3.0.119",
         "SERVER_URL": "https://maven.neoforged.net/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar"
@@ -84,13 +102,18 @@
     },
     "pandaspigot-1_8_8": {
       "context": "images/server",
+      "contexts": {
+        "artifacts": "build/images"
+      },
       "target": "pandaspigot",
       "args": {
         "JVM_FLAGS": "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1",
         "SERVER_LICENSE": "GPL-3.0",
+        "SERVER_NAME": "PandaSpigot",
         "SERVER_SHA256": "8cd89465614fa69cb6ce267a85a8f870af2b14224c51732b884f901dd1922794",
         "SERVER_SOURCE": "https://github.com/hpfxd/PandaSpigot/commit/4223d9a7a16b6dad73bdf282033b02ecffdbfb66",
-        "SERVER_URL": "https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/228/downloads/paperclip"
+        "SERVER_URL": "https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/228/downloads/paperclip",
+        "SERVER_VERSION": "1.8.8"
       },
       "tags": [
         "${REGISTRY}/pandaspigot:1.8.8-${VERSION}"
@@ -98,13 +121,18 @@
     },
     "paper-26_3": {
       "context": "images/server",
+      "contexts": {
+        "artifacts": "build/images"
+      },
       "target": "paper",
       "args": {
         "JVM_FLAGS": "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1",
         "SERVER_LICENSE": "GPL-3.0",
+        "SERVER_NAME": "Paper",
         "SERVER_SHA256": "4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80",
         "SERVER_SOURCE": "https://github.com/PaperMC/Paper/commit/3ea487e49eb132f29170873cde9bf5816a4dfda3",
-        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80/paper-26.3-278.jar"
+        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80/paper-26.3-278.jar",
+        "SERVER_VERSION": "26.3"
       },
       "tags": [
         "${REGISTRY}/paper:26.3-${VERSION}"
@@ -112,13 +140,18 @@
     },
     "velocity": {
       "context": "images/server",
+      "contexts": {
+        "artifacts": "build/images"
+      },
       "target": "velocity",
       "args": {
         "JVM_FLAGS": "-XX:InitialRAMPercentage=50 -XX:MaxRAMPercentage=50 -XX:+UseG1GC -XX:G1HeapRegionSize=4M -XX:+UnlockExperimentalVMOptions -XX:+ParallelRefProcEnabled -XX:+PerfDisableSharedMem",
         "SERVER_LICENSE": "GPL-3.0",
+        "SERVER_NAME": "Velocity",
         "SERVER_SHA256": "b42e65870c967e066c4ec464fcebfa115658facb676e0cce6077116b094e0b78",
         "SERVER_SOURCE": "https://github.com/PaperMC/Velocity/commit/5138b837334144ed45e0584ac96f87c174b7883d",
-        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/b42e65870c967e066c4ec464fcebfa115658facb676e0cce6077116b094e0b78/velocity-4.4.1-1.jar"
+        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/b42e65870c967e066c4ec464fcebfa115658facb676e0cce6077116b094e0b78/velocity-4.4.1-1.jar",
+        "SERVER_VERSION": "4.4.1"
       },
       "tags": [
         "${REGISTRY}/velocity:4.4.1-${VERSION}"

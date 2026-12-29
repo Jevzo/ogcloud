@@ -35,8 +35,8 @@
         "sort": 1,
         "hide": 0,
         "current": {
-          "text": ["ogcloud", "ogcloud-servers"],
-          "value": ["ogcloud", "ogcloud-servers"]
+          "text": ["ogcloud", "ogcloud-edge", "ogcloud-servers"],
+          "value": ["ogcloud", "ogcloud-edge", "ogcloud-servers"]
         }
       },
       {

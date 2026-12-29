@@ -20,11 +20,25 @@ import type {
 
 import type {
   AlertEvent,
+  AssignCaseRequest,
+  AssigneeView,
+  CaseCommentView,
+  CaseCounts,
+  CaseDetailsView,
+  CaseEvent,
+  CaseFileView,
+  CaseView,
   ChangePasswordRequest,
+  ChatRuleView,
+  CloseCaseRequest,
   ConsoleCommandRequest,
+  CreateCaseCommentRequest,
+  CreateChatRuleRequest,
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
+  CreatePlayerNoteRequest,
+  CreatePunishmentTemplateRequest,
   CreateRoleRequest,
   CreateUserRequest,
   CurrentPasswordRequest,
@@ -33,6 +47,7 @@ import type {
   ImageView,
   JobEvent,
   JobView,
+  LiftRequest,
   LoadHistoryView,
   LoginState,
   LoginView,
@@ -40,6 +55,8 @@ import type {
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
+  ModerationSettingsView,
+  ModeratorView,
   ModrinthImportRequest,
   NetworkSettingsView,
   NpcSettings,
@@ -48,9 +65,11 @@ import type {
   OAuthClientView,
   OverviewView,
   PageAuditEntryView,
+  PageCaseView,
   PageJobView,
   PageOnlinePlayerView,
   PagePlayerView,
+  PagePunishmentView,
   PageScalingLogView,
   PageUserView,
   PasskeyRename,
@@ -58,16 +77,24 @@ import type {
   PasswordRequest,
   PermissionGroupView,
   PlayerExport,
+  PlayerNoteView,
   PlayerView,
+  PortalView,
   PromoteRequest,
+  PunishRequest,
+  PunishmentChoiceView,
+  PunishmentTemplateView,
+  PunishmentView,
   RankView,
   RequestServerRequest,
   RequestedServer,
   RestartRequest,
   RoleView,
+  RulePunishmentSettings,
   RuntimeProfileView,
   ScalingEvent,
   SearchResult,
+  SecondAccountView,
   ServerEvent,
   ServerView,
   ServerVitalsView,
@@ -75,6 +102,7 @@ import type {
   SetRankRequest,
   SetupRequest,
   SetupStatus,
+  ShortenRequest,
   SignInRulesView,
   SkinView,
   TemplateVersionView,
@@ -86,12 +114,19 @@ import type {
   TotpEnrollment,
   TotpSetup,
   TransferActionView,
+  TransferAllRequest,
   TransferRequest,
+  TryChatRuleRequest,
+  TryChatRuleView,
+  UpdateChatRuleRequest,
   UpdateGroupRequest,
+  UpdateModerationSettingsRequest,
   UpdateNetworkSettingsRequest,
   UpdateNpcRequest,
   UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
+  UpdatePortalRequest,
+  UpdatePunishmentTemplateRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
   UserExport,
@@ -108,6 +143,18 @@ export const getSignInRuleGetResponseMock = (overrideResponse: Partial<Extract<S
 export const getSignInRuleUpdateResponseMock = (overrideResponse: Partial<Extract<SignInRulesView, object>> = {}): SignInRulesView => ({requireMinecraftLink: faker.datatype.boolean(), ...overrideResponse})
 
 export const getRoleUpdateResponseMock = (overrideResponse: Partial<Extract<RoleView, object>> = {}): RoleView => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), builtIn: faker.datatype.boolean(), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), version: faker.number.int(), ...overrideResponse})
+
+export const getPunishmentShortenResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getPunishmentShortenResponseMock = (overrideResponse: Partial<Extract<PunishmentView, object>> = {}): PunishmentView => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPunishmentShortenResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), caseId: faker.helpers.arrayElement([faker.string.uuid(), null]), ...overrideResponse})
+
+export const getPunishmentTemplateGetResponseMock = (overrideResponse: Partial<Extract<PunishmentTemplateView, object>> = {}): PunishmentTemplateView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 3155760000}), null])}))}, version: faker.number.int(), ...overrideResponse})
+
+export const getPunishmentTemplateUpdateResponseMock = (overrideResponse: Partial<Extract<PunishmentTemplateView, object>> = {}): PunishmentTemplateView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 3155760000}), null])}))}, version: faker.number.int(), ...overrideResponse})
+
+export const getPortalGetResponseMock = (overrideResponse: Partial<Extract<PortalView, object>> = {}): PortalView => ({id: faker.string.uuid(), groupId: faker.string.alpha({length: {min: 10, max: 20}}), settings: {name: faker.helpers.fromRegExp("^[A-Za-z0-9_-]{1,32}$"), targetGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement([faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), null])}, place: {kind: faker.helpers.arrayElement(['NETHER_X','NETHER_Z','END'] as const), world: faker.string.alpha({length: {min: 10, max: 20}}), x: faker.number.int(), y: faker.number.int(), z: faker.number.int(), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}, version: faker.number.int(), ...overrideResponse})
+
+export const getPortalUpdateResponseMock = (overrideResponse: Partial<Extract<PortalView, object>> = {}): PortalView => ({id: faker.string.uuid(), groupId: faker.string.alpha({length: {min: 10, max: 20}}), settings: {name: faker.helpers.fromRegExp("^[A-Za-z0-9_-]{1,32}$"), targetGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement([faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), null])}, place: {kind: faker.helpers.arrayElement(['NETHER_X','NETHER_Z','END'] as const), world: faker.string.alpha({length: {min: 10, max: 20}}), x: faker.number.int(), y: faker.number.int(), z: faker.number.int(), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}, version: faker.number.int(), ...overrideResponse})
 
 export const getRankSetResponseMock = (overrideResponse: Partial<Extract<RankView, object>> = {}): RankView => ({permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
 
@@ -133,11 +180,15 @@ export const getNpcUpdateResponseTransferActionViewMock = (overrideResponse: Par
 
 export const getNpcUpdateResponseMock = (overrideResponse: Partial<Extract<NpcView, object>> = {}): NpcView => ({id: faker.string.uuid(), settings: {groupId: faker.string.alpha({length: {min: 10, max: 20}}), location: {world: faker.string.alpha({length: {min: 10, max: 20}}), x: faker.number.float({fractionDigits: 2}), y: faker.number.float({fractionDigits: 2}), z: faker.number.float({fractionDigits: 2}), yaw: faker.number.float({fractionDigits: 2}), pitch: faker.number.float({fractionDigits: 2})}, title: faker.string.alpha({length: {min: 10, max: 20}}), subtitle: faker.string.alpha({length: {min: 10, max: 20}}), skin: faker.helpers.arrayElement([{...getNpcUpdateResponseSkinViewMock()},null,]), lookAtPlayers: faker.datatype.boolean(), leftClick: faker.helpers.arrayElement([{...getNpcUpdateResponseTransferActionViewMock()},null,]), rightClick: faker.helpers.arrayElement([{...getNpcUpdateResponseTransferActionViewMock()},null,])}, version: faker.number.int(), ...overrideResponse})
 
-export const getNetworkGetResponseMock = (overrideResponse: Partial<Extract<NetworkSettingsView, object>> = {}): NetworkSettingsView => ({settings: {maintenance: faker.datatype.boolean(), motd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceMotd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceVersionName: faker.string.alpha({length: {min: 10, max: 20}}), maxPlayers: faker.number.int({min: 1}), defaultGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), permissionSystemEnabled: faker.datatype.boolean(), tablistEnabled: faker.datatype.boolean(), tablistHeader: faker.string.alpha({length: {min: 10, max: 20}}), tablistFooter: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceKickMessage: faker.string.alpha({length: {min: 10, max: 20}}), serverIcon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, eulaAcceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int(), ...overrideResponse})
+export const getNetworkGetResponseMock = (overrideResponse: Partial<Extract<NetworkSettingsView, object>> = {}): NetworkSettingsView => ({settings: {maintenance: faker.datatype.boolean(), motd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceMotd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceVersionName: faker.string.alpha({length: {min: 10, max: 20}}), maxPlayers: faker.number.int({min: 1}), defaultGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), permissionSystemEnabled: faker.datatype.boolean(), tablistEnabled: faker.datatype.boolean(), tablistHeader: faker.string.alpha({length: {min: 10, max: 20}}), tablistFooter: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceKickMessage: faker.string.alpha({length: {min: 10, max: 20}}), serverIcon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), timeZone: "Europe/Vienna", dateFormat: faker.helpers.arrayElement(['YEAR_MONTH_DAY','DAY_MONTH_YEAR_DOTS','DAY_MONTH_YEAR_SLASHES','MONTH_DAY_YEAR'] as const)}, eulaAcceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int(), ...overrideResponse})
 
-export const getNetworkUpdateResponseMock = (overrideResponse: Partial<Extract<NetworkSettingsView, object>> = {}): NetworkSettingsView => ({settings: {maintenance: faker.datatype.boolean(), motd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceMotd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceVersionName: faker.string.alpha({length: {min: 10, max: 20}}), maxPlayers: faker.number.int({min: 1}), defaultGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), permissionSystemEnabled: faker.datatype.boolean(), tablistEnabled: faker.datatype.boolean(), tablistHeader: faker.string.alpha({length: {min: 10, max: 20}}), tablistFooter: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceKickMessage: faker.string.alpha({length: {min: 10, max: 20}}), serverIcon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, eulaAcceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int(), ...overrideResponse})
+export const getNetworkUpdateResponseMock = (overrideResponse: Partial<Extract<NetworkSettingsView, object>> = {}): NetworkSettingsView => ({settings: {maintenance: faker.datatype.boolean(), motd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceMotd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceVersionName: faker.string.alpha({length: {min: 10, max: 20}}), maxPlayers: faker.number.int({min: 1}), defaultGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), permissionSystemEnabled: faker.datatype.boolean(), tablistEnabled: faker.datatype.boolean(), tablistHeader: faker.string.alpha({length: {min: 10, max: 20}}), tablistFooter: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceKickMessage: faker.string.alpha({length: {min: 10, max: 20}}), serverIcon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), timeZone: "Europe/Vienna", dateFormat: faker.helpers.arrayElement(['YEAR_MONTH_DAY','DAY_MONTH_YEAR_DOTS','DAY_MONTH_YEAR_SLASHES','MONTH_DAY_YEAR'] as const)}, eulaAcceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int(), ...overrideResponse})
 
-export const getNetworkSetMaintenanceResponseMock = (overrideResponse: Partial<Extract<NetworkSettingsView, object>> = {}): NetworkSettingsView => ({settings: {maintenance: faker.datatype.boolean(), motd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceMotd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceVersionName: faker.string.alpha({length: {min: 10, max: 20}}), maxPlayers: faker.number.int({min: 1}), defaultGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), permissionSystemEnabled: faker.datatype.boolean(), tablistEnabled: faker.datatype.boolean(), tablistHeader: faker.string.alpha({length: {min: 10, max: 20}}), tablistFooter: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceKickMessage: faker.string.alpha({length: {min: 10, max: 20}}), serverIcon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, eulaAcceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int(), ...overrideResponse})
+export const getNetworkSetMaintenanceResponseMock = (overrideResponse: Partial<Extract<NetworkSettingsView, object>> = {}): NetworkSettingsView => ({settings: {maintenance: faker.datatype.boolean(), motd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceMotd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceVersionName: faker.string.alpha({length: {min: 10, max: 20}}), maxPlayers: faker.number.int({min: 1}), defaultGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), permissionSystemEnabled: faker.datatype.boolean(), tablistEnabled: faker.datatype.boolean(), tablistHeader: faker.string.alpha({length: {min: 10, max: 20}}), tablistFooter: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceKickMessage: faker.string.alpha({length: {min: 10, max: 20}}), serverIcon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), timeZone: "Europe/Vienna", dateFormat: faker.helpers.arrayElement(['YEAR_MONTH_DAY','DAY_MONTH_YEAR_DOTS','DAY_MONTH_YEAR_SLASHES','MONTH_DAY_YEAR'] as const)}, eulaAcceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int(), ...overrideResponse})
+
+export const getModerationSettingGetResponseMock = (overrideResponse: Partial<Extract<ModerationSettingsView, object>> = {}): ModerationSettingsView => ({settings: {muteMessage: faker.string.alpha({length: {min: 10, max: 20}}), kickMessage: faker.string.alpha({length: {min: 10, max: 20}}), banMessage: faker.string.alpha({length: {min: 10, max: 20}}), permanentText: faker.string.alpha({length: {min: 10, max: 20}}), mutedCommands: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.fromRegExp("^[a-z0-9_.:-]{1,64}$"))), reportReasons: Array.from({ length: faker.number.int({min: 1, max: 30}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 1, max: 70}})))}, version: faker.number.int(), ...overrideResponse})
+
+export const getModerationSettingUpdateResponseMock = (overrideResponse: Partial<Extract<ModerationSettingsView, object>> = {}): ModerationSettingsView => ({settings: {muteMessage: faker.string.alpha({length: {min: 10, max: 20}}), kickMessage: faker.string.alpha({length: {min: 10, max: 20}}), banMessage: faker.string.alpha({length: {min: 10, max: 20}}), permanentText: faker.string.alpha({length: {min: 10, max: 20}}), mutedCommands: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.fromRegExp("^[a-z0-9_.:-]{1,64}$"))), reportReasons: Array.from({ length: faker.number.int({min: 1, max: 30}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 1, max: 70}})))}, version: faker.number.int(), ...overrideResponse})
 
 export const getMeRenamePasskeyResponseMock = (overrideResponse: Partial<Extract<PasskeyView, object>> = {}): PasskeyView => ({id: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastUsedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
@@ -158,6 +209,14 @@ export const getGroupSetMaintenanceResponseImageViewMock = (overrideResponse: Pa
 export const getGroupSetMaintenanceResponseMock = (overrideResponse: Partial<Extract<GroupView, object>> = {}): GroupView => ({id: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['DYNAMIC','STATIC','PROXY'] as const), settings: {profileId: faker.string.alpha({length: {min: 10, max: 20}}), scaling: {minOnline: faker.number.int({min: 0, max: 1000}), maxInstances: faker.number.int({min: 0, max: 1000}), playersPerServer: faker.number.int({min: 1}), scaleUpThreshold: faker.number.float({min: 0, max: 1, fractionDigits: 2}), scaleDownThreshold: faker.number.float({min: 0, max: 1, fractionDigits: 2}), cooldownSeconds: faker.number.int({min: 0, max: 86400})}, drainTimeoutSeconds: faker.number.int({min: 0, max: 86400}), maintenance: faker.datatype.boolean(), resources: {memoryRequest: faker.helpers.fromRegExp("^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$"), memoryLimit: faker.helpers.fromRegExp("^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$"), cpuRequest: faker.helpers.fromRegExp("^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$"), cpuLimit: faker.helpers.arrayElement([faker.helpers.fromRegExp("^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$"), null])}, jvmFlags: faker.string.alpha({length: {min: 10, max: 20}}), image: faker.helpers.arrayElement([{...getGroupSetMaintenanceResponseImageViewMock()},null,]), storageSize: faker.helpers.arrayElement([faker.helpers.fromRegExp("^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$"), null])}, runtime: faker.string.alpha({length: {min: 10, max: 20}}), version: faker.number.int(), ...overrideResponse})
 
 export const getTemplatePromoteResponseMock = (overrideResponse: Partial<Extract<TemplateVersionView, object>> = {}): TemplateVersionView => ({id: faker.string.uuid(), sha256: faker.string.alpha({length: {min: 10, max: 20}}), sizeBytes: faker.number.int(), source: faker.helpers.arrayElement(['UPLOAD','PUSH','BACKGROUND','IMPORT'] as const), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', active: faker.datatype.boolean(), ...overrideResponse})
+
+export const getChatRuleGetResponseRulePunishmentSettingsMock = (overrideResponse: Partial<RulePunishmentSettings> = {}): RulePunishmentSettings => ({...{templateId: faker.string.uuid(), hits: faker.number.int({min: 1, max: 100}), withinMinutes: faker.number.int({min: 1, max: 1440})}, ...overrideResponse});
+
+export const getChatRuleGetResponseMock = (overrideResponse: Partial<Extract<ChatRuleView, object>> = {}): ChatRuleView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 70}}), enabled: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['WORDS','LINKS','REPEATS','CAPITALS'] as const), words: Array.from({ length: faker.number.int({min: 1, max: 500}) }, (_, i) => i + 1).map(() => (faker.helpers.fromRegExp("^\\*?[^*@!|$+]+\\*?$"))), allowedAddresses: Array.from({ length: faker.number.int({min: 1, max: 100}) }, (_, i) => i + 1).map(() => (faker.helpers.fromRegExp("^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$"))), repeatSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 600}), null]), capitalPercent: faker.helpers.arrayElement([faker.number.int({min: 1, max: 100}), null]), capitalLetters: faker.helpers.arrayElement([faker.number.int({min: 1, max: 256}), null]), punishment: faker.helpers.arrayElement([{...getChatRuleGetResponseRulePunishmentSettingsMock()},null,])}, version: faker.number.int(), ...overrideResponse})
+
+export const getChatRuleUpdateResponseRulePunishmentSettingsMock = (overrideResponse: Partial<RulePunishmentSettings> = {}): RulePunishmentSettings => ({...{templateId: faker.string.uuid(), hits: faker.number.int({min: 1, max: 100}), withinMinutes: faker.number.int({min: 1, max: 1440})}, ...overrideResponse});
+
+export const getChatRuleUpdateResponseMock = (overrideResponse: Partial<Extract<ChatRuleView, object>> = {}): ChatRuleView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 70}}), enabled: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['WORDS','LINKS','REPEATS','CAPITALS'] as const), words: Array.from({ length: faker.number.int({min: 1, max: 500}) }, (_, i) => i + 1).map(() => (faker.helpers.fromRegExp("^\\*?[^*@!|$+]+\\*?$"))), allowedAddresses: Array.from({ length: faker.number.int({min: 1, max: 100}) }, (_, i) => i + 1).map(() => (faker.helpers.fromRegExp("^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$"))), repeatSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 600}), null]), capitalPercent: faker.helpers.arrayElement([faker.number.int({min: 1, max: 100}), null]), capitalLetters: faker.helpers.arrayElement([faker.number.int({min: 1, max: 256}), null]), punishment: faker.helpers.arrayElement([{...getChatRuleUpdateResponseRulePunishmentSettingsMock()},null,])}, version: faker.number.int(), ...overrideResponse})
 
 export const getUserListResponseMock = (overrideResponse: Partial<Extract<PageUserView, object>> = {}): PageUserView => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), enabled: faker.datatype.boolean(), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastLoginAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int()})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
 
@@ -184,6 +243,18 @@ export const getRuntimeRolloutResponseMock = (overrideResponse: Partial<Extract<
 export const getRoleListResponseMock = (overrideResponse?: RoleView[]): RoleView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), builtIn: faker.datatype.boolean(), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), version: faker.number.int()})))
 
 export const getRoleCreateResponseMock = (overrideResponse: Partial<Extract<RoleView, object>> = {}): RoleView => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), builtIn: faker.datatype.boolean(), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), version: faker.number.int(), ...overrideResponse})
+
+export const getPunishmentTemplateListResponseMock = (overrideResponse?: PunishmentTemplateView[]): PunishmentTemplateView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 3155760000}), null])}))}, version: faker.number.int()})))
+
+export const getPunishmentTemplateCreateResponseMock = (overrideResponse: Partial<Extract<PunishmentTemplateView, object>> = {}): PunishmentTemplateView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 3155760000}), null])}))}, version: faker.number.int(), ...overrideResponse})
+
+export const getPunishmentCreateResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getPunishmentCreateResponseMock = (overrideResponse: Partial<Extract<PunishmentView, object>> = {}): PunishmentView => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPunishmentCreateResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), caseId: faker.helpers.arrayElement([faker.string.uuid(), null]), ...overrideResponse})
+
+export const getNoteListResponseMock = (overrideResponse?: PlayerNoteView[]): PlayerNoteView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), playerUuid: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
+
+export const getNoteCreateResponseMock = (overrideResponse: Partial<Extract<PlayerNoteView, object>> = {}): PlayerNoteView => ({id: faker.string.uuid(), playerUuid: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
 export const getPermissionGroupListResponseMock = (overrideResponse?: PermissionGroupView[]): PermissionGroupView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), settings: {name: faker.string.alpha({length: {min: 10, max: 20}}), weight: faker.number.int(), defaultGroup: faker.datatype.boolean(), display: {chatPrefix: faker.string.alpha({length: {min: 10, max: 20}}), chatSuffix: faker.string.alpha({length: {min: 10, max: 20}}), nameFormat: faker.string.alpha({length: {min: 10, max: 20}}), tabPrefix: faker.string.alpha({length: {min: 10, max: 20}})}, permissions: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
@@ -219,7 +290,7 @@ export const getNetworkRotateForwardingTokenResponseMock = (overrideResponse: Pa
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, completedSteps: faker.number.int(), totalSteps: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', startedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
 
-export const getNetworkAcceptEulaResponseMock = (overrideResponse: Partial<Extract<NetworkSettingsView, object>> = {}): NetworkSettingsView => ({settings: {maintenance: faker.datatype.boolean(), motd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceMotd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceVersionName: faker.string.alpha({length: {min: 10, max: 20}}), maxPlayers: faker.number.int({min: 1}), defaultGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), permissionSystemEnabled: faker.datatype.boolean(), tablistEnabled: faker.datatype.boolean(), tablistHeader: faker.string.alpha({length: {min: 10, max: 20}}), tablistFooter: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceKickMessage: faker.string.alpha({length: {min: 10, max: 20}}), serverIcon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, eulaAcceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int(), ...overrideResponse})
+export const getNetworkAcceptEulaResponseMock = (overrideResponse: Partial<Extract<NetworkSettingsView, object>> = {}): NetworkSettingsView => ({settings: {maintenance: faker.datatype.boolean(), motd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceMotd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceVersionName: faker.string.alpha({length: {min: 10, max: 20}}), maxPlayers: faker.number.int({min: 1}), defaultGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), permissionSystemEnabled: faker.datatype.boolean(), tablistEnabled: faker.datatype.boolean(), tablistHeader: faker.string.alpha({length: {min: 10, max: 20}}), tablistFooter: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceKickMessage: faker.string.alpha({length: {min: 10, max: 20}}), serverIcon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), timeZone: "Europe/Vienna", dateFormat: faker.helpers.arrayElement(['YEAR_MONTH_DAY','DAY_MONTH_YEAR_DOTS','DAY_MONTH_YEAR_SLASHES','MONTH_DAY_YEAR'] as const)}, eulaAcceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int(), ...overrideResponse})
 
 export const getMeStartTotpResponseMock = (overrideResponse: Partial<Extract<TotpEnrollment, object>> = {}): TotpEnrollment => ({secret: faker.string.alpha({length: {min: 10, max: 20}}), uri: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
@@ -261,6 +332,38 @@ export const getImportModrinthResponseMock = (overrideResponse: Partial<Extract<
 
 export const getEventTicketResponseMock = (overrideResponse: Partial<Extract<Ticket, object>> = {}): Ticket => ({ticket: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
+export const getChatRuleListResponseRulePunishmentSettingsMock = (overrideResponse: Partial<RulePunishmentSettings> = {}): RulePunishmentSettings => ({...{templateId: faker.string.uuid(), hits: faker.number.int({min: 1, max: 100}), withinMinutes: faker.number.int({min: 1, max: 1440})}, ...overrideResponse});
+
+export const getChatRuleListResponseMock = (overrideResponse?: ChatRuleView[]): ChatRuleView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 70}}), enabled: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['WORDS','LINKS','REPEATS','CAPITALS'] as const), words: Array.from({ length: faker.number.int({min: 1, max: 500}) }, (_, i) => i + 1).map(() => (faker.helpers.fromRegExp("^\\*?[^*@!|$+]+\\*?$"))), allowedAddresses: Array.from({ length: faker.number.int({min: 1, max: 100}) }, (_, i) => i + 1).map(() => (faker.helpers.fromRegExp("^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$"))), repeatSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 600}), null]), capitalPercent: faker.helpers.arrayElement([faker.number.int({min: 1, max: 100}), null]), capitalLetters: faker.helpers.arrayElement([faker.number.int({min: 1, max: 256}), null]), punishment: faker.helpers.arrayElement([{...getChatRuleListResponseRulePunishmentSettingsMock()},null,])}, version: faker.number.int()})))
+
+export const getChatRuleCreateResponseRulePunishmentSettingsMock = (overrideResponse: Partial<RulePunishmentSettings> = {}): RulePunishmentSettings => ({...{templateId: faker.string.uuid(), hits: faker.number.int({min: 1, max: 100}), withinMinutes: faker.number.int({min: 1, max: 1440})}, ...overrideResponse});
+
+export const getChatRuleCreateResponseMock = (overrideResponse: Partial<Extract<ChatRuleView, object>> = {}): ChatRuleView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 70}}), enabled: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['WORDS','LINKS','REPEATS','CAPITALS'] as const), words: Array.from({ length: faker.number.int({min: 1, max: 500}) }, (_, i) => i + 1).map(() => (faker.helpers.fromRegExp("^\\*?[^*@!|$+]+\\*?$"))), allowedAddresses: Array.from({ length: faker.number.int({min: 1, max: 100}) }, (_, i) => i + 1).map(() => (faker.helpers.fromRegExp("^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$"))), repeatSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 600}), null]), capitalPercent: faker.helpers.arrayElement([faker.number.int({min: 1, max: 100}), null]), capitalLetters: faker.helpers.arrayElement([faker.number.int({min: 1, max: 256}), null]), punishment: faker.helpers.arrayElement([{...getChatRuleCreateResponseRulePunishmentSettingsMock()},null,])}, version: faker.number.int(), ...overrideResponse})
+
+export const getChatRuleAttemptResponseMock = (overrideResponse: Partial<Extract<TryChatRuleView, object>> = {}): TryChatRuleView => ({held: faker.datatype.boolean(), part: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
+
+export const getCaseTakeResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getCaseTakeResponseMock = (overrideResponse: Partial<Extract<CaseView, object>> = {}): CaseView => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getCaseTakeResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getCaseTakeResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null]), ...overrideResponse})
+
+export const getCaseReleaseResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getCaseReleaseResponseMock = (overrideResponse: Partial<Extract<CaseView, object>> = {}): CaseView => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getCaseReleaseResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getCaseReleaseResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null]), ...overrideResponse})
+
+export const getCaseAddFileResponseMock = (overrideResponse: Partial<Extract<CaseFileView, object>> = {}): CaseFileView => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['PNG','JPEG','WEBP','MP4','WEBM'] as const), sizeBytes: faker.number.int(), addedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, addedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getCaseFileTicketResponseMock = (overrideResponse: Partial<Extract<Ticket, object>> = {}): Ticket => ({ticket: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getCaseCommentResponseMock = (overrideResponse: Partial<Extract<CaseCommentView, object>> = {}): CaseCommentView => ({id: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getCaseCloseResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getCaseCloseResponseMock = (overrideResponse: Partial<Extract<CaseView, object>> = {}): CaseView => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getCaseCloseResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getCaseCloseResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null]), ...overrideResponse})
+
+export const getCaseAssignResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getCaseAssignResponseMock = (overrideResponse: Partial<Extract<CaseView, object>> = {}): CaseView => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getCaseAssignResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getCaseAssignResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null]), ...overrideResponse})
+
 export const getLoginStateResponseMock = (overrideResponse: Partial<Extract<LoginState, object>> = {}): LoginState => ({step: faker.helpers.arrayElement(['CREDENTIALS','TOTP','PASSKEY','ENROLMENT','DONE'] as const), csrf: {headerName: faker.string.alpha({length: {min: 10, max: 20}}), parameterName: faker.string.alpha({length: {min: 10, max: 20}}), token: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse})
 
 export const getMfaSetupResponseMock = (overrideResponse: Partial<Extract<TotpSetup, object>> = {}): TotpSetup => ({secret: faker.string.alpha({length: {min: 10, max: 20}}), uri: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
@@ -279,21 +382,45 @@ export const getRuntimeListResponseMock = (overrideResponse?: RuntimeProfileView
 
 export const getRolePermissionsResponseMock = (overrideResponse?: string[]): string[] => (overrideResponse ?? Array.from({length: faker.number.int({min: 1, max: 10})}, () => faker.word.sample()))
 
-export const getPrivacyExportUserResponseMock = (overrideResponse: Partial<Extract<UserExport, object>> = {}): UserExport => ({user: {id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), enabled: faker.datatype.boolean(), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastLoginAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int()}, totpEnabled: faker.datatype.boolean(), passkeys: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastUsedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), logins: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), clientId: faker.string.alpha({length: {min: 10, max: 20}}), grantType: faker.string.alpha({length: {min: 10, max: 20}}), signedInAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), lastActiveAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), expiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), address: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), auditEntries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', actor: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), targetType: faker.string.alpha({length: {min: 10, max: 20}}), targetId: faker.string.alpha({length: {min: 10, max: 20}}), metadata: {
+export const getPunishmentListResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getPunishmentListResponseMock = (overrideResponse: Partial<Extract<PagePunishmentView, object>> = {}): PagePunishmentView => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPunishmentListResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), caseId: faker.helpers.arrayElement([faker.string.uuid(), null])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
+
+export const getPunishmentGetResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getPunishmentGetResponseMock = (overrideResponse: Partial<Extract<PunishmentView, object>> = {}): PunishmentView => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPunishmentGetResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), caseId: faker.helpers.arrayElement([faker.string.uuid(), null]), ...overrideResponse})
+
+export const getPrivacyExportUserResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getPrivacyExportUserResponseMock = (overrideResponse: Partial<Extract<UserExport, object>> = {}): UserExport => ({user: {id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), enabled: faker.datatype.boolean(), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastLoginAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int()}, formerNames: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), usedUntil: faker.date.past().toISOString().slice(0, 19) + 'Z'})), totpEnabled: faker.datatype.boolean(), passkeys: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastUsedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), logins: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), clientId: faker.string.alpha({length: {min: 10, max: 20}}), grantType: faker.string.alpha({length: {min: 10, max: 20}}), signedInAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), lastActiveAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), expiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), address: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), moderation: {punishmentsGiven: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPrivacyExportUserResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), caseId: faker.helpers.arrayElement([faker.string.uuid(), null])})), notesWritten: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), playerUuid: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), cases: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getPrivacyExportUserResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getPrivacyExportUserResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null])})), caseCommentsWritten: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), caseFilesAdded: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['PNG','JPEG','WEBP','MP4','WEBM'] as const), sizeBytes: faker.number.int(), addedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, addedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}))}, mentions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({place: faker.helpers.arrayElement(['PUNISHMENT','NOTE','CASE_COMMENT','CASE_FILE','CASE_CHAT','HELD_BACK','PLUGIN_REPORT'] as const), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), auditEntries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', actor: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), targetType: faker.string.alpha({length: {min: 10, max: 20}}), targetId: faker.string.alpha({length: {min: 10, max: 20}}), metadata: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }})), ...overrideResponse})
 
 export const getPrivacyExportPlayerResponseSessionViewMock = (overrideResponse: Partial<SessionView> = {}): SessionView => ({...{proxyId: faker.string.uuid(), serverId: faker.helpers.arrayElement([faker.string.uuid(), null]), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), connectedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, ...overrideResponse});
 
-export const getPrivacyExportPlayerResponseMock = (overrideResponse: Partial<Extract<PlayerExport, object>> = {}): PlayerExport => ({player: {uuid: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), rankExpiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), firstSeenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastSeenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', session: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseSessionViewMock()},null,])}, linkedUserId: faker.helpers.arrayElement([faker.string.uuid(), null]), auditEntries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', actor: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), targetType: faker.string.alpha({length: {min: 10, max: 20}}), targetId: faker.string.alpha({length: {min: 10, max: 20}}), metadata: {
+export const getPrivacyExportPlayerResponsePlayerViewMock = (overrideResponse: Partial<PlayerView> = {}): PlayerView => ({...{uuid: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), rankExpiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), firstSeenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastSeenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', session: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseSessionViewMock()},null,])}, ...overrideResponse});
+
+export const getPrivacyExportPlayerResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getPrivacyExportPlayerResponseMock = (overrideResponse: Partial<Extract<PlayerExport, object>> = {}): PlayerExport => ({player: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponsePlayerViewMock()},null,]), formerNames: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({name: faker.string.alpha({length: {min: 10, max: 20}}), usedUntil: faker.date.past().toISOString().slice(0, 19) + 'Z'})), addresses: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({fingerprint: faker.string.alpha({length: {min: 10, max: 20}}), joinedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), linkedUserId: faker.helpers.arrayElement([faker.string.uuid(), null]), reportNotices: faker.datatype.boolean(), hiddenSince: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), punishments: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), caseId: faker.helpers.arrayElement([faker.string.uuid(), null])})), notes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), playerUuid: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), cases: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null])})), caseFiles: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['PNG','JPEG','WEBP','MP4','WEBM'] as const), sizeBytes: faker.number.int(), addedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, addedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), caseComments: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), reports: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), reporterUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), reporterName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), reason: faker.string.alpha({length: {min: 10, max: 20}}), reportedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', heldBack: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), pluginGroup: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), heldBack: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), reporterUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), reporterName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), reason: faker.string.alpha({length: {min: 10, max: 20}}), reportedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', heldBack: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), pluginGroup: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), chat: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), serverName: faker.string.alpha({length: {min: 10, max: 20}}), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), recipientName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), text: faker.string.alpha({length: {min: 10, max: 20}}), saidAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), moderation: {punishmentsGiven: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), caseId: faker.helpers.arrayElement([faker.string.uuid(), null])})), notesWritten: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), playerUuid: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), cases: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null])})), caseCommentsWritten: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), caseFilesAdded: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['PNG','JPEG','WEBP','MP4','WEBM'] as const), sizeBytes: faker.number.int(), addedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, addedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}))}, mentions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({place: faker.helpers.arrayElement(['PUNISHMENT','NOTE','CASE_COMMENT','CASE_FILE','CASE_CHAT','HELD_BACK','PLUGIN_REPORT'] as const), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), auditEntries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', actor: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), targetType: faker.string.alpha({length: {min: 10, max: 20}}), targetId: faker.string.alpha({length: {min: 10, max: 20}}), metadata: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }})), ...overrideResponse})
+
+export const getPortalListResponseMock = (overrideResponse?: PortalView[]): PortalView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), groupId: faker.string.alpha({length: {min: 10, max: 20}}), settings: {name: faker.helpers.fromRegExp("^[A-Za-z0-9_-]{1,32}$"), targetGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement([faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), null])}, place: {kind: faker.helpers.arrayElement(['NETHER_X','NETHER_Z','END'] as const), world: faker.string.alpha({length: {min: 10, max: 20}}), x: faker.number.int(), y: faker.number.int(), z: faker.number.int(), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}, version: faker.number.int()})))
 
 export const getPlayerOnlineResponseMock = (overrideResponse: Partial<Extract<PageOnlinePlayerView, object>> = {}): PageOnlinePlayerView => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({uuid: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), session: {proxyId: faker.string.uuid(), serverId: faker.helpers.arrayElement([faker.string.uuid(), null]), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), connectedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
 
 export const getPlayerGetResponseSessionViewMock = (overrideResponse: Partial<SessionView> = {}): SessionView => ({...{proxyId: faker.string.uuid(), serverId: faker.helpers.arrayElement([faker.string.uuid(), null]), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), connectedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, ...overrideResponse});
 
 export const getPlayerGetResponseMock = (overrideResponse: Partial<Extract<PlayerView, object>> = {}): PlayerView => ({uuid: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), rankExpiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), firstSeenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastSeenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', session: faker.helpers.arrayElement([{...getPlayerGetResponseSessionViewMock()},null,]), ...overrideResponse})
+
+export const getSecondAccountListResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getSecondAccountListResponsePunishmentViewMock = (overrideResponse: Partial<PunishmentView> = {}): PunishmentView => ({...{id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getSecondAccountListResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), caseId: faker.helpers.arrayElement([faker.string.uuid(), null])}, ...overrideResponse});
+
+export const getSecondAccountListResponseMock = (overrideResponse?: SecondAccountView[]): SecondAccountView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), joinedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ban: faker.helpers.arrayElement([{...getSecondAccountListResponsePunishmentViewMock()},null,])})))
+
+export const getPunishmentChoicesResponseMock = (overrideResponse?: PunishmentChoiceView[]): PunishmentChoiceView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({templateId: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), step: faker.number.int(), durationSeconds: faker.helpers.arrayElement([faker.number.int(), null]), running: faker.datatype.boolean()})))
 
 export const getPlayerKnownResponseSessionViewMock = (overrideResponse: Partial<SessionView> = {}): SessionView => ({...{proxyId: faker.string.uuid(), serverId: faker.helpers.arrayElement([faker.string.uuid(), null]), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), connectedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, ...overrideResponse});
 
@@ -337,7 +464,23 @@ export const getEventStreamResponseAlertEventMock = (overrideResponse: Partial<A
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }}, ...overrideResponse});
 
-export const getEventStreamResponseMock = (): ServerEvent | JobEvent | ScalingEvent | AlertEvent => (faker.helpers.arrayElement([{...getEventStreamResponseServerEventMock()},{...getEventStreamResponseJobEventMock()},{...getEventStreamResponseScalingEventMock()},{...getEventStreamResponseAlertEventMock()},]))
+export const getEventStreamResponseCaseEventMock = (overrideResponse: Partial<CaseEvent> = {}): CaseEvent => ({...{caseId: faker.string.uuid()}, ...overrideResponse});
+
+export const getEventStreamResponseMock = (): ServerEvent | JobEvent | ScalingEvent | AlertEvent | CaseEvent => (faker.helpers.arrayElement([{...getEventStreamResponseServerEventMock()},{...getEventStreamResponseJobEventMock()},{...getEventStreamResponseScalingEventMock()},{...getEventStreamResponseAlertEventMock()},{...getEventStreamResponseCaseEventMock()},]))
+
+export const getCaseListResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getCaseListResponseMock = (overrideResponse: Partial<Extract<PageCaseView, object>> = {}): PageCaseView => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getCaseListResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getCaseListResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
+
+export const getCaseGetResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getCaseGetResponseMock = (overrideResponse: Partial<Extract<CaseDetailsView, object>> = {}): CaseDetailsView => ({case: {id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getCaseGetResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getCaseGetResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null])}, reports: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), reporterUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), reporterName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), reason: faker.string.alpha({length: {min: 10, max: 20}}), reportedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', heldBack: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), pluginGroup: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), chat: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), serverName: faker.string.alpha({length: {min: 10, max: 20}}), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), recipientName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), text: faker.string.alpha({length: {min: 10, max: 20}}), saidAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), chatPending: faker.datatype.boolean(), comments: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), files: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['PNG','JPEG','WEBP','MP4','WEBM'] as const), sizeBytes: faker.number.int(), addedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, addedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), fileLimits: {maxSizeBytes: faker.number.int(), maxFiles: faker.number.int()}, ...overrideResponse})
+
+export const getCaseAssigneesResponseMock = (overrideResponse?: AssigneeView[]): AssigneeView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({who: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, around: faker.datatype.boolean()})))
+
+export const getCaseCountsResponseMock = (overrideResponse: Partial<Extract<CaseCounts, object>> = {}): CaseCounts => ({open: faker.number.int(), ...overrideResponse})
+
+export const getCaseFileGetResponseMock = (): Blob => (new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))]))
 
 
 export const getUserGetMockHandler = (overrideResponse?: UserView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<UserView> | UserView), options?: RequestHandlerOptions) => {
@@ -422,6 +565,86 @@ export const getRoleUpdateMockHandler = (overrideResponse?: RoleView | ((info: P
 
 export const getRoleDeleteMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ id: string }>('*/api/v1/roles/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getPunishmentShortenMockHandler = (overrideResponse?: PunishmentView | ((info: Parameters<HttpResponseResolver<{ id: string }, ShortenRequest>>[0]) => Promise<PunishmentView> | PunishmentView), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, ShortenRequest>('*/api/v1/punishments/:id/end', async (info: Parameters<HttpResponseResolver<{ id: string }, ShortenRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPunishmentShortenResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPunishmentTemplateGetMockHandler = (overrideResponse?: PunishmentTemplateView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<PunishmentTemplateView> | PunishmentTemplateView), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/punishment-templates/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPunishmentTemplateGetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPunishmentTemplateUpdateMockHandler = (overrideResponse?: PunishmentTemplateView | ((info: Parameters<HttpResponseResolver<{ id: string }, UpdatePunishmentTemplateRequest>>[0]) => Promise<PunishmentTemplateView> | PunishmentTemplateView), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, UpdatePunishmentTemplateRequest>('*/api/v1/punishment-templates/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, UpdatePunishmentTemplateRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPunishmentTemplateUpdateResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPunishmentTemplateDeleteMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/punishment-templates/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getPortalGetMockHandler = (overrideResponse?: PortalView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<PortalView> | PortalView), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/portals/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPortalGetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPortalUpdateMockHandler = (overrideResponse?: PortalView | ((info: Parameters<HttpResponseResolver<{ id: string }, UpdatePortalRequest>>[0]) => Promise<PortalView> | PortalView), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, UpdatePortalRequest>('*/api/v1/portals/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, UpdatePortalRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPortalUpdateResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPortalDeleteMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/portals/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -568,6 +791,30 @@ export const getNetworkSetMaintenanceMockHandler = (overrideResponse?: NetworkSe
   }, options)
 }
 
+export const getModerationSettingGetMockHandler = (overrideResponse?: ModerationSettingsView | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ModerationSettingsView> | ModerationSettingsView), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/moderation-settings', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getModerationSettingGetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getModerationSettingUpdateMockHandler = (overrideResponse?: ModerationSettingsView | ((info: Parameters<HttpResponseResolver<PathParams, UpdateModerationSettingsRequest>>[0]) => Promise<ModerationSettingsView> | ModerationSettingsView), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, UpdateModerationSettingsRequest>('*/api/v1/moderation-settings', async (info: Parameters<HttpResponseResolver<PathParams, UpdateModerationSettingsRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getModerationSettingUpdateResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getMeChangePasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.put<PathParams, ChangePasswordRequest>('*/api/v1/me/password', async (info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
@@ -660,6 +907,40 @@ export const getTemplatePromoteMockHandler = (overrideResponse?: TemplateVersion
   }, options)
 }
 
+export const getChatRuleGetMockHandler = (overrideResponse?: ChatRuleView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<ChatRuleView> | ChatRuleView), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/chat-rules/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChatRuleGetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getChatRuleUpdateMockHandler = (overrideResponse?: ChatRuleView | ((info: Parameters<HttpResponseResolver<{ id: string }, UpdateChatRuleRequest>>[0]) => Promise<ChatRuleView> | ChatRuleView), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, UpdateChatRuleRequest>('*/api/v1/chat-rules/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, UpdateChatRuleRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChatRuleUpdateResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getChatRuleDeleteMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/chat-rules/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getUserListMockHandler = (overrideResponse?: PageUserView | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PageUserView> | PageUserView), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/users', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -744,8 +1025,8 @@ export const getServerRequestMockHandler = (overrideResponse?: RequestedServer |
   }, options)
 }
 
-export const getServerTransferAllMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }, TransferRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
-  return http.post<{ id: string }, TransferRequest>('*/api/v1/servers/:id/transfer-all', async (info: Parameters<HttpResponseResolver<{ id: string }, TransferRequest>>[0]) => {
+export const getServerTransferAllMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }, TransferAllRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, TransferAllRequest>('*/api/v1/servers/:id/transfer-all', async (info: Parameters<HttpResponseResolver<{ id: string }, TransferAllRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -820,6 +1101,30 @@ export const getRoleCreateMockHandler = (overrideResponse?: RoleView | ((info: P
   }, options)
 }
 
+export const getPunishmentTemplateListMockHandler = (overrideResponse?: PunishmentTemplateView[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PunishmentTemplateView[]> | PunishmentTemplateView[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/punishment-templates', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPunishmentTemplateListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPunishmentTemplateCreateMockHandler = (overrideResponse?: PunishmentTemplateView | ((info: Parameters<HttpResponseResolver<PathParams, CreatePunishmentTemplateRequest>>[0]) => Promise<PunishmentTemplateView> | PunishmentTemplateView), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreatePunishmentTemplateRequest>('*/api/v1/punishment-templates', async (info: Parameters<HttpResponseResolver<PathParams, CreatePunishmentTemplateRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPunishmentTemplateCreateResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
 export const getPrivacyEraseUserMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.post<{ id: string }>('*/api/v1/privacy/users/:id/erasure', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
@@ -846,6 +1151,52 @@ export const getPlayerTransferMockHandler = (overrideResponse?: void | ((info: P
 
     return new HttpResponse(null,
       { status: 202
+      })
+  }, options)
+}
+
+export const getPunishmentCreateMockHandler = (overrideResponse?: PunishmentView | ((info: Parameters<HttpResponseResolver<{ uuid: string }, PunishRequest>>[0]) => Promise<PunishmentView> | PunishmentView), options?: RequestHandlerOptions) => {
+  return http.post<{ uuid: string }, PunishRequest>('*/api/v1/players/:uuid/punishments', async (info: Parameters<HttpResponseResolver<{ uuid: string }, PunishRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPunishmentCreateResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getPunishmentLiftMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ uuid: string }, LiftRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ uuid: string }, LiftRequest>('*/api/v1/players/:uuid/punishments/lift', async (info: Parameters<HttpResponseResolver<{ uuid: string }, LiftRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getNoteListMockHandler = (overrideResponse?: PlayerNoteView[] | ((info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => Promise<PlayerNoteView[]> | PlayerNoteView[]), options?: RequestHandlerOptions) => {
+  return http.get<{ uuid: string }>('*/api/v1/players/:uuid/notes', async (info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getNoteListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getNoteCreateMockHandler = (overrideResponse?: PlayerNoteView | ((info: Parameters<HttpResponseResolver<{ uuid: string }, CreatePlayerNoteRequest>>[0]) => Promise<PlayerNoteView> | PlayerNoteView), options?: RequestHandlerOptions) => {
+  return http.post<{ uuid: string }, CreatePlayerNoteRequest>('*/api/v1/players/:uuid/notes', async (info: Parameters<HttpResponseResolver<{ uuid: string }, CreatePlayerNoteRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getNoteCreateResponseMock(),
+      { status: 201
       })
   }, options)
 }
@@ -1186,6 +1537,136 @@ export const getCommandRunMockHandler = (overrideResponse?: void | ((info: Param
   }, options)
 }
 
+export const getChatRuleListMockHandler = (overrideResponse?: ChatRuleView[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ChatRuleView[]> | ChatRuleView[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/chat-rules', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChatRuleListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getChatRuleCreateMockHandler = (overrideResponse?: ChatRuleView | ((info: Parameters<HttpResponseResolver<PathParams, CreateChatRuleRequest>>[0]) => Promise<ChatRuleView> | ChatRuleView), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateChatRuleRequest>('*/api/v1/chat-rules', async (info: Parameters<HttpResponseResolver<PathParams, CreateChatRuleRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChatRuleCreateResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getChatRuleAttemptMockHandler = (overrideResponse?: TryChatRuleView | ((info: Parameters<HttpResponseResolver<PathParams, TryChatRuleRequest>>[0]) => Promise<TryChatRuleView> | TryChatRuleView), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, TryChatRuleRequest>('*/api/v1/chat-rules/try', async (info: Parameters<HttpResponseResolver<PathParams, TryChatRuleRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChatRuleAttemptResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCaseTakeMockHandler = (overrideResponse?: CaseView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<CaseView> | CaseView), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/cases/:id/take', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseTakeResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCaseReleaseMockHandler = (overrideResponse?: CaseView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<CaseView> | CaseView), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/cases/:id/release', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseReleaseResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCaseJoinMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/cases/:id/join', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 202
+      })
+  }, options)
+}
+
+export const getCaseAddFileMockHandler = (overrideResponse?: CaseFileView | ((info: Parameters<HttpResponseResolver<{ id: string }, Blob>>[0]) => Promise<CaseFileView> | CaseFileView), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, Blob>('*/api/v1/cases/:id/files', async (info: Parameters<HttpResponseResolver<{ id: string }, Blob>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseAddFileResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getCaseFileTicketMockHandler = (overrideResponse?: Ticket | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Ticket> | Ticket), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/cases/:id/files/view-ticket', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseFileTicketResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCaseCommentMockHandler = (overrideResponse?: CaseCommentView | ((info: Parameters<HttpResponseResolver<{ id: string }, CreateCaseCommentRequest>>[0]) => Promise<CaseCommentView> | CaseCommentView), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, CreateCaseCommentRequest>('*/api/v1/cases/:id/comments', async (info: Parameters<HttpResponseResolver<{ id: string }, CreateCaseCommentRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseCommentResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getCaseCloseMockHandler = (overrideResponse?: CaseView | ((info: Parameters<HttpResponseResolver<{ id: string }, CloseCaseRequest>>[0]) => Promise<CaseView> | CaseView), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, CloseCaseRequest>('*/api/v1/cases/:id/close', async (info: Parameters<HttpResponseResolver<{ id: string }, CloseCaseRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseCloseResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCaseAssignMockHandler = (overrideResponse?: CaseView | ((info: Parameters<HttpResponseResolver<{ id: string }, AssignCaseRequest>>[0]) => Promise<CaseView> | CaseView), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, AssignCaseRequest>('*/api/v1/cases/:id/assign', async (info: Parameters<HttpResponseResolver<{ id: string }, AssignCaseRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseAssignResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getLoginStateMockHandler = (overrideResponse?: LoginState | ((info: Parameters<HttpResponseResolver>[0]) => Promise<LoginState> | LoginState), options?: RequestHandlerOptions) => {
   return http.get('*/login/state', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -1271,6 +1752,30 @@ export const getRolePermissionsMockHandler = (overrideResponse?: string[] | ((in
   }, options)
 }
 
+export const getPunishmentListMockHandler = (overrideResponse?: PagePunishmentView | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PagePunishmentView> | PagePunishmentView), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/punishments', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPunishmentListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPunishmentGetMockHandler = (overrideResponse?: PunishmentView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<PunishmentView> | PunishmentView), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/punishments/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPunishmentGetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getPrivacyExportUserMockHandler = (overrideResponse?: UserExport | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<UserExport> | UserExport), options?: RequestHandlerOptions) => {
   return http.get<{ id: string }>('*/api/v1/privacy/users/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
 
@@ -1295,6 +1800,18 @@ export const getPrivacyExportPlayerMockHandler = (overrideResponse?: PlayerExpor
   }, options)
 }
 
+export const getPortalListMockHandler = (overrideResponse?: PortalView[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PortalView[]> | PortalView[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/portals', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPortalListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getPlayerOnlineMockHandler = (overrideResponse?: PageOnlinePlayerView | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PageOnlinePlayerView> | PageOnlinePlayerView), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/players', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -1314,6 +1831,30 @@ export const getPlayerGetMockHandler = (overrideResponse?: PlayerView | ((info: 
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getPlayerGetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getSecondAccountListMockHandler = (overrideResponse?: SecondAccountView[] | ((info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => Promise<SecondAccountView[]> | SecondAccountView[]), options?: RequestHandlerOptions) => {
+  return http.get<{ uuid: string }>('*/api/v1/players/:uuid/second-accounts', async (info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSecondAccountListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPunishmentChoicesMockHandler = (overrideResponse?: PunishmentChoiceView[] | ((info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => Promise<PunishmentChoiceView[]> | PunishmentChoiceView[]), options?: RequestHandlerOptions) => {
+  return http.get<{ uuid: string }>('*/api/v1/players/:uuid/punishments/choices', async (info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPunishmentChoicesResponseMock(),
       { status: 200
       })
   }, options)
@@ -1452,7 +1993,7 @@ export const getGroupDeletedMockHandler = (overrideResponse?: DeletedGroupView[]
   }, options)
 }
 
-export const getEventStreamMockHandler = (overrideResponse?: ServerEvent | JobEvent | ScalingEvent | AlertEvent | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ServerEvent | JobEvent | ScalingEvent | AlertEvent> | ServerEvent | JobEvent | ScalingEvent | AlertEvent), options?: RequestHandlerOptions) => {
+export const getEventStreamMockHandler = (overrideResponse?: ServerEvent | JobEvent | ScalingEvent | AlertEvent | CaseEvent | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ServerEvent | JobEvent | ScalingEvent | AlertEvent | CaseEvent> | ServerEvent | JobEvent | ScalingEvent | AlertEvent | CaseEvent), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/events', async (info: Parameters<HttpResponseResolver>[0]) => {
 
   const resolvedBody = overrideResponse !== undefined
@@ -1461,6 +2002,77 @@ export const getEventStreamMockHandler = (overrideResponse?: ServerEvent | JobEv
     const textBody = typeof resolvedBody === 'string' ? resolvedBody : JSON.stringify(resolvedBody ?? null);
     return HttpResponse.text(textBody,
       { status: 200, headers: { 'Content-Type': 'text/event-stream' }
+      })
+  }, options)
+}
+
+export const getCaseListMockHandler = (overrideResponse?: PageCaseView | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PageCaseView> | PageCaseView), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/cases', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCaseGetMockHandler = (overrideResponse?: CaseDetailsView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<CaseDetailsView> | CaseDetailsView), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/cases/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseGetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCaseDeleteMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/cases/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getCaseAssigneesMockHandler = (overrideResponse?: AssigneeView[] | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<AssigneeView[]> | AssigneeView[]), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/cases/:id/assignees', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseAssigneesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCaseCountsMockHandler = (overrideResponse?: CaseCounts | ((info: Parameters<HttpResponseResolver>[0]) => Promise<CaseCounts> | CaseCounts), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/cases/counts', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseCountsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCaseFileGetMockHandler = (overrideResponse?: Blob | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Blob> | Blob), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/case-files/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+  const binaryBody = overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseFileGetResponseMock();
+    return new HttpResponse(binaryBody,
+      { status: 200,
+        headers: { 'Content-Type': 'application/octet-stream' }
       })
   }, options)
 }
@@ -1477,6 +2089,16 @@ export const getUserUnlinkMinecraftMockHandler = (overrideResponse?: void | ((in
 
 export const getUserRevokeLoginsMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ id: string }>('*/api/v1/users/:id/logins', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getNoteDeleteMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ uuid: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ uuid: string; id: string }>('*/api/v1/players/:uuid/notes/:id', async (info: Parameters<HttpResponseResolver<{ uuid: string; id: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -1504,6 +2126,26 @@ export const getTemplateDeleteMockHandler = (overrideResponse?: void | ((info: P
       })
   }, options)
 }
+
+export const getCaseDeleteFileMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string; file: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string; file: string }>('*/api/v1/cases/:id/files/:file', async (info: Parameters<HttpResponseResolver<{ id: string; file: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getCaseDeleteCommentMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string; comment: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string; comment: string }>('*/api/v1/cases/:id/comments/:comment', async (info: Parameters<HttpResponseResolver<{ id: string; comment: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
 export const getOgCloudAPIMock = () => [
   getUserGetMockHandler(),
   getUserUpdateMockHandler(),
@@ -1513,6 +2155,13 @@ export const getOgCloudAPIMock = () => [
   getSignInRuleUpdateMockHandler(),
   getRoleUpdateMockHandler(),
   getRoleDeleteMockHandler(),
+  getPunishmentShortenMockHandler(),
+  getPunishmentTemplateGetMockHandler(),
+  getPunishmentTemplateUpdateMockHandler(),
+  getPunishmentTemplateDeleteMockHandler(),
+  getPortalGetMockHandler(),
+  getPortalUpdateMockHandler(),
+  getPortalDeleteMockHandler(),
   getRankSetMockHandler(),
   getPermissionGroupGetMockHandler(),
   getPermissionGroupUpdateMockHandler(),
@@ -1525,6 +2174,8 @@ export const getOgCloudAPIMock = () => [
   getNetworkGetMockHandler(),
   getNetworkUpdateMockHandler(),
   getNetworkSetMaintenanceMockHandler(),
+  getModerationSettingGetMockHandler(),
+  getModerationSettingUpdateMockHandler(),
   getMeChangePasswordMockHandler(),
   getMeRenamePasskeyMockHandler(),
   getMeRemovePasskeyMockHandler(),
@@ -1533,6 +2184,9 @@ export const getOgCloudAPIMock = () => [
   getGroupDeleteMockHandler(),
   getGroupSetMaintenanceMockHandler(),
   getTemplatePromoteMockHandler(),
+  getChatRuleGetMockHandler(),
+  getChatRuleUpdateMockHandler(),
+  getChatRuleDeleteMockHandler(),
   getUserListMockHandler(),
   getUserCreateMockHandler(),
   getTextPreviewMockHandler(),
@@ -1547,9 +2201,15 @@ export const getOgCloudAPIMock = () => [
   getRuntimeRolloutMockHandler(),
   getRoleListMockHandler(),
   getRoleCreateMockHandler(),
+  getPunishmentTemplateListMockHandler(),
+  getPunishmentTemplateCreateMockHandler(),
   getPrivacyEraseUserMockHandler(),
   getPrivacyErasePlayerMockHandler(),
   getPlayerTransferMockHandler(),
+  getPunishmentCreateMockHandler(),
+  getPunishmentLiftMockHandler(),
+  getNoteListMockHandler(),
+  getNoteCreateMockHandler(),
   getPermissionGroupListMockHandler(),
   getPermissionGroupCreateMockHandler(),
   getOauthClientListMockHandler(),
@@ -1579,6 +2239,17 @@ export const getOgCloudAPIMock = () => [
   getImportModrinthMockHandler(),
   getEventTicketMockHandler(),
   getCommandRunMockHandler(),
+  getChatRuleListMockHandler(),
+  getChatRuleCreateMockHandler(),
+  getChatRuleAttemptMockHandler(),
+  getCaseTakeMockHandler(),
+  getCaseReleaseMockHandler(),
+  getCaseJoinMockHandler(),
+  getCaseAddFileMockHandler(),
+  getCaseFileTicketMockHandler(),
+  getCaseCommentMockHandler(),
+  getCaseCloseMockHandler(),
+  getCaseAssignMockHandler(),
   getLoginStateMockHandler(),
   getMfaSetupMockHandler(),
   getTemplateDownloadGetMockHandler(),
@@ -1586,10 +2257,15 @@ export const getOgCloudAPIMock = () => [
   getSearchFindMockHandler(),
   getRuntimeListMockHandler(),
   getRolePermissionsMockHandler(),
+  getPunishmentListMockHandler(),
+  getPunishmentGetMockHandler(),
   getPrivacyExportUserMockHandler(),
   getPrivacyExportPlayerMockHandler(),
+  getPortalListMockHandler(),
   getPlayerOnlineMockHandler(),
   getPlayerGetMockHandler(),
+  getSecondAccountListMockHandler(),
+  getPunishmentChoicesMockHandler(),
   getPlayerKnownMockHandler(),
   getOverviewGetMockHandler(),
   getOverviewHistoryMockHandler(),
@@ -1602,8 +2278,17 @@ export const getOgCloudAPIMock = () => [
   getTemplateDownloadMockHandler(),
   getGroupDeletedMockHandler(),
   getEventStreamMockHandler(),
+  getCaseListMockHandler(),
+  getCaseGetMockHandler(),
+  getCaseDeleteMockHandler(),
+  getCaseAssigneesMockHandler(),
+  getCaseCountsMockHandler(),
+  getCaseFileGetMockHandler(),
   getUserUnlinkMinecraftMockHandler(),
   getUserRevokeLoginsMockHandler(),
+  getNoteDeleteMockHandler(),
   getMeRevokeLoginMockHandler(),
-  getTemplateDeleteMockHandler()
+  getTemplateDeleteMockHandler(),
+  getCaseDeleteFileMockHandler(),
+  getCaseDeleteCommentMockHandler()
 ]

@@ -30,7 +30,7 @@ import { useActionName } from "../../audit-action.ts";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { editorColumns } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
-import { EventItem, EventsCard } from "../../event-item.tsx";
+import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { isOwner, useCan } from "../../permissions.ts";
 import { placeholderPlayer } from "../../placeholders.ts";
@@ -248,7 +248,7 @@ function RecentCard() {
     <EventsCard
       title={t("privacy.recent.title")}
       empty={t("privacy.recent.empty")}
-      section="audit"
+      all={<ActivityLink section="audit" />}
       loading={audit.isPending}
       failure={loadFailure(audit, t)}
     >

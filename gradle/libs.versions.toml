@@ -25,6 +25,7 @@ protobuf = "4.37.0"
 protobuf-plugin = "0.10.1"
 grpc = "1.86.0"
 binary-compatibility-validator = "0.18.2"
+dokka = "2.3.1"
 asm = "9.11.1"
 aws-sdk = "2.61.2"
 fabric8 = "8.0.0"
@@ -69,6 +70,7 @@ minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
 fabric-loader = { module = "net.fabricmc:fabric-loader" }
 fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api" }
 fabric-permissions-api = { module = "me.lucko:fabric-permissions-api", version.ref = "fabric-permissions-api" }
+dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 maven-publish-gradle-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "maven-publish" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }

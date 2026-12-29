@@ -1,8 +1,10 @@
-import type {
-  NetworkSettingsFields,
-  NetworkSettingsView,
+import {
+  type NetworkSettingsFields,
+  NetworkSettingsFieldsDateFormat,
+  type NetworkSettingsView,
 } from "@ogcloud/api-client";
 import {
+  getModerationSettingGetQueryKey,
   getNetworkGetQueryKey,
   useNetworkAcceptEula,
   useNetworkGet,
@@ -30,21 +32,22 @@ import {
   RotateCw,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { Ago } from "../../ago.tsx";
-import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
+import {
+  EditorForm,
+  EditorPage,
+  useDetailSave,
+  useRecordForm,
+} from "../../editing.tsx";
 import {
   loadFailure,
   useConfirmFailure,
   useFailureToast,
 } from "../../errors.ts";
-import {
-  contractSchema,
-  keepingMaintenance,
-  useViewSettingsForm,
-} from "../../form.tsx";
+import { keepingMaintenance, settingsSchema } from "../../form.tsx";
 import { MINECRAFT_EULA_URL } from "../../links.ts";
 import { LoadFailed } from "../../load-failed.tsx";
+import { LookCard } from "../../look-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useIsOwner } from "../../permissions.ts";
@@ -61,9 +64,7 @@ import { useSectionInView } from "./section-in-view.ts";
 import { ServerIconField } from "./server-icon-field.tsx";
 
 // The header owns maintenance: the form shows no field for it, and a save keeps the value the edits began from.
-const SettingsForm = contractSchema<{ settings: NetworkSettingsFields }>(
-  z.object({ settings: NetworkUpdateBody.shape.settings }),
-);
+const SettingsForm = settingsSchema<NetworkSettingsFields>(NetworkUpdateBody);
 
 /** The network's settings: what players see before and while joining, where they land, and its runtimes. */
 export function NetworkPage() {
@@ -108,7 +109,6 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const eula = useNetworkAcceptEula();
   const pending = usePendingAction<NetworkAction, true>();
   const section = useSectionInView(SECTION_IDS);
-  const outcome = useDetailSave<NetworkSettingsView>(getNetworkGetQueryKey());
   const validators = {
     motd: useTextValidator("MOTD"),
     maintenanceMotd: useTextValidator("MAINTENANCE_MOTD"),
@@ -119,12 +119,20 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   };
   const groupIds = useBackendGroupIds();
 
-  const { form, changes, saving } = useViewSettingsForm({
+  const shown = {
+    queryKey: getNetworkGetQueryKey(),
+    listPath: getModerationSettingGetQueryKey()[0],
+  };
+  const { onSaved } = useDetailSave<NetworkSettingsView>(
+    shown.queryKey,
+    shown.listPath,
+  );
+  const { form, changes, saving } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (body, base) =>
       update.mutateAsync({ data: keepingMaintenance(body, base) }),
-    ...outcome,
+    ...shown,
   });
   const settings = useStore(form.store, (state) => state.values.settings);
   const started = (message: string) => () => toast({ message });
@@ -195,7 +203,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
                 loading={eula.isPending}
                 onClick={() =>
                   eula.mutate(undefined, {
-                    onSuccess: outcome.onSaved,
+                    onSuccess: onSaved,
                     onError: failed,
                   })
                 }
@@ -224,13 +232,13 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
         saving={saving}
         aside={
           <>
-            <Card title={t("permissions.look.title")}>
+            <LookCard>
               <NetworkLook
                 settings={settings}
                 online={overview.data?.data.playersOnline}
                 focus={FOCUS[section ?? ""] ?? null}
               />
-            </Card>
+            </LookCard>
             {view.eulaAcceptedAt == null ? null : (
               <Card title={t("network.eula.title")}>
                 <div className="flex flex-col gap-2">
@@ -393,6 +401,31 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
             </form.AppField>
           </div>
         </Card>
+        <Card id="network-dates" title={t("network.form.dates")}>
+          <div className="grid grid-cols-2 gap-4">
+            <form.AppField name="settings.timeZone">
+              {(field) => (
+                <field.ComboboxField
+                  label={t("network.form.timeZone")}
+                  hint={t("network.form.timeZoneHint")}
+                  placeholder={t("network.form.timeZonePick")}
+                  options={TIME_ZONES}
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="settings.dateFormat">
+              {(field) => (
+                <field.SelectField
+                  label={t("network.form.dateFormat")}
+                  options={DATE_FORMATS.map((format) => ({
+                    value: format,
+                    label: t(`network.dateFormats.${format}`),
+                  }))}
+                />
+              )}
+            </form.AppField>
+          </div>
+        </Card>
         <RuntimeCard anchor="network-runtimes" />
       </EditorForm>
       <ConfirmDialog
@@ -437,12 +470,19 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   );
 }
 
+const DATE_FORMATS = Object.values(NetworkSettingsFieldsDateFormat);
+// The browser's list leaves out UTC, which a new network has.
+const TIME_ZONES = [
+  ...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]),
+].map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") }));
+
 // The form's sections in page order; the one being read picks what the preview shows.
 const SECTION_IDS = [
   "network-server-list",
   "network-maintenance",
   "network-tablist",
   "network-players",
+  "network-dates",
   "network-runtimes",
 ];
 // The sections whose texts the preview shows.

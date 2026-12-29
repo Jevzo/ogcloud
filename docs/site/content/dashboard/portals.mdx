@@ -1,0 +1,58 @@
+---
+title: Portals
+description: Nether and end portals of any shape that take players to another group.
+---
+
+import dark from "../../../images/dashboard-portal-dark.png";
+import light from "../../../images/dashboard-portal-light.png";
+
+A portal belongs to a group and stands on every server of it. Whoever walks into it moves to a server of another group, at once.
+Only portals you make do that: every other nether or end portal works as in plain Minecraft.
+
+## Paint one in game
+
+Your rank needs `ogcloud.admin.portal`. Build the frame first if you want one. It may be round, or any other shape.
+
+1. Stand in front of the frame, look at it, and type `/ogcloud portal wand nether`. You get a blaze rod. For a portal that lies
+   flat, type `/ogcloud portal wand end`.
+2. Right click the inside of the frame. That sets the first block, and which way the portal faces.
+3. Go on with right clicks. They paint the block you point at, also in the air and up to 32 blocks away. Hold the button and turn to
+   draw a line. A left click takes a block out again. Only you see the portal so far.
+4. Save it, with a name and the group it leads to:
+
+   ```text
+   /ogcloud portal create bedwars bedwars
+   ```
+
+Now everybody sees it, on all servers of the group you are on. [All commands](/dashboard/commands/#portals)
+
+- **A portal that stands in the world already** is taken with one click of the wand.
+- **To change its blocks**, look at it and type `/ogcloud portal edit`. Paint, then `/ogcloud portal save`.
+- **Size:** at most 64 blocks wide and 64 high. Only free space can become portal.
+
+OgCloud draws the blocks for the players, and leaves the world as it is. The frame is part of the world: so that it stands on every
+server of the group, type `/ogcloud server templatepush <server>` once and make that [version](/dashboard/templates/#versions) active.
+
+## Change where it leads
+
+<Picture
+  light={light}
+  dark={dark}
+  alt="The page of a round nether portal: its name and the group it leads to on the left, its shape and place on the right."
+  width={1280}
+  height={800}
+  framed
+/>
+
+**Portals** lists them all with their shape. On a portal's page you change its name, its group, and with **Placed by** how the server
+there is picked. Without one of its own that is the network's [routing](/dashboard/network/#where-players-go).
+
+## When nobody can go through
+
+If the other group is full or in maintenance, players are put back in front of the portal and read why. Whoever holds
+`ogcloud.maintenance.bypass` still gets into a closed group.
+
+## Delete one
+
+On its page, or in game with `/ogcloud portal delete`. The frame stays. A portal that stood in the world before you took it is
+Minecraft's own again.

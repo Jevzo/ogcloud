@@ -3,8 +3,12 @@
     "groups",
     "templates",
     "players",
+    "reports",
+    "punishments",
+    "chat-rules",
     "network",
     "npcs",
+    "portals",
     "users",
     "commands"
   ]

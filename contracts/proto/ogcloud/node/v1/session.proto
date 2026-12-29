@@ -3,8 +3,10 @@ syntax = "proto3";
 package ogcloud.node.v1;
 
 import "ogcloud/events/v1/common.proto";
+import "ogcloud/events/v1/moderation.proto";
 import "ogcloud/events/v1/node.proto";
 import "ogcloud/events/v1/player.proto";
+import "ogcloud/events/v1/punishment.proto";
 import "ogcloud/events/v1/server.proto";
 import "ogcloud/node/v1/admin.proto";
 import "ogcloud/node/v1/query.proto";
@@ -25,10 +27,18 @@ service GatewayService {
   rpc GetPlayerProfile(GetPlayerProfileRequest) returns (GetPlayerProfileResponse);
   rpc GetPermissionGroup(GetPermissionGroupRequest) returns (GetPermissionGroupResponse);
   rpc ListNpcs(ListNpcsRequest) returns (ListNpcsResponse);
+  rpc ListPortals(ListPortalsRequest) returns (ListPortalsResponse);
+  rpc ListChatRules(ListChatRulesRequest) returns (ListChatRulesResponse);
   rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
   rpc ListPermissionGroups(ListPermissionGroupsRequest) returns (ListPermissionGroupsResponse);
   // The players on a backend or connected through a proxy.
   rpc ListPlayers(ListPlayersRequest) returns (ListPlayersResponse);
+  // Proxies only, like the next ones.
+  rpc ListPunishmentTemplates(ListPunishmentTemplatesRequest) returns (ListPunishmentTemplatesResponse);
+  // A player's punishments, the newest first; NOT_FOUND for one who was never here.
+  rpc GetPunishments(GetPunishmentsRequest) returns (GetPunishmentsResponse);
+  // The cases that are not closed yet, but none about the player who asks.
+  rpc ListCases(ListCasesRequest) returns (ListCasesResponse);
 }
 
 // Version of this node protocol; the gateway refuses versions it does not support.
@@ -52,6 +62,9 @@ message SessionRequest {
     PlayerSnapshot player_snapshot = 11;
     NpcChangeRequest npc_change = 12;
     AdminRequest admin_request = 13;
+    PortalChangeRequest portal_change = 14;
+    ChatLines chat = 15;
+    HeldMessage held_message = 16;
   }
 }
 
@@ -64,6 +77,8 @@ message SessionResponse {
     LiveChannelDelivery live_message = 5;
     ServerCommandResult server_command_result = 6;
     AdminRequestResult admin_request_result = 7;
+    // Proxies only, for the moderators on them.
+    ogcloud.events.v1.CaseChanged case_changed = 8;
   }
 }
 
@@ -112,6 +127,23 @@ message PlayerActivityReport {
     ogcloud.events.v1.PlayerSwitched switched = 3;
     ogcloud.events.v1.PlayerDisconnected disconnected = 4;
   }
+}
+
+// What the proxy's players wrote since the last one, sent once a second and before a report (D-0365).
+message ChatLines {
+  repeated ChatLine lines = 1;
+}
+
+message ChatLine {
+  string server_id = 1;
+  ogcloud.events.v1.SaidLine said = 2;
+}
+
+// What a chat rule that punishes held back on this backend, so the API can count it (D-0366).
+message HeldMessage {
+  string rule_id = 1;
+  string player_uuid = 2;
+  string text = 3;
 }
 
 // Commands a node may issue (D-0117): without an acting player a node may request servers and
@@ -166,11 +198,24 @@ message NpcChangeRequest {
   }
 }
 
-// An in-game admin's change on behalf of a player connected through the sending proxy (D-0132).
+// A portal change by an in-game admin on the sending backend (D-0361); only portals of the sender's group.
+message PortalChangeRequest {
+  // Must be on the sending backend and hold ogcloud.admin.portal.
+  string acting_player_uuid = 1;
+  oneof change {
+    // A new portal; the gateway assigns its id.
+    Portal create = 2;
+    PortalPatch update = 3;
+    string delete_portal_id = 4;
+  }
+}
+
+// An in-game admin's change on behalf of a player connected through the sending proxy (D-0132), or what a plugin asks the
+// moderation for, which any node may send.
 message AdminRequest {
   // Chosen by the node, unique per session; echoed in the AdminRequestResult.
   string request_id = 1;
-  // Must be connected through the sending proxy and hold the change's admin node.
+  // Must be connected through the sending proxy and hold the change's admin node; empty for a plugin.
   string acting_player_uuid = 2;
   oneof change {
     GroupMaintenanceChange group_maintenance = 3;
@@ -178,6 +223,14 @@ message AdminRequest {
     RankChange rank = 5;
     // One player's move, needs ogcloud.admin.player. The proxies carry it out; the API only records it (D-0352).
     ogcloud.events.v1.TransferRequested transfer = 6;
+    PunishmentOrder punish = 7;
+    PunishmentLift lift = 8;
+    // A report comes from any player and needs no node.
+    PlayerReport report = 9;
+    CaseCommand case_command = 10;
+    ReportNotices report_notices = 11;
+    HidingChange hiding = 12;
+    PluginModeration plugin = 13;
   }
 }
 
@@ -218,6 +271,7 @@ message Delivery {
     ogcloud.events.v1.LinkCodeIssued link_code = 4;
     // Template agents only: upload the server's files as a new version.
     ogcloud.events.v1.PushTemplate push_template = 5;
+    ogcloud.events.v1.AdminOutcome admin_outcome = 6;
   }
 }
 
@@ -232,11 +286,15 @@ message ResolveLoginRequest {
   reserved "protocol", "remote_address";
   string player_uuid = 1;
   string player_name = 2;
+  // The address the player joins from, 4 or 16 bytes, of which only a fingerprint is stored (D-0365).
+  bytes client_address = 5;
 }
 
 message ResolveLoginResponse {
   bool allowed = 1;
-  // Set when allowed is false.
+  // Set when allowed is false, unless the player is banned.
   string kick_message = 2;
   PlayerProfile profile = 3;
+  // What keeps a banned player out.
+  ogcloud.events.v1.Punishment ban = 4;
 }

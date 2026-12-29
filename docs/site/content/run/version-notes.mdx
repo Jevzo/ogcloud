@@ -4,7 +4,47 @@ description: What a release changes that you have to know or do something about.
 ---
 
 Read from your release upwards. What is new in each release is in the
-[changelog](https://github.com/Jevzo/ogcloud/blob/v2/CHANGELOG.md).
+[changelog](https://github.com/Jevzo/ogcloud/blob/main/CHANGELOG.md).
+
+## From 2.0.0-alpha.18 or older
+
+- The dashboard, the web API and Grafana are away for some minutes during this upgrade, until their new certificate is there.
+  Players notice nothing of it.
+- What answers the web has a namespace of its own now, `ogcloud-edge`, so that the way in from the internet reads none of OgCloud's
+  passwords. If you upgrade the charts with Helm yourself, [make that namespace first](/run/upgrades/#if-you-upgrade-the-charts-with-helm-yourself).
+- If `edge.tls.issuer.kind` is `Issuer` in your settings, change to a [`ClusterIssuer`](/install/domain/) before you upgrade. An
+  `Issuer` would have to stand in `ogcloud-edge`, and its keys with it.
+- Once the dashboard is back, delete the old certificates:
+
+  ```sh
+  kubectl -n ogcloud delete secret ogcloud-public-tls ogcloud-admin-tls --ignore-not-found
+  ```
+- Plugins get the SDK from [Maven Central](/plugins/set-up/#get-the-sdk) now. You no longer build it yourself.
+
+## From 2.0.0-alpha.17 or older
+
+- Before moderators [hide](/dashboard/reports/#look-without-being-seen) for the first time, let the upgrade replace every server and proxy, and have them
+  log in again. Older ones show them like anybody else.
+- OgCloud keeps a fingerprint of the address players join from for 30 days, to show [second accounts](/dashboard/punishments/#second-accounts) of banned
+  players. That belongs into your [privacy notice](/run/privacy/). `moderation.secondAccounts.enabled: false` turns it off.
+- OgCloud can hold back words, links and more in the chat. It does nothing until you make [chat rules](/dashboard/chat-rules/).
+- Whoever works on cases deletes only the comments, files and notes they added themselves. For those of others, a role or an OAuth
+  client needs `moderation:configure`.
+
+## From 2.0.0-alpha.16 or older
+
+- Every player has `/hub` now, with `/leave` and `/l` as other names. The proxy answers them, so a plugin's own commands of these names
+  on a game server no longer run. Give those another name.
+- [Portals](/dashboard/portals/) can take players to another group. Portals in your worlds stay as they are. Roles of your own and
+  OAuth clients see and change them only once you give them the two permissions.
+- OgCloud can [mute, kick and ban](/dashboard/punishments/). If a plugin of yours does it already, both work side by side, and neither
+  knows of the other's bans.
+- Every player has `/report` now, and what players write is remembered for 15 minutes, so that a [report](/dashboard/reports/) can hold it. Your privacy
+  notice should [say so](/run/privacy/). If you want neither, or use a plugin with the same command, empty the reasons under **Moderation
+  settings › Texts and reports**.
+- Kicking one player is a punishment now. Roles of your own and OAuth clients that kicked players with `players:write` need
+  `punishments:kick` and `punishments:custom` for it. Scripts use `POST /api/v1/players/{uuid}/punishments`, since moving a player
+  takes no `kickMessage` any more. Moderators got the new permissions by themselves.
 
 ## From 2.0.0-alpha.14 or older
 

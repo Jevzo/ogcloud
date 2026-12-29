@@ -4,10 +4,14 @@ import io.ogwars.cloud.node.core.runtime.HeartbeatSample
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.runtime.ProxyPlatform
 import io.ogwars.cloud.node.core.state.Backend
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toComponent
+import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ProxyServer
 import com.velocitypowered.api.proxy.server.ServerInfo
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.event.ClickEvent
 import java.net.InetSocketAddress
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -20,13 +24,10 @@ internal class VelocityPlatform(
     private val proxy: ProxyServer,
     private val via: ViaProtocols?,
 ) : ProxyPlatform {
-    override fun onlinePlayers(): List<OnlinePlayer> =
-        proxy.allPlayers.map { player ->
-            OnlinePlayer(player.uniqueId, player.username, player.currentServer.map { it.serverInfo.name }.orElse(null))
-        }
+    override fun onlinePlayers(): List<OnlinePlayer> = proxy.allPlayers.map { it.asOnline() }
 
     // Velocity has no tick loop, so there is no tick rate to report.
-    override fun sample() = HeartbeatSample.now(proxy.playerCount)
+    override fun sample() = HeartbeatSample.now()
 
     override fun hasPermission(
         player: UUID,
@@ -36,9 +37,15 @@ internal class VelocityPlatform(
     override fun message(
         player: UUID,
         text: RichText,
+    ): Boolean = message(player, text, emptyList())
+
+    override fun message(
+        player: UUID,
+        text: RichText,
+        actions: List<ChatAction>,
     ): Boolean {
         val online = proxy.getPlayer(player).orElse(null) ?: return false
-        online.sendMessage(text.toComponent())
+        online.sendMessage(text.toComponent(actions))
         return true
     }
 
@@ -73,3 +80,13 @@ internal class VelocityPlatform(
         proxy.getPlayer(player).ifPresent { it.disconnect(text.toComponent()) }
     }
 }
+
+internal fun Player.asOnline() = OnlinePlayer(uniqueId, username, currentServer.map { it.serverInfo.name }.orElse(null))
+
+/** The text followed by its [actions], each of which can be clicked. */
+internal fun RichText.toComponent(actions: List<ChatAction>): Component =
+    actions.fold(toComponent()) { line, action ->
+        val click =
+            if (action.runs) ClickEvent.runCommand(action.command) else ClickEvent.suggestCommand(action.command)
+        line.append(action.text.toComponent().clickEvent(click))
+    }

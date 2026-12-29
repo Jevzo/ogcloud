@@ -40,6 +40,33 @@ class ConventionPluginsTest {
     }
 
     @Test
+    fun `kotlin-library fails the build on a test that gave up`() {
+        project("ogcloud.kotlin-library")
+        write(
+            "src/test/kotlin/GivesUpTest.kt",
+            """
+            import org.junit.jupiter.api.Test
+            import org.opentest4j.TestAbortedException
+
+            class GivesUpTest {
+                @Test
+                fun works() = Unit
+
+                @Test
+                fun `needs more`() {
+                    throw TestAbortedException("Not implemented")
+                }
+            }
+            """.trimIndent(),
+        )
+
+        repeat(2) {
+            runner("test", "--configuration-cache").buildAndFail().output shouldContain
+                "Skipped, which proves nothing: GivesUpTest > needs more()"
+        }
+    }
+
+    @Test
     fun `kotlin-library fails the build on compiler warnings`() {
         project("ogcloud.kotlin-library")
         write("src/main/kotlin/Warn.kt", "fun same(value: String): String = value!!\n")
@@ -82,6 +109,27 @@ class ConventionPluginsTest {
 
         run("processResources")
         descriptor.readText() shouldContain "version: \"0.0.0-dev\""
+    }
+
+    @Test
+    fun `mc-plugin lists the libraries in its jar, with a licence that only a library's parent names`() {
+        project("ogcloud.mc-plugin")
+        write(
+            "build.gradle.kts",
+            "plugins { id(\"ogcloud.mc-plugin\") }\ndependencies { implementation(libs.protobuf.java) }\n",
+        )
+
+        run("writeLicenses", "--configuration-cache")
+
+        val libraries = File(projectDir, "build/licenses.tsv").readLines().map { it.split('\t') }
+        val (_, version, licences, address, jar) =
+            libraries.single {
+                it.first() == "com.google.protobuf:protobuf-java"
+            }
+        licences shouldBe "BSD-3-Clause"
+        address shouldBe "https://developers.google.com/protocol-buffers/"
+        File(jar).name shouldBe "protobuf-java-$version.jar"
+        libraries.single { it.first() == "org.jetbrains.kotlin:kotlin-stdlib" }[2] shouldBe "Apache-2.0"
     }
 
     @Test

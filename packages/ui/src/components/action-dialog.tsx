@@ -11,7 +11,7 @@ interface ActionDialogProps {
   title: string;
   description?: ReactNode;
   /** For a dialog that holds a list to pick from. */
-  wide?: boolean;
+  size?: "regular" | "wide";
   submitLabel: string;
   onSubmit: () => void;
   /** What keeps it from acting, by CheckedField's name: pressing the button marks those fields. */
@@ -29,7 +29,7 @@ export function ActionDialog({
   onOpenChange,
   title,
   description,
-  wide = false,
+  size = "regular",
   submitLabel,
   onSubmit,
   problems = {},
@@ -47,7 +47,7 @@ export function ActionDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
-      wide={wide}
+      size={size}
       onSubmit={check.submit}
       footer={
         <>

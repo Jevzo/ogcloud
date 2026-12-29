@@ -5,10 +5,10 @@ import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.audit.NotAudited
 import io.ogwars.cloud.api.web.Anonymous
 import io.ogwars.cloud.api.web.ApiArea
-import io.ogwars.cloud.api.web.DownloadFailedException
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.api.web.Ticket
 import io.ogwars.cloud.api.web.Tickets
+import io.ogwars.cloud.api.web.sendFile
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.store.OneTimeKind
 import io.ogwars.cloud.domain.template.TemplateSource
@@ -21,7 +21,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
-import org.apache.catalina.connector.ClientAbortException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
@@ -198,15 +197,7 @@ private fun Templates.send(
         HttpHeaders.CONTENT_DISPOSITION,
         "attachment; filename=\"${version.groupId}-${version.id}.tar.gz\"",
     )
-    try {
-        download(version, response.outputStream)
-    } catch (_: ClientAbortException) {
-        // Whoever downloaded it went away, so there is nobody to tell.
-    } catch (e: Exception) {
-        // What is announced as a file, a browser would save, the error in it too.
-        if (!response.isCommitted) response.reset()
-        throw DownloadFailedException("Template version ${version.id} could not be sent", e)
-    }
+    response.sendFile("Template version ${version.id}") { download(version, it) }
 }
 
 /** A template version in an audit entry whose target is the group. */

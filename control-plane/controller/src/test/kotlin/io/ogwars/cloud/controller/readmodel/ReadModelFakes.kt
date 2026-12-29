@@ -3,14 +3,19 @@ package io.ogwars.cloud.controller.readmodel
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.controller.lifecycle.update
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.moderation.ChatRule
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.permission.RankDisplay
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.portal.Portal
+import io.ogwars.cloud.domain.privacy.FormerName
+import io.ogwars.cloud.domain.store.ChatRuleStore
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
+import io.ogwars.cloud.domain.store.PortalStore
 import io.ogwars.cloud.domain.store.Revisioned
 import java.time.Instant
 import java.util.UUID
@@ -88,6 +93,29 @@ class InMemoryNpcStore : NpcStore {
     }
 }
 
+class InMemoryPortalStore : PortalStore {
+    private val portals = mutableMapOf<UUID, Revisioned<Portal>>()
+
+    override fun findAll() = portals.values.toList()
+
+    override fun findByGroup(groupId: GroupId) = findAll().filter { it.value.groupId == groupId }
+
+    override fun find(id: UUID) = portals[id]
+
+    override fun create(portal: Portal) {
+        portals[portal.id] = Revisioned(portal, 0)
+    }
+
+    override fun update(
+        expectedVersion: Long,
+        portal: Portal,
+    ) = portals.update(portal.id, expectedVersion, portal)
+
+    override fun delete(id: UUID) {
+        portals.remove(id)
+    }
+}
+
 class InMemoryPlayerStore : PlayerStore {
     private val players = mutableMapOf<UUID, Player>()
 
@@ -98,6 +126,8 @@ class InMemoryPlayerStore : PlayerStore {
     override fun names(uuids: Collection<UUID>) = players.filterKeys { it in uuids }.mapValues { it.value.name }
 
     override fun delete(uuid: UUID) = players.remove(uuid) != null
+
+    override fun formerNames(uuid: UUID) = emptyList<FormerName>()
 
     override fun list(
         namePrefix: String?,
@@ -128,6 +158,33 @@ class InMemoryPlayerStore : PlayerStore {
         return player
     }
 
+    override fun recordLeft(
+        uuid: UUID,
+        at: Instant,
+    ) {
+        players.computeIfPresent(uuid) { _, player -> player.copy(lastSeenAt = maxOf(player.lastSeenAt, at)) }
+    }
+
+    override fun setReportNotices(
+        uuid: UUID,
+        shown: Boolean,
+    ) {
+        players.computeIfPresent(uuid) { _, player ->
+            player.copy(reportNotices = shown, rankVersion = player.rankVersion + 1)
+        }
+    }
+
+    override fun setHidden(
+        uuid: UUID,
+        hidden: Boolean,
+        at: Instant,
+    ): Long {
+        val player = players.getValue(uuid)
+        val updated = player.copy(hiddenSince = at.takeIf { hidden }, rankVersion = player.rankVersion + 1)
+        players[uuid] = updated
+        return updated.rankVersion
+    }
+
     override fun updateRank(rank: PlayerRank): Long {
         val player = players.getValue(rank.playerUuid)
         val updated = player.copy(rank = rank, rankVersion = player.rankVersion + 1)
@@ -148,4 +205,25 @@ class InMemoryPlayerStore : PlayerStore {
         now: Instant,
         limit: Int,
     ) = players.values.filter { it.rank.isExpired(now) }.take(limit)
+}
+
+class InMemoryChatRuleStore : ChatRuleStore {
+    private val rules = mutableMapOf<UUID, Revisioned<ChatRule>>()
+
+    override fun findAll() = rules.values.sortedBy { it.value.name }
+
+    override fun find(id: UUID) = rules[id]
+
+    override fun create(rule: ChatRule) {
+        rules[rule.id] = Revisioned(rule, 0)
+    }
+
+    override fun update(
+        expectedVersion: Long,
+        rule: ChatRule,
+    ) = rules.update(rule.id, expectedVersion, rule)
+
+    override fun delete(id: UUID) {
+        rules.remove(id)
+    }
 }

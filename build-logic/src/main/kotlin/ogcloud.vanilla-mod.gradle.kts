@@ -15,3 +15,8 @@ dependencies {
     // Both loaders ship Fabric's Mixin and apply the module's mixins at runtime.
     "compileOnly"(catalogLibrary("sponge-mixin"))
 }
+
+// Minecraft writes its log into the folder it runs in.
+tasks.test {
+    workingDir = temporaryDir
+}

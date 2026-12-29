@@ -22,6 +22,7 @@ export function Foot() {
           <a href={discordUrl}>{t("nav.discord")}</a>
           <a href={changelogUrl}>{t("foot.changelog")}</a>
           <a href={licenceUrl}>{t("foot.licence")}</a>
+          <a href="/third-party.txt">{t("foot.thirdParty")}</a>
           <Link to="/imprint/">{t("foot.imprint")}</Link>
           <Link to="/privacy/">{t("foot.privacy")}</Link>
         </nav>

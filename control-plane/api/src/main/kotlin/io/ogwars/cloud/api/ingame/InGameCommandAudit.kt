@@ -79,7 +79,9 @@ class InGameCommandAudit(
         trail.record(command.metadata, "POST $COMMANDS_PATH", type, id, mapOf("command" to command.command))
     }
 
-    private fun move(transfer: TransferRequested) =
+    private fun move(transfer: TransferRequested) {
+        // Recorded where they were decided.
+        if (transfer.hasPunishment() || transfer.hasHiddenArrival()) return
         trail.record(
             transfer.metadata,
             "POST $PLAYERS_PATH/{uuid}/transfer",
@@ -94,4 +96,5 @@ class InGameCommandAudit(
                 kickMessage = if (transfer.hasKickMessage()) transfer.kickMessage else null,
             ),
         )
+    }
 }

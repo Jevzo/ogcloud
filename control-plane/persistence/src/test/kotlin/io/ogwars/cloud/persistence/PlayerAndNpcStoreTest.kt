@@ -9,6 +9,7 @@ import io.ogwars.cloud.domain.npc.Location
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.npc.NpcAction
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.privacy.FormerName
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.PlayerStore
@@ -47,6 +48,21 @@ class PlayerAndNpcStoreTest(
         players.findByName("jevzorenamed")?.uuid shouldBe uuid
     }
 
+    @Test
+    fun `what a player was called before is kept with until when, and goes with them`() {
+        val names = listOf("Jevzo", "Notch", "NOTCH", "Jevzo", "Notch")
+        names.forEachIndexed { index, name ->
+            players.recordSeen(uuid, name, NOW.plusSeconds(index.toLong()), PlayerRank(uuid, "default", null))
+        }
+
+        players.formerNames(uuid) shouldContainExactly
+            listOf("Jevzo" to 4L, "NOTCH" to 3L, "Jevzo" to 1L).map { (name, at) ->
+                FormerName(name, NOW.plusSeconds(at))
+            }
+        players.delete(uuid)
+        players.formerNames(uuid) shouldBe emptyList()
+    }
+
     // Autocommit, as at a login; a trigger sees the setting each write commits with (D-0181).
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -78,6 +94,20 @@ class PlayerAndNpcStoreTest(
             jdbc.sql("drop table commit_modes").update()
             players.delete(uuid)
         }
+    }
+
+    @Test
+    fun `a moderator hides and shows again, and only a change raises the version`() {
+        players.recordSeen(uuid, "Jevzo", NOW, PlayerRank(uuid, "default", null))
+
+        val hidden = players.setHidden(uuid, true, NOW)
+
+        players.setHidden(uuid, true, NOW.plusSeconds(9)) shouldBe hidden
+        players.find(uuid)?.let { it.hiddenSince to it.rankVersion } shouldBe (NOW to hidden)
+        players.setHidden(uuid, false, NOW) shouldBe hidden + 1
+        players.setHidden(uuid, false, NOW) shouldBe hidden + 1
+        players.find(uuid)?.hidden shouldBe false
+        shouldThrow<NoSuchElementException> { players.setHidden(UUID(0, 9), true, NOW) }
     }
 
     @Test

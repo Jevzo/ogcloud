@@ -54,7 +54,7 @@ class ApiPermissionTest {
     }
 
     @Test
-    fun `moderators handle servers and players`() {
+    fun `moderators handle servers and players, but neither punish the protected nor write the rules`() {
         BuiltInRole.MODERATOR.permissions shouldContainExactlyInAnyOrder
             listOf(
                 ApiPermission.OVERVIEW_READ,
@@ -62,6 +62,13 @@ class ApiPermissionTest {
                 ApiPermission.SERVERS_COMMAND,
                 ApiPermission.PLAYERS_READ,
                 ApiPermission.PLAYERS_WRITE,
+                ApiPermission.MODERATION_READ,
+                ApiPermission.MODERATION_WRITE,
+                ApiPermission.PUNISHMENTS_MUTE,
+                ApiPermission.PUNISHMENTS_KICK,
+                ApiPermission.PUNISHMENTS_BAN,
+                ApiPermission.PUNISHMENTS_CUSTOM,
+                ApiPermission.PUNISHMENTS_LIFT,
                 ApiPermission.GROUPS_READ,
                 ApiPermission.LOGS_READ,
             )

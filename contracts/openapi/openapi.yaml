@@ -191,6 +191,179 @@ paths:
       - accessToken:
         - roles:write
       x-owners-only: true
+  /api/v1/punishments/{id}/end:
+    put:
+      tags:
+      - Moderation
+      summary: Shorten a punishment
+      description: "To end it at once, lift it."
+      operationId: punishmentShorten
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShortenRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentView"
+      security:
+      - accessToken:
+        - punishments:lift
+  /api/v1/punishment-templates/{id}:
+    get:
+      tags:
+      - Moderation
+      summary: Get a punishment template
+      operationId: punishmentTemplateGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentTemplateView"
+      security:
+      - accessToken:
+        - moderation:read
+    put:
+      tags:
+      - Moderation
+      summary: Change a punishment template
+      description: "It replaces all settings: one that is left out counts as `null`."
+      operationId: punishmentTemplateUpdate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePunishmentTemplateRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentTemplateView"
+      security:
+      - accessToken:
+        - moderation:configure
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a punishment template
+      description: "What it was used for stays, with the text of its kind. Chat rules\
+        \ that punished by it only hold back."
+      operationId: punishmentTemplateDelete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:configure
+  /api/v1/portals/{id}:
+    get:
+      tags:
+      - Portals
+      summary: Get a portal
+      operationId: portalGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PortalView"
+      security:
+      - accessToken:
+        - portals:read
+    put:
+      tags:
+      - Portals
+      summary: Change a portal
+      description: "Its place and shape change in game only, where it is made too.\
+        \ It replaces all settings: one that is left out counts as `null`."
+      operationId: portalUpdate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePortalRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PortalView"
+      security:
+      - accessToken:
+        - portals:write
+    delete:
+      tags:
+      - Portals
+      summary: Delete a portal
+      operationId: portalDelete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - portals:write
   /api/v1/players/{uuid}/rank:
     put:
       tags:
@@ -466,6 +639,44 @@ paths:
       security:
       - accessToken:
         - network:write
+  /api/v1/moderation-settings:
+    get:
+      tags:
+      - Moderation
+      summary: Get the moderation settings
+      operationId: moderationSettingGet
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ModerationSettingsView"
+      security:
+      - accessToken:
+        - moderation:read
+    put:
+      tags:
+      - Moderation
+      summary: Change the moderation settings
+      description: "It replaces all settings: one that is left out counts as `null`."
+      operationId: moderationSettingUpdate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateModerationSettingsRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ModerationSettingsView"
+      security:
+      - accessToken:
+        - moderation:configure
   /api/v1/me/password:
     put:
       tags:
@@ -661,6 +872,77 @@ paths:
       security:
       - accessToken:
         - templates:write
+  /api/v1/chat-rules/{id}:
+    get:
+      tags:
+      - Moderation
+      summary: Get a chat rule
+      operationId: chatRuleGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChatRuleView"
+      security:
+      - accessToken:
+        - moderation:read
+    put:
+      tags:
+      - Moderation
+      summary: Change a chat rule
+      description: "It replaces all settings: one that is left out counts as `null`."
+      operationId: chatRuleUpdate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateChatRuleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChatRuleView"
+      security:
+      - accessToken:
+        - moderation:configure
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a chat rule
+      description: Its cases and punishments stay.
+      operationId: chatRuleDelete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:configure
   /api/v1/users:
     get:
       tags:
@@ -841,7 +1123,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TransferRequest"
+              $ref: "#/components/schemas/TransferAllRequest"
         required: true
       responses:
         "202":
@@ -977,6 +1259,45 @@ paths:
       - accessToken:
         - roles:write
       x-owners-only: true
+  /api/v1/punishment-templates:
+    get:
+      tags:
+      - Moderation
+      summary: List the punishment templates
+      operationId: punishmentTemplateList
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PunishmentTemplateView"
+      security:
+      - accessToken:
+        - moderation:read
+    post:
+      tags:
+      - Moderation
+      summary: Create a punishment template
+      operationId: punishmentTemplateCreate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePunishmentTemplateRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentTemplateView"
+      security:
+      - accessToken:
+        - moderation:configure
   /api/v1/privacy/users/{id}/erasure:
     post:
       tags:
@@ -1021,7 +1342,7 @@ paths:
     post:
       tags:
       - Players
-      summary: Move or kick a player
+      summary: Move a player
       operationId: playerTransfer
       parameters:
       - name: uuid
@@ -1042,6 +1363,123 @@ paths:
       security:
       - accessToken:
         - players:write
+  /api/v1/players/{uuid}/punishments:
+    post:
+      tags:
+      - Moderation
+      summary: "Mute, kick or ban a player"
+      description: "It needs the permission for its kind. A reason of your own needs\
+        \ `punishments:custom` too, and a player whose rank protects them `punishments:override`.\
+        \ Only somebody online can be kicked."
+      operationId: punishmentCreate
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PunishRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentView"
+      security:
+      - accessToken:
+        - punishments:mute
+      - accessToken:
+        - punishments:kick
+      - accessToken:
+        - punishments:ban
+  /api/v1/players/{uuid}/punishments/lift:
+    post:
+      tags:
+      - Moderation
+      summary: End a player's mutes or bans
+      operationId: punishmentLift
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiftRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - punishments:lift
+  /api/v1/players/{uuid}/notes:
+    get:
+      tags:
+      - Moderation
+      summary: List the notes about a player
+      description: "What moderators wrote for each other, the newest first. The player\
+        \ is not told of them: the list about the caller's own Minecraft account is\
+        \ empty."
+      operationId: noteList
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlayerNoteView"
+      security:
+      - accessToken:
+        - moderation:read
+    post:
+      tags:
+      - Moderation
+      summary: Write a note about a player
+      operationId: noteCreate
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlayerNoteRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PlayerNoteView"
+      security:
+      - accessToken:
+        - moderation:write
   /api/v1/permission-groups:
     get:
       tags:
@@ -1669,6 +2107,299 @@ paths:
       security:
       - accessToken:
         - servers:command
+  /api/v1/chat-rules:
+    get:
+      tags:
+      - Moderation
+      summary: List the chat rules
+      description: What servers hold back of what players write.
+      operationId: chatRuleList
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatRuleView"
+      security:
+      - accessToken:
+        - moderation:read
+    post:
+      tags:
+      - Moderation
+      summary: Create a chat rule
+      operationId: chatRuleCreate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChatRuleRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChatRuleView"
+      security:
+      - accessToken:
+        - moderation:configure
+  /api/v1/chat-rules/try:
+    post:
+      tags:
+      - Moderation
+      summary: Try a message on a chat rule
+      description: "The rule need not be saved, and its name and punishment do not\
+        \ matter."
+      operationId: chatRuleAttempt
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TryChatRuleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TryChatRuleView"
+      security:
+      - accessToken:
+        - moderation:configure
+  /api/v1/cases/{id}/take:
+    post:
+      tags:
+      - Moderation
+      summary: Take a case
+      description: One moderator at a time works on a case. Holders of `moderation:configure`
+        can do this to the cases of others.
+      operationId: caseTake
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/release:
+    post:
+      tags:
+      - Moderation
+      summary: Give a case back
+      description: Somebody else can take it then. One moderator at a time works on
+        a case. Holders of `moderation:configure` can do this to the cases of others.
+      operationId: caseRelease
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/join:
+    post:
+      tags:
+      - Moderation
+      summary: Join the player a case is about
+      description: "Takes the caller's linked Minecraft account, which has to be on\
+        \ the network and needs the rank permission `ogcloud.mod.vanish`, to the player's\
+        \ server and beside them. Only the team sees it from then on, until it shows\
+        \ itself again with `/ogcloud vanish`."
+      operationId: caseJoin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "202":
+          description: Accepted
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/files:
+    post:
+      tags:
+      - Moderation
+      summary: Add a picture or a video to a case
+      description: "The body is the file itself: PNG, JPEG, WebP, MP4 or WebM, whatever\
+        \ its name says."
+      operationId: caseAddFile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 200
+          minLength: 1
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseFileView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/files/view-ticket:
+    post:
+      tags:
+      - Moderation
+      summary: Get a ticket for a case's files
+      description: "It opens each of them at `/api/v1/case-files/{id}`, for an hour."
+      operationId: caseFileTicket
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Ticket"
+      security:
+      - accessToken:
+        - moderation:read
+  /api/v1/cases/{id}/comments:
+    post:
+      tags:
+      - Moderation
+      summary: Write a comment on a case
+      description: Only the team reads it.
+      operationId: caseComment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCaseCommentRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseCommentView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/close:
+    post:
+      tags:
+      - Moderation
+      summary: Close a case
+      description: "Whoever reported the player hears that it was dealt with, or that\
+        \ nothing was found. A later report opens a new case. One moderator at a time\
+        \ works on a case. Holders of `moderation:configure` can do this to the cases\
+        \ of others."
+      operationId: caseClose
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloseCaseRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/assign:
+    post:
+      tags:
+      - Moderation
+      summary: Hand a case to somebody else
+      description: One moderator at a time works on a case. Holders of `moderation:configure`
+        can do this to the cases of others.
+      operationId: caseAssign
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignCaseRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseView"
+      security:
+      - accessToken:
+        - moderation:write
   /login/state:
     get:
       tags:
@@ -1798,6 +2529,86 @@ paths:
       security:
       - accessToken:
         - roles:read
+  /api/v1/punishments:
+    get:
+      tags:
+      - Moderation
+      summary: List the punishments
+      description: The newest first.
+      operationId: punishmentList
+      parameters:
+      - name: playerUuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: name
+        in: query
+        description: How the player's name begins
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MUTE
+          - KICK
+          - BAN
+      - name: running
+        in: query
+        description: "`true` for those that still run, `false` for those that are\
+          \ over"
+        required: false
+        schema:
+          type: boolean
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PagePunishmentView"
+      security:
+      - accessToken:
+        - moderation:read
+  /api/v1/punishments/{id}:
+    get:
+      tags:
+      - Moderation
+      summary: Get a punishment
+      operationId: punishmentGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentView"
+      security:
+      - accessToken:
+        - moderation:read
   /api/v1/privacy/users/{id}:
     get:
       tags:
@@ -1844,6 +2655,30 @@ paths:
       security:
       - accessToken:
         - privacy:export
+  /api/v1/portals:
+    get:
+      tags:
+      - Portals
+      summary: List the portals
+      operationId: portalList
+      parameters:
+      - name: groupId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalView"
+      security:
+      - accessToken:
+        - portals:read
   /api/v1/players:
     get:
       tags:
@@ -1909,6 +2744,68 @@ paths:
       security:
       - accessToken:
         - players:read
+  /api/v1/players/{uuid}/second-accounts:
+    get:
+      tags:
+      - Moderation
+      summary: List who joined from the same address as a player
+      description: "Only where one of the two is banned: of a banned player everybody,\
+        \ of another one the banned ones. People in one household, school or mobile\
+        \ network share an address, so it proves nothing by itself. Left out are addresses\
+        \ nobody joined from lately and those of more accounts than the network's\
+        \ limit, 30 days and 20 unless set otherwise; nobody is listed where second\
+        \ accounts are switched off."
+      operationId: secondAccountList
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SecondAccountView"
+      security:
+      - accessToken:
+        - moderation:read
+  /api/v1/players/{uuid}/punishments/choices:
+    get:
+      tags:
+      - Moderation
+      summary: List what each template would give a player now
+      description: Only templates of the kinds you may give. How often the player
+        had one already decides the length; punishments somebody lifted do not count.
+      operationId: punishmentChoices
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PunishmentChoiceView"
+      security:
+      - accessToken:
+        - punishments:mute
+      - accessToken:
+        - punishments:kick
+      - accessToken:
+        - punishments:ban
   /api/v1/players/known:
     get:
       tags:
@@ -2068,6 +2965,8 @@ paths:
       tags:
       - Activity
       summary: List who changed what
+      description: Without what was done on cases and notes about the caller's own
+        Minecraft account.
       operationId: logAudit
       parameters:
       - name: actor
@@ -2206,9 +3105,9 @@ paths:
       - Events
       summary: Listen to what happens
       description: "Server-Sent Events. `/api/v1/events/tickets` gives the ticket.\
-        \ An event's name, `server`, `job`, `scaling` or `alert`, tells which of these\
-        \ its data is. Each kind needs its permission, and the stream ends with the\
-        \ access token."
+        \ An event's name, `server`, `job`, `scaling`, `alert` or `case`, tells which\
+        \ of these its data is. Each kind needs its permission, and the stream ends\
+        \ with the access token."
       operationId: eventStream
       parameters:
       - name: ticket
@@ -2227,6 +3126,191 @@ paths:
                 - $ref: "#/components/schemas/JobEvent"
                 - $ref: "#/components/schemas/ScalingEvent"
                 - $ref: "#/components/schemas/AlertEvent"
+                - $ref: "#/components/schemas/CaseEvent"
+  /api/v1/cases:
+    get:
+      tags:
+      - Moderation
+      summary: List the cases
+      description: "What players reported, the newest first. One about the caller's\
+        \ own player is left out."
+      operationId: caseList
+      parameters:
+      - name: state
+        in: query
+        description: Every state when left out
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - OPEN
+            - TAKEN
+            - CLOSED
+          uniqueItems: true
+      - name: playerUuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: name
+        in: query
+        description: How the reported player's name begins
+        required: false
+        schema:
+          type: string
+      - name: mine
+        in: query
+        description: '`true` for those the caller works on'
+        required: false
+        schema:
+          type: boolean
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageCaseView"
+      security:
+      - accessToken:
+        - moderation:read
+  /api/v1/cases/{id}:
+    get:
+      tags:
+      - Moderation
+      summary: "Get a case with its reports, chat, comments and files"
+      operationId: caseGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseDetailsView"
+      security:
+      - accessToken:
+        - moderation:read
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a case
+      description: "Its reports, chat, comments and files go with it; what the player\
+        \ got for it stays."
+      operationId: caseDelete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:configure
+  /api/v1/cases/{id}/assignees:
+    get:
+      tags:
+      - Moderation
+      summary: List who can be given a case
+      description: "Dashboard users with `moderation:write`, and players online with\
+        \ `ogcloud.mod.reports`."
+      operationId: caseAssignees
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssigneeView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/counts:
+    get:
+      tags:
+      - Moderation
+      summary: Count the cases that wait
+      operationId: caseCounts
+      parameters:
+      - name: background
+        in: query
+        description: "`true` when nobody looks at the answer: the caller then does\
+          \ not count as around"
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseCounts"
+      security:
+      - accessToken:
+        - moderation:read
+  /api/v1/case-files/{id}:
+    get:
+      tags:
+      - Moderation
+      summary: Look at a file of a case with a ticket
+      description: "The answer is the picture or the video itself, or the part a `Range`\
+        \ header asks for."
+      operationId: caseFileGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: ticket
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "The file, as the type its content has"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
   /api/v1/users/{id}/minecraft-link:
     delete:
       tags:
@@ -2267,6 +3351,33 @@ paths:
       security:
       - accessToken:
         - users:write
+  /api/v1/players/{uuid}/notes/{id}:
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a note about a player
+      description: Only one's own; holders of `moderation:configure` can delete those
+        of others too.
+      operationId: noteDelete
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:write
   /api/v1/me/logins/{id}:
     delete:
       tags:
@@ -2309,6 +3420,60 @@ paths:
       security:
       - accessToken:
         - templates:write
+  /api/v1/cases/{id}/files/{file}:
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a file of a case
+      description: Only one's own; holders of `moderation:configure` can delete those
+        of others too.
+      operationId: caseDeleteFile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: file
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/comments/{comment}:
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a comment on a case
+      description: Only one's own; holders of `moderation:configure` can delete those
+        of others too.
+      operationId: caseDeleteComment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: comment
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:write
 components:
   schemas:
     UpdateUserRequest:
@@ -2431,6 +3596,242 @@ components:
       - id
       - name
       - permissions
+      - version
+    ShortenRequest:
+      type: object
+      properties:
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+    ModeratorView:
+      type: object
+      properties:
+        actor:
+          type: string
+        name:
+          type:
+          - string
+          - "null"
+      required:
+      - actor
+    PunishmentView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        playerUuid:
+          type: string
+          format: uuid
+        playerName:
+          type:
+          - string
+          - "null"
+        kind:
+          type: string
+          enum:
+          - MUTE
+          - KICK
+          - BAN
+        reason:
+          type: string
+        templateId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        step:
+          type:
+          - integer
+          - "null"
+          format: int32
+        issuedAt:
+          type: string
+          format: date-time
+        issuedBy:
+          $ref: "#/components/schemas/ModeratorView"
+        endsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        liftedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        liftedBy:
+          oneOf:
+          - $ref: "#/components/schemas/ModeratorView"
+          - type: "null"
+        running:
+          type: boolean
+        caseId:
+          type:
+          - string
+          - "null"
+          format: uuid
+      required:
+      - id
+      - issuedAt
+      - issuedBy
+      - kind
+      - number
+      - playerUuid
+      - reason
+      - running
+    PunishmentStep:
+      type: object
+      properties:
+        durationSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: '`null` for one that never ends'
+          maximum: 3155760000
+          minimum: 1
+    PunishmentTemplateSettings:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+        kind:
+          type: string
+          enum:
+          - MUTE
+          - KICK
+          - BAN
+        message:
+          type:
+          - string
+          - "null"
+          description: An in-game text of its own; `null` shows the one of its kind
+        steps:
+          type: array
+          description: "How long it lasts the first time, the second and so on; the\
+            \ last one repeats. Empty for a kick"
+          items:
+            $ref: "#/components/schemas/PunishmentStep"
+      required:
+      - kind
+      - name
+      - steps
+    UpdatePunishmentTemplateRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/PunishmentTemplateSettings"
+        version:
+          type: integer
+          format: int64
+      required:
+      - settings
+      - version
+    PunishmentTemplateView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        settings:
+          $ref: "#/components/schemas/PunishmentTemplateSettings"
+        version:
+          type: integer
+          format: int64
+      required:
+      - id
+      - settings
+      - version
+    PortalSettings:
+      type: object
+      properties:
+        name:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,32}$"
+        targetGroupId:
+          type: string
+        routingStrategy:
+          type:
+          - string
+          - "null"
+          enum:
+          - LEAST_FILLED
+          - MOST_FILLED
+          - BALANCED
+          - ROUND_ROBIN
+      required:
+      - name
+      - targetGroupId
+    UpdatePortalRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/PortalSettings"
+        version:
+          type: integer
+          format: int64
+      required:
+      - settings
+      - version
+    PortalPlaceView:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - NETHER_X
+          - NETHER_Z
+          - END
+        world:
+          type: string
+        x:
+          type: integer
+          format: int32
+        "y":
+          type: integer
+          format: int32
+        z:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            type: string
+      required:
+      - kind
+      - rows
+      - world
+      - x
+      - "y"
+      - z
+    PortalView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        groupId:
+          type: string
+        settings:
+          $ref: "#/components/schemas/PortalSettings"
+        place:
+          $ref: "#/components/schemas/PortalPlaceView"
+        version:
+          type: integer
+          format: int64
+      required:
+      - groupId
+      - id
+      - place
+      - settings
       - version
     SetRankRequest:
       type: object
@@ -2715,7 +4116,21 @@ components:
           - "null"
           description: "A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft's\
             \ default icon"
+        timeZone:
+          type: string
+          description: "The zone of dates that players read, by its IANA name"
+          examples:
+          - Europe/Vienna
+        dateFormat:
+          type: string
+          description: How dates look that players read
+          enum:
+          - YEAR_MONTH_DAY
+          - DAY_MONTH_YEAR_DOTS
+          - DAY_MONTH_YEAR_SLASHES
+          - MONTH_DAY_YEAR
       required:
+      - dateFormat
       - defaultGroupId
       - maintenance
       - maintenanceKickMessage
@@ -2728,6 +4143,7 @@ components:
       - tablistEnabled
       - tablistFooter
       - tablistHeader
+      - timeZone
     UpdateNetworkSettingsRequest:
       type: object
       properties:
@@ -2762,6 +4178,65 @@ components:
           type: boolean
       required:
       - enabled
+    ModerationSettingsFields:
+      type: object
+      properties:
+        muteMessage:
+          type: string
+          description: What a muted player reads whenever they try to write
+        kickMessage:
+          type: string
+        banMessage:
+          type: string
+          description: What a banned player reads when they join
+        permanentText:
+          type: string
+          description: Stands for the end of a punishment that never ends
+        mutedCommands:
+          type: array
+          description: "Commands a muted player cannot use, without their slash, beside\
+            \ those every server has for talking"
+          items:
+            type: string
+            pattern: "^[a-z0-9_.:-]{1,64}$"
+        reportReasons:
+          type: array
+          description: "For what players can report each other, in the order they\
+            \ read them. Without any there is no `/report`"
+          items:
+            type: string
+            maxLength: 70
+            minLength: 1
+          maxItems: 30
+      required:
+      - banMessage
+      - kickMessage
+      - muteMessage
+      - mutedCommands
+      - permanentText
+      - reportReasons
+    UpdateModerationSettingsRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ModerationSettingsFields"
+        version:
+          type: integer
+          format: int64
+      required:
+      - settings
+      - version
+    ModerationSettingsView:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ModerationSettingsFields"
+        version:
+          type: integer
+          format: int64
+      required:
+      - settings
+      - version
     ChangePasswordRequest:
       type: object
       properties:
@@ -2986,6 +4461,125 @@ components:
       - sha256
       - sizeBytes
       - source
+    ChatRuleSettings:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 70
+          minLength: 1
+        enabled:
+          type: boolean
+        kind:
+          type: string
+          enum:
+          - WORDS
+          - LINKS
+          - REPEATS
+          - CAPITALS
+        words:
+          type: array
+          description: "For `WORDS`: words or phrases, found also where their letters\
+            \ are drawn out, replaced by look-alikes or set apart. A `*` at the start\
+            \ or the end stands for anything"
+          items:
+            type: string
+            maxLength: 32
+            pattern: "^\\*?[^*@!|$+]+\\*?$"
+          maxItems: 500
+        allowedAddresses:
+          type: array
+          description: "For `LINKS`: addresses that may be written, with whatever\
+            \ is below them"
+          items:
+            type: string
+            pattern: "^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$"
+          maxItems: 100
+        repeatSeconds:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "For `REPEATS`: how long a player may not say the same again\
+            \ on a server"
+          maximum: 600
+          minimum: 1
+        capitalPercent:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "For `CAPITALS`: from which share of the letters on, in percent"
+          maximum: 100
+          minimum: 1
+        capitalLetters:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "For `CAPITALS`: messages with fewer letters pass"
+          maximum: 256
+          minimum: 1
+        punishment:
+          description: What whoever keeps trying gets; `null` only holds the messages
+            back
+          oneOf:
+          - $ref: "#/components/schemas/RulePunishmentSettings"
+          - type: "null"
+      required:
+      - allowedAddresses
+      - enabled
+      - kind
+      - name
+      - words
+    RulePunishmentSettings:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        hits:
+          type: integer
+          format: int32
+          description: After how many messages
+          maximum: 100
+          minimum: 1
+        withinMinutes:
+          type: integer
+          format: int32
+          description: Within how long they count
+          maximum: 1440
+          minimum: 1
+      required:
+      - hits
+      - templateId
+      - withinMinutes
+    UpdateChatRuleRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ChatRuleSettings"
+        version:
+          type: integer
+          format: int64
+      required:
+      - settings
+      - version
+    ChatRuleView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        settings:
+          $ref: "#/components/schemas/ChatRuleSettings"
+        version:
+          type: integer
+          format: int64
+      required:
+      - id
+      - settings
+      - version
     CreateUserRequest:
       type: object
       properties:
@@ -3026,6 +4620,10 @@ components:
           - TABLIST_FOOTER
           - MAINTENANCE_KICK_MESSAGE
           - KICK_MESSAGE
+          - MUTE_MESSAGE
+          - PUNISHMENT_KICK_MESSAGE
+          - BAN_MESSAGE
+          - PERMANENT_TEXT
           - NPC_TITLE
           - NPC_SUBTITLE
         values:
@@ -3162,7 +4760,7 @@ components:
           format: uuid
       required:
       - serverId
-    TransferRequest:
+    TransferAllRequest:
       type: object
       description: "Exactly one of `serverId`, `groupId` and `kickMessage`."
       examples:
@@ -3272,6 +4870,126 @@ components:
       - id
       - name
       - permissions
+    CreatePunishmentTemplateRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/PunishmentTemplateSettings"
+      required:
+      - settings
+    TransferRequest:
+      type: object
+      description: Exactly one of `serverId` and `groupId`.
+      examples:
+      - groupId: lobby
+      properties:
+        serverId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        groupId:
+          type:
+          - string
+          - "null"
+        routingStrategy:
+          type:
+          - string
+          - "null"
+          description: How a server of the group is picked; the network's own way
+            when it is left out
+          enum:
+          - LEAST_FILLED
+          - MOST_FILLED
+          - BALANCED
+          - ROUND_ROBIN
+    CustomPunishment:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - MUTE
+          - KICK
+          - BAN
+        reason:
+          type: string
+          description: What the player reads
+          maxLength: 200
+          minLength: 1
+        durationSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "`null` or left out for one that never ends, and for a kick"
+          maximum: 3155760000
+          minimum: 1
+      required:
+      - kind
+      - reason
+    PunishRequest:
+      type: object
+      description: Exactly one of `templateId` and `custom`.
+      examples:
+      - custom:
+          kind: BAN
+          reason: Cheating
+          durationSeconds: 604800
+      properties:
+        templateId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "It knows the reason, and the length from how often the player\
+            \ had it before"
+        custom:
+          oneOf:
+          - $ref: "#/components/schemas/CustomPunishment"
+          - type: "null"
+    LiftRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          description: Every running one of this kind ends
+          enum:
+          - MUTE
+          - BAN
+      required:
+      - kind
+    CreatePlayerNoteRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 1
+      required:
+      - text
+    PlayerNoteView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        playerUuid:
+          type: string
+          format: uuid
+        text:
+          type: string
+        writtenBy:
+          $ref: "#/components/schemas/ModeratorView"
+        writtenAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - playerUuid
+      - text
+      - writtenAt
+      - writtenBy
     CreatePermissionGroupRequest:
       type: object
       properties:
@@ -3449,6 +5167,187 @@ components:
       required:
       - command
       - target
+    CreateChatRuleRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ChatRuleSettings"
+      required:
+      - settings
+    TryChatRuleRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ChatRuleSettings"
+        text:
+          type: string
+          maxLength: 1024
+      required:
+      - settings
+      - text
+    TryChatRuleView:
+      type: object
+      properties:
+        held:
+          type: boolean
+          description: "Whether the rule holds the message back; for `REPEATS`, when\
+            \ it is said again"
+        part:
+          type:
+          - string
+          - "null"
+          description: The listed word or the address it is held back for; `null`
+            for the message as a whole
+      required:
+      - held
+    CaseView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        playerUuid:
+          type: string
+          format: uuid
+        playerName:
+          type: string
+        state:
+          type: string
+          enum:
+          - OPEN
+          - TAKEN
+          - CLOSED
+        reports:
+          type: integer
+          format: int32
+        reasons:
+          type: array
+          items:
+            type: string
+        openedAt:
+          type: string
+          format: date-time
+        holder:
+          oneOf:
+          - $ref: "#/components/schemas/ModeratorView"
+          - type: "null"
+        mine:
+          type: boolean
+          description: "Whether the caller works on it, also when they took it in\
+            \ game"
+        takenAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        closedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        closedBy:
+          oneOf:
+          - $ref: "#/components/schemas/ModeratorView"
+          - type: "null"
+        outcome:
+          type:
+          - string
+          - "null"
+          enum:
+          - PUNISHED
+          - HANDLED
+          - NOTHING_FOUND
+      required:
+      - id
+      - mine
+      - number
+      - openedAt
+      - playerName
+      - playerUuid
+      - reasons
+      - reports
+      - state
+    CaseFileView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - PNG
+          - JPEG
+          - WEBP
+          - MP4
+          - WEBM
+        sizeBytes:
+          type: integer
+          format: int64
+        addedBy:
+          $ref: "#/components/schemas/ModeratorView"
+        addedAt:
+          type: string
+          format: date-time
+      required:
+      - addedAt
+      - addedBy
+      - id
+      - name
+      - sizeBytes
+      - type
+    CreateCaseCommentRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 1
+      required:
+      - text
+    CaseCommentView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        writtenBy:
+          $ref: "#/components/schemas/ModeratorView"
+        writtenAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - text
+      - writtenAt
+      - writtenBy
+    CloseCaseRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+          - PUNISHED
+          - HANDLED
+          - NOTHING_FOUND
+      required:
+      - outcome
+    AssignCaseRequest:
+      type: object
+      properties:
+        assignee:
+          type: string
+          description: "One of `assignees`, as the audit log names people, e.g. `user:0192…\
+            `"
+      required:
+      - assignee
     LoginCsrf:
       type: object
       properties:
@@ -3698,6 +5597,19 @@ components:
       - platform
       - role
       - version
+    PagePunishmentView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PunishmentView"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - items
     ActiveLogin:
       type: object
       properties:
@@ -3759,11 +5671,77 @@ components:
       - occurredAt
       - targetId
       - targetType
+    FormerNameView:
+      type: object
+      properties:
+        name:
+          type: string
+        usedUntil:
+          type: string
+          format: date-time
+      required:
+      - name
+      - usedUntil
+    MentionView:
+      type: object
+      properties:
+        place:
+          type: string
+          enum:
+          - PUNISHMENT
+          - NOTE
+          - CASE_COMMENT
+          - CASE_FILE
+          - CASE_CHAT
+          - HELD_BACK
+          - PLUGIN_REPORT
+        text:
+          type: string
+        writtenAt:
+          type: string
+          format: date-time
+      required:
+      - place
+      - text
+      - writtenAt
+    ModerationExport:
+      type: object
+      properties:
+        punishmentsGiven:
+          type: array
+          items:
+            $ref: "#/components/schemas/PunishmentView"
+        notesWritten:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerNoteView"
+        cases:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseView"
+        caseCommentsWritten:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCommentView"
+        caseFilesAdded:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseFileView"
+      required:
+      - caseCommentsWritten
+      - caseFilesAdded
+      - cases
+      - notesWritten
+      - punishmentsGiven
     UserExport:
       type: object
       properties:
         user:
           $ref: "#/components/schemas/UserView"
+        formerNames:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormerNameView"
         totpEnabled:
           type: boolean
         passkeys:
@@ -3774,33 +5752,187 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActiveLogin"
+        moderation:
+          $ref: "#/components/schemas/ModerationExport"
+        mentions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MentionView"
         auditEntries:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntryView"
       required:
       - auditEntries
+      - formerNames
       - logins
+      - mentions
+      - moderation
       - passkeys
       - totpEnabled
       - user
+    CaseChatLineView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        serverName:
+          type: string
+        playerUuid:
+          type: string
+          format: uuid
+        playerName:
+          type: string
+        recipientName:
+          type:
+          - string
+          - "null"
+          description: "Whom a private message went to, empty once they were erased;\
+            \ `null` for public chat"
+        text:
+          type: string
+        saidAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - playerName
+      - playerUuid
+      - saidAt
+      - serverName
+      - text
+    CaseReportView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reporterUuid:
+          type:
+          - string
+          - "null"
+          format: uuid
+        reporterName:
+          type:
+          - string
+          - "null"
+        reason:
+          type: string
+        reportedAt:
+          type: string
+          format: date-time
+        heldBack:
+          type:
+          - string
+          - "null"
+          description: "What the player tried to write when a chat rule punished them\
+            \ for it, which is what the case is for then; `null` for a report"
+        pluginGroup:
+          type:
+          - string
+          - "null"
+          description: The group whose server's plugin reported the player; `null`
+            for a report by a player
+      required:
+      - id
+      - reason
+      - reportedAt
+    JoinedAddressView:
+      type: object
+      properties:
+        fingerprint:
+          type: string
+        joinedAt:
+          type: string
+          format: date-time
+      required:
+      - fingerprint
+      - joinedAt
     PlayerExport:
       type: object
       properties:
         player:
-          $ref: "#/components/schemas/PlayerView"
+          oneOf:
+          - $ref: "#/components/schemas/PlayerView"
+          - type: "null"
+        formerNames:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormerNameView"
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/JoinedAddressView"
         linkedUserId:
           type:
           - string
           - "null"
           format: uuid
+        reportNotices:
+          type: boolean
+        hiddenSince:
+          type:
+          - string
+          - "null"
+          format: date-time
+        punishments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PunishmentView"
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerNoteView"
+        cases:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseView"
+        caseFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseFileView"
+        caseComments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCommentView"
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseReportView"
+        heldBack:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseReportView"
+        chat:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseChatLineView"
+        moderation:
+          $ref: "#/components/schemas/ModerationExport"
+        mentions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MentionView"
         auditEntries:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntryView"
       required:
+      - addresses
       - auditEntries
-      - player
+      - caseComments
+      - caseFiles
+      - cases
+      - chat
+      - formerNames
+      - heldBack
+      - mentions
+      - moderation
+      - notes
+      - punishments
+      - reportNotices
+      - reports
     PlayerView:
       type: object
       properties:
@@ -3879,6 +6011,57 @@ components:
           - "null"
       required:
       - items
+    SecondAccountView:
+      type: object
+      properties:
+        playerUuid:
+          type: string
+          format: uuid
+        playerName:
+          type: string
+        joinedAt:
+          type: string
+          format: date-time
+          description: When they last joined from the shared address
+        ban:
+          oneOf:
+          - $ref: "#/components/schemas/PunishmentView"
+          - type: "null"
+      required:
+      - joinedAt
+      - playerName
+      - playerUuid
+    PunishmentChoiceView:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - MUTE
+          - KICK
+          - BAN
+        step:
+          type: integer
+          format: int32
+        durationSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
+        running:
+          type: boolean
+          description: "The last one still runs, so it is refused for now"
+      required:
+      - kind
+      - name
+      - running
+      - step
+      - templateId
     PagePlayerView:
       type: object
       properties:
@@ -4235,6 +6418,95 @@ components:
       - kind
       - severity
       - subjectId
+    CaseEvent:
+      type: object
+      properties:
+        caseId:
+          type: string
+          format: uuid
+      required:
+      - caseId
+    PageCaseView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseView"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - items
+    CaseDetailsView:
+      type: object
+      properties:
+        case:
+          $ref: "#/components/schemas/CaseView"
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseReportView"
+        chat:
+          type: array
+          description: "What was written up to 15 minutes before each report: on the\
+            \ server the reported player was on and those they wrote on, and in private\
+            \ between them and the reporter"
+          items:
+            $ref: "#/components/schemas/CaseChatLineView"
+        chatPending:
+          type: boolean
+          description: "The chat of the newest report is still being collected, which\
+            \ takes some seconds"
+        comments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCommentView"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseFileView"
+        fileLimits:
+          $ref: "#/components/schemas/CaseFileLimits"
+      required:
+      - case
+      - chat
+      - chatPending
+      - comments
+      - fileLimits
+      - files
+      - reports
+    CaseFileLimits:
+      type: object
+      properties:
+        maxSizeBytes:
+          type: integer
+          format: int64
+        maxFiles:
+          type: integer
+          format: int32
+      required:
+      - maxFiles
+      - maxSizeBytes
+    AssigneeView:
+      type: object
+      properties:
+        who:
+          $ref: "#/components/schemas/ModeratorView"
+        around:
+          type: boolean
+      required:
+      - around
+      - who
+    CaseCounts:
+      type: object
+      properties:
+        open:
+          type: integer
+          format: int32
+      required:
+      - open
   securitySchemes:
     accessToken:
       type: oauth2
@@ -4249,6 +6521,15 @@ components:
             groups:write: ""
             players:read: ""
             players:write: ""
+            moderation:read: ""
+            moderation:write: ""
+            moderation:configure: ""
+            punishments:mute: ""
+            punishments:kick: ""
+            punishments:ban: ""
+            punishments:custom: ""
+            punishments:lift: ""
+            punishments:override: ""
             network:read: ""
             network:write: ""
             permissions:read: ""
@@ -4257,6 +6538,8 @@ components:
             templates:write: ""
             npcs:read: ""
             npcs:write: ""
+            portals:read: ""
+            portals:write: ""
             logs:read: ""
             users:read: ""
             users:write: ""

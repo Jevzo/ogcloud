@@ -6,13 +6,19 @@
  */
 import type { ActiveLogin } from './activeLogin.ts';
 import type { AuditEntryView } from './auditEntryView.ts';
+import type { FormerNameView } from './formerNameView.ts';
+import type { MentionView } from './mentionView.ts';
+import type { ModerationExport } from './moderationExport.ts';
 import type { PasskeyView } from './passkeyView.ts';
 import type { UserView } from './userView.ts';
 
 export interface UserExport {
   user: UserView;
+  formerNames: FormerNameView[];
   totpEnabled: boolean;
   passkeys: PasskeyView[];
   logins: ActiveLogin[];
+  moderation: ModerationExport;
+  mentions: MentionView[];
   auditEntries: AuditEntryView[];
 }

@@ -7,7 +7,6 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
-  Input,
   PageHeader,
   Segmented,
 } from "@ogcloud/ui";
@@ -19,7 +18,7 @@ import { Ago } from "../../ago.tsx";
 import { RECORD_LINK } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useListFilters } from "../../list-filters.ts";
-import { ListCard, ListPage } from "../../list-page.tsx";
+import { ListCard, ListPage, SearchFilter } from "../../list-page.tsx";
 import { Load } from "../../load.tsx";
 import { placeholderServer } from "../../placeholders.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
@@ -164,13 +163,10 @@ export function ServersPage() {
           value={group}
           onValueChange={(next) => set("group", next)}
         />
-        <Input
-          className="w-64"
-          type="search"
-          aria-label={t("servers.filters.search")}
-          placeholder={t("servers.filters.search")}
+        <SearchFilter
+          label={t("servers.filters.search")}
           value={filters.search}
-          onChange={(event) => set("search", event.target.value)}
+          onChange={(next) => set("search", next)}
         />
       </FilterBar>
       <ListCard>

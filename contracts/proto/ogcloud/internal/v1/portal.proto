@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package ogcloud.internal.v1;
+
+import "ogcloud/events/v1/common.proto";
+import "ogcloud/node/v1/query.proto";
+
+option java_multiple_files = true;
+option java_package = "io.ogwars.cloud.contracts.internal.v1";
+
+// Topic ogcloud.portal.change, key portal_id. An in-game admin's portal edit for the API to apply like a dashboard
+// edit, with the player as actor (D-0361).
+message PortalChangeRequested {
+  ogcloud.events.v1.EventMetadata metadata = 1;
+  // The group of the server it came from; the API refuses portals of other groups.
+  string group_id = 2;
+  oneof change {
+    // A new portal under the id the gateway assigned.
+    ogcloud.node.v1.Portal create = 3;
+    // Only a portal of group_id; applied to the stored one.
+    ogcloud.node.v1.PortalPatch update = 4;
+    string delete_portal_id = 5;
+  }
+}

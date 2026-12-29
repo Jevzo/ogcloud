@@ -1,0 +1,139 @@
+---
+title: Mute, kick and ban
+description: Punish players by templates that grow with every time, or for a reason and a length of your own.
+---
+
+import dark from "../../../images/dashboard-template-dark.png";
+import light from "../../../images/dashboard-template-light.png";
+
+A punishment counts on the whole network, and for the Minecraft account: a new name does not end it.
+
+| | What it does |
+| --- | --- |
+| **Mute** | The player cannot write: no chat, no private messages, no `/me`, no signs, books or names from an anvil. They read why and until when whenever they try |
+| **Kick** | They are disconnected and read why. They can join again at once |
+| **Ban** | They are disconnected, and read why and until when each time they try to join |
+
+## Punish somebody
+
+**Players › the player › Punish.** Pick a template, or **Own reason** with a kind and a length of your own. Before you press the
+button you read what it does, and how often the player had it before. Mutes and bans work while the player is offline too.
+
+Whoever works on a [case](/dashboard/reports/) about the player punishes from there, and the punishment names the case.
+
+**Punishments** lists all of them, also those that are over. There, and on the player's page, you **lift** a mute or ban or
+**shorten** it to an earlier end.
+
+### In game
+
+```text
+/ogcloud punish TestoThorsten
+```
+
+lists what you may choose: click a line, or type the rest of it. A template already knows the reason and the length:
+
+```text
+/ogcloud punish TestoThorsten Spam
+```
+
+For a reason and a length of your own, name the kind as well:
+
+```text
+/ogcloud punish TestoThorsten ban 30d Sold his account
+/ogcloud punish TestoThorsten kick Please read the rules
+```
+
+Lengths are written [as for ranks](/dashboard/commands/#players-and-ranks), and `-1` never ends.
+`/ogcloud lift TestoThorsten mute` ends one early, and `/ogcloud history TestoThorsten` shows the last ones.
+
+## Templates
+
+With a template the same offence costs everybody the same, and more each time. OgCloud counts how often the player was punished by it
+and takes the next length; the last one repeats. Punishments somebody lifted do not count, and while
+one still runs, the same template cannot be used on that player again.
+
+A new network starts with these:
+
+| Template | Kind | First | Then | After that |
+| --- | --- | --- | --- | --- |
+| Spam | Mute | 1 hour | 1 day | 7 days |
+| Insults | Mute | 1 day | 7 days | 30 days |
+| Advertising | Mute | 7 days | 30 days | for ever |
+| Griefing | Ban | 3 days | 14 days | for ever |
+| Cheating | Ban | 30 days | for ever | for ever |
+
+**Moderation settings › Templates** is where you change them and make more.
+
+<Picture
+  light={light}
+  dark={dark}
+  alt="The page of a template for cheating: a ban of 30 days the first time and for ever the second, and on the right what a banned player reads."
+  width={1280}
+  height={800}
+  framed
+/>
+
+## Notes about players
+
+A player's page has **Notes** for what your team should know, such as what somebody said about a ban. The player never sees them,
+also not as part of the team: whoever linked that Minecraft account finds no notes there. `/ogcloud history` shows them in game.
+You delete only your own notes, unless you may change the moderation settings.
+
+## Second accounts
+
+Somebody banned may come back with another account. Once an account joins from the address of a banned one, **From the same address** on
+its page, on its cases and in `/ogcloud history` names the banned account, and on the banned one's page the others.
+
+Nobody is banned for it, and it proves nothing by itself: a family, a school or a mobile network shares one address. Where more than 20
+accounts share one, OgCloud shows none of them.
+
+Whoever may ban can bring this up about anybody by banning them for a moment. Such a ban stays in the history and in the audit log.
+
+It keeps no address, only a fingerprint of it made with a secret of your network, for 30 days. To change that, set these in your
+[values](/install/server/#changing-a-setting-later):
+
+```yaml title="values.yaml"
+moderation:
+  secondAccounts:
+    enabled: true # false forgets every fingerprint
+    maxAccounts: 20
+retention:
+  addressFingerprints: 30d
+```
+
+## Chat plugins
+
+A muted player cannot use Minecraft's own commands for talking, nor `/r`, `/reply`, `/whisper`, `/pm`, `/dm` and `/mail`. If your
+plugins have others, add them under **Moderation settings › Texts and reports**.
+
+Your game servers hold the messages back, so plugins there hear nothing of them. One on a proxy that passes chat on, to Discord for
+example, still does, unless it [asks who is muted](/plugins/moderation/#ask-who-is-muted).
+
+To hold back certain messages instead of everything somebody writes, there is the [chat filter](/dashboard/chat-rules/).
+
+## What players read
+
+The texts stand under **Moderation settings › Texts and reports**, and a template can have one of its own. They take [colours](/plugins/texts/) and these placeholders:
+
+| Placeholder | What it shows |
+| --- | --- |
+| `{reason}` | The reason: the template's name, or yours |
+| `{until}` | When it ends. Not for kicks |
+| `{left}` | How much time is left. Not for kicks |
+| `{id}` | The punishment's number, to ask about it |
+| `{name}` | The player |
+| `{moderator}` | Who did it |
+
+**Network › Dates in game** sets the time zone and the format of `{until}`.
+
+## Who may do what
+
+In game, a [rank](/dashboard/players/#ranks) needs the [permission](/dashboard/commands/#permissions) for each kind, one more for a
+reason and length of its own, and others for lifting and for seeing a history. Nobody can punish players with `ogcloud.mod.protected`, but
+for those with `ogcloud.mod.override`.
+
+In the dashboard the [role](/dashboard/users/) decides: moderators may do everything here but change templates and texts, or punish
+protected players. Whoever is muted or banned themselves cannot end that or make it shorter, unless they may punish protected players.
+
+Every punishment stands under [Activity](/dashboard/users/#who-did-what). It stays in the player's history until you
+[erase](/run/privacy/) them, and a running mute or ban even then, without a name, until it ends.

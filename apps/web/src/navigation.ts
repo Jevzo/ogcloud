@@ -1,6 +1,9 @@
 import {
   Activity,
   Bot,
+  DoorOpen,
+  Flag,
+  Gavel,
   Globe,
   KeyRound,
   Layers,
@@ -8,6 +11,7 @@ import {
   Lock,
   type LucideIcon,
   Plug,
+  ScrollText,
   Server,
   Shield,
   UserCog,
@@ -22,7 +26,11 @@ export type NavLabel =
   | "permissions"
   | "network"
   | "npcs"
+  | "portals"
   | "activity"
+  | "cases"
+  | "punishments"
+  | "moderation"
   | "users"
   | "roles"
   | "clients"
@@ -36,11 +44,26 @@ export type NavPath =
   | "/permissions"
   | "/network"
   | "/npcs"
+  | "/portals"
   | "/activity"
+  | "/cases"
+  | "/punishments"
+  | "/moderation"
   | "/users"
   | "/roles"
   | "/clients"
   | "/privacy";
+
+/** Where the chat rules are listed, which have a tab instead of a page of their own. */
+export const CHAT_RULE_LIST = {
+  to: "/moderation",
+  search: { section: "rules" },
+} as const;
+const CHAT_RULE_PAGES = "/moderation/rules/";
+
+/** Where the way back from a page leads that was not reached from its list, such as over a link. */
+export const listSearchOf = (pathname: string) =>
+  pathname.startsWith(CHAT_RULE_PAGES) ? CHAT_RULE_LIST.search : {};
 
 /** The Activity page's tabs; a link can open the page on one. */
 export const ACTIVITY_SECTIONS = [
@@ -98,10 +121,37 @@ export const PRIMARY_NAV: readonly NavItem[] = [
   },
   { path: "/npcs", label: "npcs", icon: Bot, permissions: ["npcs:read"] },
   {
+    path: "/portals",
+    label: "portals",
+    icon: DoorOpen,
+    permissions: ["portals:read"],
+  },
+  {
     path: "/activity",
     label: "activity",
     icon: Activity,
     permissions: ["logs:read"],
+  },
+];
+
+export const MODERATION_NAV: readonly NavItem[] = [
+  {
+    path: "/cases",
+    label: "cases",
+    icon: Flag,
+    permissions: ["moderation:read"],
+  },
+  {
+    path: "/punishments",
+    label: "punishments",
+    icon: Gavel,
+    permissions: ["moderation:read"],
+  },
+  {
+    path: "/moderation",
+    label: "moderation",
+    icon: ScrollText,
+    permissions: ["moderation:read"],
   },
 ];
 
@@ -132,7 +182,11 @@ export const ADMIN_NAV: readonly NavItem[] = [
   },
 ];
 
-export const ALL_NAV: readonly NavItem[] = [...PRIMARY_NAV, ...ADMIN_NAV];
+export const ALL_NAV: readonly NavItem[] = [
+  ...PRIMARY_NAV,
+  ...MODERATION_NAV,
+  ...ADMIN_NAV,
+];
 
 /** Opens every primary page, so the sidebar's skeleton shows their items while the profile loads. */
 export const PRIMARY_PERMISSIONS: readonly string[] = PRIMARY_NAV.flatMap(

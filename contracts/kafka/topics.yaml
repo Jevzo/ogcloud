@@ -80,7 +80,16 @@ topics:
     consumers: [api]
     deadLetter: true
 
-  # In-game admin changes: maintenance and ranks, applied by the API (D-0132).
+  # In-game portal edits, applied by the API (D-0361).
+  - name: ogcloud.portal.change
+    message: ogcloud.internal.v1.PortalChangeRequested
+    key: portal_id
+    partitions: 3
+    producers: [gateway]
+    consumers: [api]
+    deadLetter: true
+
+  # In-game admin changes: maintenance, ranks and punishments, applied by the API (D-0132, D-0364).
   - name: ogcloud.admin.change
     message: ogcloud.internal.v1.AdminChangeRequested
     key: subject
@@ -89,11 +98,46 @@ topics:
     consumers: [api]
     deadLetter: true
 
+  # What became of a request from the game that the API decided, for whoever asked (D-0363, D-0364).
+  - name: ogcloud.admin.outcome
+    message: ogcloud.events.v1.AdminOutcome
+    key: player_uuid
+    partitions: 3
+    retention: 1h
+    producers: [api]
+    consumers: [gateway]
+
   - name: ogcloud.player.transfer
     message: ogcloud.events.v1.TransferRequested
     key: player_uuid or from_server_id
     producers: [api, controller, gateway]
     # The API records whom in-game admins moved (D-0352).
+    consumers: [api, gateway]
+
+  # What players write, for the reports of the next 15 minutes (D-0365). No dead letters, which would keep it for weeks.
+  - name: ogcloud.chat.said
+    message: ogcloud.events.v1.ChatSaid
+    key: server_id
+    retention: 15m
+    producers: [gateway]
+    consumers: [controller]
+
+  # What chat rules that punish held back, counted by the API within minutes (D-0366).
+  - name: ogcloud.chat.held
+    message: ogcloud.events.v1.ChatHeld
+    key: player_uuid
+    partitions: 3
+    retention: 15m
+    producers: [gateway]
+    consumers: [api]
+
+  # Reports and their cases: the moderators in game and the open dashboards hear of them (D-0363).
+  - name: ogcloud.case.changed
+    message: ogcloud.events.v1.CaseChanged
+    key: case_id
+    partitions: 3
+    retention: 1h
+    producers: [api, controller]
     consumers: [api, gateway]
 
   # Link codes expire after minutes; nothing older is worth keeping.

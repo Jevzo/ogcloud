@@ -8,7 +8,6 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -59,28 +58,13 @@ class PlatformImagesSmokeTest {
 
     @Test
     fun `the controller image carries OgCloud's plugins for the runtime bundles`() {
-        filesIn("controller", PLUGINS) shouldContainAll
+        ImageFiles(imageOf("controller")).below(PLUGINS) shouldContainAll
             RuntimeProfiles.ALL.map { "ogcloud-${it.platform.integration}.jar" }.distinct()
     }
 
     @Test
     fun `the API image carries the login pages it serves`() {
-        filesIn("api", LOGIN_PAGES) shouldContain "index.html"
-    }
-
-    /** The names of the files under [path] in [image], read from a container that never starts. */
-    private fun filesIn(
-        image: String,
-        path: String,
-    ): List<String> {
-        val id = docker.createContainerCmd(imageOf(image)).exec().id
-        try {
-            return TarArchiveInputStream(docker.copyArchiveFromContainerCmd(id, path).exec()).use { tar ->
-                generateSequence { tar.nextEntry }.map { it.name.substringAfterLast('/') }.toList()
-            }
-        } finally {
-            docker.removeContainerCmd(id).withForce(true).exec()
-        }
+        ImageFiles(imageOf("api")).below(LOGIN_PAGES) shouldContain "index.html"
     }
 
     /** Runs the image until it stops on its own or the timeout ends, and returns its exit code and output. */
@@ -117,8 +101,6 @@ class PlatformImagesSmokeTest {
             ).awaitCompletion(RUN_SECONDS, TimeUnit.SECONDS)
         return output.toString()
     }
-
-    private fun imageOf(name: String) = "${property("registry")}/$name:${property("version")}"
 
     private companion object {
         const val GO_CONFIG_ERROR = 1

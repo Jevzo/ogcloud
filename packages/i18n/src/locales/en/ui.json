@@ -73,6 +73,10 @@
   "filters": {
     "clear": "Clear filters"
   },
+  "game": {
+    "backToServers": "Back to Server List",
+    "connectionLost": "Connection Lost"
+  },
   "list": {
     "noResults": "No results",
     "search": "Search"

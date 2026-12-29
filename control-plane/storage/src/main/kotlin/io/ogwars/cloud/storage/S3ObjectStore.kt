@@ -111,8 +111,15 @@ class S3ObjectStore(
     override fun download(
         key: String,
         target: OutputStream,
+        range: LongRange?,
     ) {
-        val content = calling("Download of $key") { s3.getObject { it.bucket(settings.bucket).key(key) } }
+        val content =
+            calling("Download of $key") {
+                s3.getObject { request ->
+                    request.bucket(settings.bucket).key(key)
+                    range?.let { request.range("bytes=${it.first}-${it.last}") }
+                }
+            }
         try {
             content.transferTo(target)
         } catch (e: IOException) {

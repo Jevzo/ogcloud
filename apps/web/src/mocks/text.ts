@@ -32,6 +32,13 @@ const TABLIST = {
   permissionGroup: "Player",
 };
 const NPC = { players: "828", servers: "14" };
+const PUNISHMENT = {
+  name: "Steve",
+  reason: "Cheating",
+  id: "1042",
+  moderator: "Alex",
+};
+const ENDING = { until: "2027-01-31 18:00", left: "6 days 23 hours" };
 /** What each field's placeholders are filled with; a field that is not here has none. */
 const PLACEHOLDERS: Partial<
   Record<TextPreviewRequestField, Readonly<Record<string, string>>>
@@ -39,6 +46,9 @@ const PLACEHOLDERS: Partial<
   NAME_FORMAT: { name: "Steve" },
   TABLIST_HEADER: TABLIST,
   TABLIST_FOOTER: TABLIST,
+  MUTE_MESSAGE: { ...PUNISHMENT, ...ENDING },
+  PUNISHMENT_KICK_MESSAGE: PUNISHMENT,
+  BAN_MESSAGE: { ...PUNISHMENT, ...ENDING },
   NPC_TITLE: NPC,
   NPC_SUBTITLE: NPC,
 };

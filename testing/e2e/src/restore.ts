@@ -2,7 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  ApiError,
   type Call,
+  type CaseFileView,
+  type CaseView,
+  caseCounts,
+  caseGet,
   type GroupView,
   groupDelete,
   groupList,
@@ -28,13 +33,15 @@ import {
   userList,
 } from "@ogcloud/api-client";
 import { anonymous, as, expectStatus } from "./api.ts";
-import { join as joinAs, leave } from "./bots.ts";
+import { join as joinAs, leave, message } from "./bots.ts";
+import { addFile, bytesOf, openCaseAbout, picture, viewFile } from "./cases.ts";
 import { differences } from "./differences.ts";
 import { signIn } from "./login.ts";
 import { OVERWORLD } from "./npcs.ts";
 import { awaitFinishedJobs, awaitRunningGroups, GROUPS } from "./seed.ts";
 import { onlinePlayer, runningServer, type Suite, suite } from "./suite.ts";
 import { tarGz } from "./tar.ts";
+import type { Target } from "./target.ts";
 import { eventually } from "./wait.ts";
 import {
   awaitRegularSave,
@@ -61,6 +68,15 @@ interface Snapshot {
   readonly templates: Templates;
   /** What the network's owner set up, as the API shows it. */
   readonly stored: Readonly<Record<string, unknown>>;
+  /** Releases up to 2.0.0-alpha.16 know no cases, and their machine client may not read them. */
+  readonly evidence?: Evidence | undefined;
+}
+
+/** The case about the drill's player, with a picture. */
+interface Evidence {
+  readonly case: CaseView;
+  readonly files: readonly CaseFileView[];
+  readonly sha256: string;
 }
 
 const FILE = "restore.json";
@@ -68,6 +84,7 @@ const FILE = "restore.json";
 /** One of each kind of thing the seed makes none of. */
 const DRILL = "drill";
 const DRILL_PLAYER = "DrillPlayer";
+const DRILL_REPORTER = "DrillReporter";
 const DRILL_WORLD = "drill-world";
 const PLAYED = "Played before the snapshot.";
 /** Far from where the scenarios' players stand. */
@@ -85,7 +102,7 @@ async function snapshot(suite: Suite): Promise<void> {
   );
   if (seeded === undefined) throw new Error("The lobby has no template");
   await promote(api, seeded);
-  await setUp(suite);
+  const evidence = await setUp(suite);
   await createWorld(api, DRILL_WORLD);
   const worldServer = await startWorld(api, DRILL_WORLD);
   await onServer(
@@ -94,19 +111,23 @@ async function snapshot(suite: Suite): Promise<void> {
     worldServer,
     `printf %s '${PLAYED}' > ${PLAYED_FILE}`,
   );
-  const taken: Snapshot = { ...(await read(api)), worldServer };
+  const taken: Snapshot = { ...(await read(api)), worldServer, evidence };
   await writeFile(
     join(target.stateDir, FILE),
     `${JSON.stringify(taken, null, 2)}\n`,
     { mode: 0o600 },
   );
   console.log(
-    `Recorded ${Object.keys(taken.templates).length} groups and the network's settings, ranks, NPCs and users`,
+    `Recorded ${Object.keys(taken.templates).length} groups and the network's settings, ranks, NPCs, cases and users`,
   );
 }
 
-/** A rank with a player who holds it, a role with a user who has it, and an NPC. */
-async function setUp({ api, target, state }: Suite): Promise<void> {
+/** A rank with a player who holds it, a case about them, a role with a user who has it, and an NPC. */
+async function setUp({
+  api,
+  target,
+  state,
+}: Suite): Promise<Evidence | undefined> {
   expectStatus(
     await permissionGroupCreate(
       {
@@ -133,6 +154,7 @@ async function setUp({ api, target, state }: Suite): Promise<void> {
   const { uuid } = await eventually(`${DRILL_PLAYER} to be online`, () =>
     onlinePlayer(api, DRILL_PLAYER),
   );
+  const evidence = await report(target, api, uuid);
   leave(player);
   await eventually(`${DRILL_PLAYER} to be offline`, async () =>
     (await onlinePlayer(api, DRILL_PLAYER)) === undefined ? true : undefined,
@@ -187,6 +209,43 @@ async function setUp({ api, target, state }: Suite): Promise<void> {
     201,
     "Creating the drill's user",
   );
+  return evidence;
+}
+
+/** Another player reports the drill's one, and somebody adds a picture, as far as the release knows cases and their files. */
+async function report(
+  target: Target,
+  api: Call,
+  uuid: string,
+): Promise<Evidence | undefined> {
+  if (!(await knowsCases(api))) return undefined;
+  const reporter = await joinAs(target, DRILL_REPORTER);
+  reporter.bot.chat(`/report ${DRILL_PLAYER} spam`);
+  await message(reporter, new RegExp(`knows about ${DRILL_PLAYER}`));
+  leave(reporter);
+  const opened = await openCaseAbout(api, uuid);
+  const seen = picture();
+  // Until 2.0.0-alpha.17 a case names no files, since it cannot hold any.
+  const files =
+    "files" in (await readCase(api, opened.id))
+      ? [await addFile(api, opened.id, "drill.png", seen)]
+      : [];
+  return { case: opened, files, sha256: sha256Of(seen) };
+}
+
+const readCase = async (api: Call, id: string) =>
+  expectStatus(await caseGet(id, api), 200, "Reading the drill's case");
+
+async function knowsCases(api: Call): Promise<boolean> {
+  try {
+    await caseCounts({ background: true }, api);
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && [403, 404].includes(error.status)) {
+      return false;
+    }
+    throw error;
+  }
 }
 
 async function lose({ api }: Suite): Promise<void> {
@@ -276,6 +335,9 @@ async function verify(suite: Suite): Promise<void> {
       await expectContent(api, group, version);
     }
   }
+  if (expected.evidence !== undefined) {
+    await expectEvidence(suite, expected.evidence);
+  }
   await awaitRunningGroups(api, Object.keys(expected.templates));
   await expectWorld(suite, expected.worldServer);
   console.log("Everything the snapshot holds is back");
@@ -344,11 +406,12 @@ async function read(api: Call): Promise<Omit<Snapshot, "worldServer">> {
         200,
         "Listing the permission groups",
       ),
+      // When they left is written down a moment later, and only since releases that know cases, which an upgrade makes up for.
       players: expectStatus(
         await playerKnown({ name: DRILL_PLAYER }, api),
         200,
         "Finding the drill's player",
-      ).items,
+      ).items.map(({ lastSeenAt: _, ...player }) => player),
       npcs: expectStatus(await npcList({}, api), 200, "Listing the NPCs"),
       // What the built-in ones may do is the release's to change.
       roles: expectStatus(await roleList(api), 200, "Listing the roles").filter(
@@ -382,14 +445,37 @@ async function expectContent(
   group: string,
   version: TemplateVersionView,
 ): Promise<void> {
-  const sha256 = createHash("sha256")
-    .update(await downloadTemplate(api, group, version.id))
-    .digest("hex");
+  const sha256 = sha256Of(await downloadTemplate(api, group, version.id));
   if (sha256 !== version.sha256) {
     throw new Error(
       `${group}'s template ${version.id} has SHA-256 ${sha256}, not ${version.sha256}`,
     );
   }
+}
+
+async function expectEvidence(
+  { api, target }: Suite,
+  { sha256, ...expected }: Evidence,
+): Promise<void> {
+  const { id } = expected.case;
+  const details = await readCase(api, id);
+  const changed = differences(expected, details, "evidence");
+  if (changed.length > 0) {
+    throw new Error(`The case is not as it was:\n${changed.join("\n")}`);
+  }
+  for (const file of expected.files) {
+    const answer = await viewFile(target, api, id, file.id);
+    const found = sha256Of(await bytesOf(answer));
+    if (!answer.ok || found !== sha256) {
+      throw new Error(
+        `The case's picture answers ${answer.status} with SHA-256 ${found}, not ${sha256}`,
+      );
+    }
+  }
+}
+
+function sha256Of(content: Uint8Array): string {
+  return createHash("sha256").update(content).digest("hex");
 }
 
 const COMMANDS = { snapshot, lose, outrun, regret, settle, verify } as const;

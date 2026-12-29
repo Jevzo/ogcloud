@@ -1,0 +1,120 @@
+---
+title: Reports and cases
+description: Players report each other with /report, and one moderator at a time looks into it, in game or in the dashboard.
+---
+
+import dark from "../../../images/dashboard-case-dark.png";
+import light from "../../../images/dashboard-case-light.png";
+
+## What players do
+
+```text
+/report TestoThorsten
+```
+
+lists what somebody can be reported for: click a line, or type the rest of it. Nobody writes a reason of their own. The team knows
+at once, and whoever reported hears how it ended, without details, right away or when they join the next time.
+
+A player can be reported while they are online and for an hour after. Everybody may send 3 reports in 10 minutes, and the same one
+about the same player only once while their case is open. To change these numbers, set `moderation.reports` in your
+[values](/install/server/#changing-a-setting-later).
+
+**Moderation settings › Texts and reports** holds the reasons, one a line. A new network starts with six. Without any there is no
+`/report`, and a plugin of yours can have the command.
+
+## Cases
+
+The first report about a player opens a case, and more of them join it until somebody closes it. The [chat
+filter](/dashboard/chat-rules/) opens one too when it punishes somebody, and so can [plugins of yours](/plugins/moderation/), such as an
+anticheat. **Cases** in the dashboard lists them.
+One moderator at a time works on a case:
+
+1. **Take case.** Everybody else sees who has it.
+2. Read who reported what, what was written before, what the player was punished for, and your team's notes about them.
+   Write **comments** for each other, and add [pictures and videos](#pictures-and-videos). No player sees them. **Join player**
+   [takes you there](#look-without-being-seen).
+3. **Punish**, if you have to. The [punishment](/dashboard/punishments/) then names the case.
+4. **Close case**, and say what came of it: punished, dealt with, or nothing found.
+
+<Picture
+  light={light}
+  dark={dark}
+  alt="A case about frostbyte: three reports for spam and insults, and below them the lobby's chat, in which what frostbyte wrote is marked."
+  width={1280}
+  height={800}
+  framed
+/>
+
+The [desktop app](/run/desktop-app/) tells you when another case waits.
+
+You can **give back** a case or **hand it on**. It is free again by itself once its moderator was neither in game nor at the
+dashboard for 15 minutes.
+
+You delete only the comments and files you added yourself. Whoever may change the moderation settings, as admins and owners do, can also
+delete those of others, and whole cases.
+
+A case about yourself you never see, as long as your [Minecraft account is linked](/dashboard/users/#your-own-account): that is how
+OgCloud knows it is you. Whoever removes their link stands under [Activity](/dashboard/users/#who-did-what).
+
+### Pictures and videos
+
+**Add file** on a case takes PNG, JPEG, WebP, MP4 and WebM, up to 500 MiB each and 20 to a case. To change that, set `moderation.files`
+in your [values](/install/server/#changing-a-setting-later). They are in your object storage and in the [backup](/run/backups/), and
+stay until somebody deletes them or the case.
+
+Leave room for them: they lie beside your worlds, with everything on one server on its own disk, and once that is full, no server
+can save.
+
+## In game
+
+Whoever has `ogcloud.mod.reports` reads every report in the chat, with a click to take it.
+
+The [commands](/dashboard/commands/#reports) take, give back, hand on and close a case, and `/ogcloud reports` lists all that are open,
+yours first.
+`/ogcloud reports notify false` keeps new reports out of your chat.
+
+To punish, use [`/ogcloud punish`](/dashboard/punishments/#in-game) while the case is yours. Comments and the chat before the report are in the
+dashboard only. `/ogcloud history` shows what a player was reported and punished for before.
+
+If your Minecraft account is linked, you are the same person in both: take a case in game and go on with it in the dashboard.
+
+## Look without being seen
+
+`/ogcloud reports join <case>`, the `[Join]` behind a report in the chat and **Join player** on a case all do the same: they hide you, take you to
+the server the player is on and put you beside them. A full server takes you too. The button in the dashboard needs a [linked Minecraft
+account](/dashboard/users/#your-own-account) that is on the network.
+
+`/ogcloud vanish` hides you wherever you are, and typed again it shows you. You stay hidden on every server and after you log in again.
+
+It needs `ogcloud.mod.vanish`, and whoever has that sees all who hide. For everybody else you are not there: no figure, no name in the
+tablist or among the suggestions, no dot in the locator bar, and no message when you come, go or die. Whoever writes to you privately
+reads that there is no such player. You push nobody, press no plates and pick nothing up, mobs leave you alone, and nothing hurts you
+but falling out of the world. An hour after you hid, nobody can report you any more, as with players who left.
+
+<Callout type="warn" title="What you do can still give you away">
+  What you write in the chat, a door you open or a block you break is seen as always. On Paper an animal may turn its head to you.
+  Minecraft's own `/list` on 1.8 servers counts one player too many, and so does the proxy's own `/server` where you point at a server.
+  And plugins find you when they ask their own server or proxy who is online, so one with a player list or counter of its own may show
+  you. Asking OgCloud, they hear that you are offline.
+</Callout>
+
+## What is kept of the chat
+
+OgCloud remembers what players write for 15 minutes, then forgets it. A report saves a copy with its case:
+
+- the chat of the server the reported player was on, and of those they wrote on,
+- the private messages between them and whoever reported. Nobody else's.
+
+Where a [chat rule](/dashboard/chat-rules/) punished, the case also keeps what it held back last, even if that was a private message to
+somebody else: without it nobody could tell whether the rule was right.
+
+It reads Minecraft's commands for private messages and the usual ones of plugins, such as `/msg`, `/pm` and `/r`, and also `/me` and
+`/teammsg`. What a muted player tries to write is not in it, but what the [chat filter](/dashboard/chat-rules/) held back is. While there are neither reasons to
+report for nor chat rules that punish, OgCloud keeps no chat at all.
+
+Cases stay until somebody deletes them, their pictures and videos too. Tell your players about it: [Data about people](/run/privacy/) lists what is stored.
+
+## Who may do what
+
+In the dashboard, moderators work on cases. Admins and owners can also take over a case from somebody, and delete one with
+everything in it. Viewers read all of it, private messages included, so give a [role](/dashboard/users/) of your own to those who should not.

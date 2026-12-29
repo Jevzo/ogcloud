@@ -58,7 +58,7 @@ the upgrade included.
 
 Keep to this order, with each chart's values from the same file:
 
-1. `deploy/priority-class.yaml`
+1. `deploy/priority-class.yaml` and `deploy/edge-namespace.yaml`, each with `kubectl apply -f`
 2. The manifests in `deploy/platform-deps.yaml`, each with `kubectl apply --server-side --force-conflicts -f <its url>`. Helm
    never upgrades these by itself.
 3. The charts in the same file, from top to bottom

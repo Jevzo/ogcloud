@@ -21,6 +21,7 @@ dependencies {
 
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
     testImplementation("org.springframework.boot:spring-boot-test")
+    testImplementation(testFixtures(project(":control-plane:domain")))
     testImplementation(testFixtures(project(":control-plane:service-support")))
 
     testFixturesImplementation(platform(SpringBootPlugin.BOM_COORDINATES))

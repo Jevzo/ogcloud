@@ -13,6 +13,26 @@ object PermissionNodes {
     /** Run console commands on other servers. */
     const val ADMIN_COMMAND = "ogcloud.admin.command"
     const val ADMIN_NPC = "ogcloud.admin.npc"
+    const val ADMIN_PORTAL = "ogcloud.admin.portal"
+    /** Mute players with a template (D-0364); the same goes for the next two. */
+    const val MOD_MUTE = "ogcloud.mod.mute"
+    const val MOD_KICK = "ogcloud.mod.kick"
+    const val MOD_BAN = "ogcloud.mod.ban"
+    /** Punish for a reason and a length of one's own. */
+    const val MOD_CUSTOM = "ogcloud.mod.custom"
+    /** End mutes and bans early. */
+    const val MOD_LIFT = "ogcloud.mod.lift"
+    /** See how a player was punished before. */
+    const val MOD_HISTORY = "ogcloud.mod.history"
+    /** Cannot be punished, but by holders of the next one. */
+    const val MOD_PROTECTED = "ogcloud.mod.protected"
+    const val MOD_OVERRIDE = "ogcloud.mod.override"
+    /** Hear of reports and work on their cases (D-0363). */
+    const val MOD_REPORTS = "ogcloud.mod.reports"
+    /** Hide from players, and see others who do. */
+    const val MOD_VANISH = "ogcloud.mod.vanish"
+    /** Write what the chat rules hold back (D-0366). */
+    const val MOD_FILTER_BYPASS = "ogcloud.mod.filter.bypass"
     const val MAINTENANCE_BYPASS = "ogcloud.maintenance.bypass"
     /** Receive admin notifications about server lifecycle events on the proxy. */
     const val NOTIFY = "ogcloud.notify"

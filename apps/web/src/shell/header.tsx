@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { DemoNote } from "../demo/demo-note.tsx";
 import { demoMode } from "../demo/mode.ts";
 import type { LiveState } from "../live.ts";
-import { navItemOf } from "../navigation.ts";
+import { listSearchOf, navItemOf } from "../navigation.ts";
 
 const LIVE_DOT: Record<LiveState, string> = {
   connected: "bg-success",
@@ -41,7 +41,9 @@ export function Header({
           <Link
             to={section.path}
             // As it was left, filters included.
-            search={list.path === section.path ? list.search : {}}
+            search={
+              list.path === section.path ? list.search : listSearchOf(pathname)
+            }
             className="inline-flex h-control items-center gap-1 rounded-control px-1.5 font-label text-text-2 hover:bg-text/7 hover:text-text"
           >
             <ChevronLeft

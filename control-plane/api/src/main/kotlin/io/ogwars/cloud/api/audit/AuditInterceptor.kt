@@ -110,10 +110,11 @@ class AuditInterceptor(
         val pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) as? String ?: return
 
         @Suppress("UNCHECKED_CAST") // Spring stores the URI template variables as a String map.
-        val variables =
+        val typed =
             request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as? Map<String, String> ?: emptyMap()
-        // What belongs to a group names the group, so filtering by it finds its templates too.
-        val named = if (GROUP_ID in variables) GROUP_ID else variables.keys.firstOrNull()
+        val variables = typed.mapValues { (_, text) -> canonical(text) }
+        // The first in the path: what belongs to a group or player names that one, so filtering by it finds this too.
+        val named = variables.keys.minByOrNull { pattern.indexOf("{$it") }
         trail.record(
             actors.current(),
             "${request.method} $pattern",
@@ -123,10 +124,14 @@ class AuditInterceptor(
         )
     }
 
+    /** An id as everything else writes it, whatever its capitals, so that the log is found and filtered by it. */
+    private fun canonical(text: String): String =
+        if (UUID_FORM.matches(text)) UUID.fromString(text).toString() else text
+
     private companion object {
+        val UUID_FORM = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
         val CHANGING_METHODS = setOf("POST", "PUT", "PATCH", "DELETE")
         const val FIRST_ERROR_STATUS = 400
         const val API_PREFIX = "/api/v1"
-        const val GROUP_ID = "groupId"
     }
 }

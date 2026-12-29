@@ -14,6 +14,9 @@ import type {
   PasskeyView,
   PermissionGroupView,
   PlayerView,
+  PortalPlaceView,
+  PortalSettings,
+  PortalView,
   ProblemView,
   RoleView,
   RuntimeProfileView,
@@ -49,6 +52,15 @@ export const ALL_PERMISSIONS = [
   "groups:write",
   "players:read",
   "players:write",
+  "moderation:read",
+  "moderation:write",
+  "moderation:configure",
+  "punishments:mute",
+  "punishments:kick",
+  "punishments:ban",
+  "punishments:custom",
+  "punishments:lift",
+  "punishments:override",
   "network:read",
   "network:write",
   "permissions:read",
@@ -57,6 +69,8 @@ export const ALL_PERMISSIONS = [
   "templates:write",
   "npcs:read",
   "npcs:write",
+  "portals:read",
+  "portals:write",
   "logs:read",
   "users:read",
   "users:write",
@@ -566,8 +580,14 @@ export const onlinePlayers: OnlinePlayerView[] = NAMES.map((name, index) => ({
   },
 }));
 
-export const knownPlayers: PlayerView[] = onlinePlayers.map(
-  (player, index) => ({
+/** Who is not there: both are banned (`mocks/moderation.ts`). */
+const AWAY = [
+  { name: "Grimbart", firstSeenDays: 64, lastSeenMinutes: 1_310 },
+  { name: "xX_Sniper_Xx", firstSeenDays: 41, lastSeenMinutes: 2_880 },
+];
+
+export const knownPlayers: PlayerView[] = [
+  ...onlinePlayers.map((player, index) => ({
     uuid: player.uuid,
     name: player.name,
     permissionGroupId: player.session.permissionGroupId,
@@ -578,8 +598,17 @@ export const knownPlayers: PlayerView[] = onlinePlayers.map(
     firstSeenAt: minutesAgo(60 * 24 * (20 + index * 9)),
     lastSeenAt: minutesAgo(index * 7),
     session: null,
-  }),
-);
+  })),
+  ...AWAY.map(({ name, firstSeenDays, lastSeenMinutes }, index) => ({
+    uuid: `5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5c${index.toString(16).padStart(2, "0")}`,
+    name,
+    permissionGroupId: "default",
+    rankExpiresAt: null,
+    firstSeenAt: minutesAgo(60 * 24 * firstSeenDays),
+    lastSeenAt: minutesAgo(lastSeenMinutes),
+    session: null,
+  })),
+];
 
 /** A player by id, online with their session when they are. */
 export function playerById(uuid: string): PlayerView {
@@ -693,6 +722,8 @@ export const networkSettings: NetworkSettingsView = {
       "<gradient:#ff8800:#ff3d7f>OgWars Network</gradient>\n<gray>{server}",
     tablistFooter: "<yellow>{onlinePlayers}<gray> players online",
     maintenanceKickMessage: "<red>The network is in maintenance",
+    timeZone: "Europe/Vienna",
+    dateFormat: "DAY_MONTH_YEAR_DOTS",
   },
 };
 
@@ -786,6 +817,78 @@ export const npcs: NpcView[] = [
 export function npcById(id: string): NpcView {
   const found = npcs.find((candidate) => candidate.id === id) ?? npcs[0];
   if (found === undefined) throw new Error("The NPC fixture is empty");
+  return found;
+}
+
+const portal = (
+  n: number,
+  settings: PortalSettings,
+  place: PortalPlaceView,
+): PortalView => ({
+  id: `0195b1d2-7c4e-7a10-9f3e-0000000d${n.toString().padStart(4, "0")}`,
+  groupId: "lobby",
+  settings,
+  place,
+  version: 0,
+});
+
+export const portals: PortalView[] = [
+  portal(
+    1,
+    { name: "bedwars", targetGroupId: "bedwars", routingStrategy: null },
+    {
+      kind: "NETHER_X",
+      world: "world",
+      x: -10,
+      y: 65,
+      z: 24,
+      rows: [
+        "...###...",
+        ".#######.",
+        ".#######.",
+        "#########",
+        "#########",
+        "#########",
+        ".#######.",
+        ".#######.",
+        "...###...",
+      ],
+    },
+  ),
+  portal(
+    2,
+    {
+      name: "skywars",
+      targetGroupId: "skywars",
+      routingStrategy: "MOST_FILLED",
+    },
+    {
+      kind: "END",
+      world: "world",
+      x: 14,
+      y: 63,
+      z: 8,
+      rows: [".###.", "#####", "#####", "#####", ".###."],
+    },
+  ),
+  portal(
+    3,
+    { name: "smp", targetGroupId: "smp", routingStrategy: null },
+    {
+      kind: "NETHER_Z",
+      world: "world",
+      x: 32,
+      y: 65,
+      z: -1,
+      rows: ["####", "####", "####", "####", "####"],
+    },
+  ),
+];
+
+/** A portal by id; unknown ids get the first one. */
+export function portalById(id: string): PortalView {
+  const found = portals.find((candidate) => candidate.id === id) ?? portals[0];
+  if (found === undefined) throw new Error("The portal fixture is empty");
   return found;
 }
 
@@ -923,6 +1026,13 @@ export const roles: RoleView[] = [
       "groups:read",
       "players:read",
       "players:write",
+      "moderation:read",
+      "moderation:write",
+      "punishments:mute",
+      "punishments:kick",
+      "punishments:ban",
+      "punishments:custom",
+      "punishments:lift",
       "logs:read",
     ],
     version: 1,

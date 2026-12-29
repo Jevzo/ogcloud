@@ -1,11 +1,13 @@
 import { layout, motion, themeNames } from "@ogcloud/tokens";
 import { type Page, test } from "@playwright/test";
+import { cases } from "../src/mocks/cases.ts";
 import {
   MOCK_NOW,
   onlinePlayers,
   servers,
   users,
 } from "../src/mocks/fixtures.ts";
+import { chatRules, punishmentTemplates } from "../src/mocks/moderation.ts";
 
 // The dashboard against orval's mocks (D-0211), at the smallest layout and a large monitor (D-0170, D-0231).
 const OUT = new URL("../../../build/screenshots/web/", import.meta.url)
@@ -32,6 +34,17 @@ const PAGES = [
   "/network",
   "/npcs",
   "/npcs/0195b1d2-7c4e-7a10-9f3e-0000000a0001",
+  "/portals",
+  "/portals/0195b1d2-7c4e-7a10-9f3e-0000000d0001",
+  "/cases",
+  `/cases/${cases[1]?.case.id}`,
+  "/punishments",
+  "/moderation",
+  "/moderation/templates/new",
+  `/moderation/templates/${punishmentTemplates[1]?.id}`,
+  "/moderation?section=rules",
+  "/moderation/rules/new",
+  `/moderation/rules/${chatRules[3]?.id}`,
   "/users",
   `/users/${users[2]?.id}`,
   "/roles",
@@ -71,13 +84,23 @@ const slug = (path: string) =>
           ? "player"
           : path.startsWith("/npcs/")
             ? "npc"
-            : path.startsWith("/users/")
-              ? "user"
-              : path.startsWith("/roles/")
-                ? "role"
-                : path.startsWith("/clients/")
-                  ? "client"
-                  : path.slice(1).replaceAll("/", "-");
+            : path.startsWith("/portals/")
+              ? "portal"
+              : path.startsWith("/cases/")
+                ? "case"
+                : path.startsWith("/moderation/templates/0")
+                  ? "punishment-template"
+                  : path.startsWith("/moderation?section=rules")
+                    ? "chat-rules"
+                    : path.startsWith("/moderation/rules/0")
+                      ? "chat-rule"
+                      : path.startsWith("/users/")
+                        ? "user"
+                        : path.startsWith("/roles/")
+                          ? "role"
+                          : path.startsWith("/clients/")
+                            ? "client"
+                            : path.slice(1).replaceAll("/", "-");
 
 for (const theme of THEMES) {
   for (const viewport of VIEWPORTS) {
@@ -133,11 +156,117 @@ for (const theme of THEMES) {
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}rank-dialog-${theme}.png` });
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Kick" }).click();
+    await page.getByRole("button", { name: "Punish" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("combobox", { name: "Reason" }).click();
+    await page.getByRole("option").first().waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}punish-templates-${theme}.png` });
+    await page.getByRole("option", { name: /Spam/ }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}punish-dialog-${theme}.png` });
+    await dialog.getByRole("radio", { name: "Own reason" }).click();
+    await dialog.getByRole("radio", { name: "Ban" }).click();
+    await dialog.getByLabel("Reason").fill("Sold accounts in private messages");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}punish-own-${theme}.png` });
+  });
+
+  test(`punishments, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/punishments", theme);
+    await page.getByRole("cell", { name: "Insults" }).last().click();
+    const drawer = page.getByRole("dialog");
+    await drawer.waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}punishment-drawer-${theme}.png` });
+    await drawer.getByRole("button", { name: "Shorten" }).click();
+    await page.getByRole("dialog", { name: /Shorten/ }).waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}punishment-shorten-${theme}.png` });
+  });
+
+  test(`work on cases, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/cases", theme);
+    await page.getByRole("cell", { name: "B4rt" }).click();
     await page.getByRole("dialog").waitFor();
-    await page.getByLabel("Message").fill("<red>Back in 5 minutes");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-drawer-${theme}.png` });
+    await page.getByRole("button", { name: "Open page" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Hand on" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-assign-${theme}.png` });
+  });
+
+  test(`files of a case, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, `/cases/${cases[1]?.case.id}`, theme);
+    const picture = page.getByRole("button", { name: /14\.03\.10/ });
+    await picture.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-files-${theme}.png` });
+    await picture.click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-file-${theme}.png` });
+  });
+
+  test(`closing a case, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, `/cases/${cases[1]?.case.id}`, theme);
+    await page.getByRole("button", { name: "Close case" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.getByRole("radio", { name: "Punished" }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-close-${theme}.png` });
+  });
+
+  test(`chat rules, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/moderation?section=rules", theme);
+    await page
+      .getByRole("cell", { name: "Every" })
+      .or(page.getByRole("cell", { name: "All but" }))
+      .first()
+      .click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}chat-rule-drawer-${theme}.png` });
+    await page.getByRole("button", { name: "Open page" }).click();
+    await page
+      .getByRole("textbox", { name: "Message" })
+      .fill("Look at shop.example.org");
+    await page.getByRole("note").waitFor();
     await page.waitForTimeout(800);
-    await page.screenshot({ path: `${OUT}kick-dialog-${theme}.png` });
+    await page.screenshot({ path: `${OUT}chat-rule-try-${theme}.png` });
+    await page.getByRole("radio", { name: "Capitals" }).click();
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${OUT}chat-rule-capitals-${theme}.png` });
+  });
+
+  test(`a case of the chat filter, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, `/cases/${cases[2]?.case.id}`, theme);
+    await page.screenshot({ path: `${OUT}case-filtered-${theme}.png` });
+  });
+
+  test(`a case of a plugin, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, `/cases/${cases[3]?.case.id}`, theme);
+    await page.screenshot({ path: `${OUT}case-plugin-${theme}.png` });
+  });
+
+  test(`moderation texts, ${theme}`, async ({ page }) => {
+    await open(page, "/moderation?section=texts", theme);
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(800);
+      await page.screenshot({
+        path: `${OUT}moderation-texts-${theme}-${viewport.name}.png`,
+      });
+    }
   });
 
   test(`templates, ${theme}`, async ({ page }) => {

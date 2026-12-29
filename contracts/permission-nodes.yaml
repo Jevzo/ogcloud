@@ -21,6 +21,38 @@ constants:
     doc: Run console commands on other servers.
   - name: adminNpc
     value: ogcloud.admin.npc
+  - name: adminPortal
+    value: ogcloud.admin.portal
+  - name: modMute
+    value: ogcloud.mod.mute
+    doc: Mute players with a template (D-0364); the same goes for the next two.
+  - name: modKick
+    value: ogcloud.mod.kick
+  - name: modBan
+    value: ogcloud.mod.ban
+  - name: modCustom
+    value: ogcloud.mod.custom
+    doc: Punish for a reason and a length of one's own.
+  - name: modLift
+    value: ogcloud.mod.lift
+    doc: End mutes and bans early.
+  - name: modHistory
+    value: ogcloud.mod.history
+    doc: See how a player was punished before.
+  - name: modProtected
+    value: ogcloud.mod.protected
+    doc: Cannot be punished, but by holders of the next one.
+  - name: modOverride
+    value: ogcloud.mod.override
+  - name: modReports
+    value: ogcloud.mod.reports
+    doc: Hear of reports and work on their cases (D-0363).
+  - name: modVanish
+    value: ogcloud.mod.vanish
+    doc: Hide from players, and see others who do.
+  - name: modFilterBypass
+    value: ogcloud.mod.filter.bypass
+    doc: Write what the chat rules hold back (D-0366).
   - name: maintenanceBypass
     value: ogcloud.maintenance.bypass
   - name: notify

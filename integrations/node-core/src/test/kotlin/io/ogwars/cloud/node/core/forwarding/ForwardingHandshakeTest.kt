@@ -1,5 +1,7 @@
 package io.ogwars.cloud.node.core.forwarding
 
+import io.ogwars.cloud.node.core.MutableClock
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
@@ -42,18 +44,31 @@ class ForwardingHandshakeTest {
     }
 
     @Test
+    fun `what the proxy says of a hidden moderator is taken out, and counts only with a known token`() {
+        val target = UUID.randomUUID()
+        val marks =
+            HiddenLogin(7, target).toProperties().map { (name, value) ->
+                """{"name":"$name","value":"$value"}"""
+            }
+
+        val login =
+            ForwardingHandshake
+                .verify(handshake(skin, *marks.toTypedArray(), token("new")), setOf("new"))
+                .shouldBeInstanceOf<HandshakeVerdict.Accepted>()
+                .login
+        login.hidden shouldBe HiddenLogin(7, target)
+        login.propertiesJson shouldBe "[$skin]"
+
+        ForwardingHandshake
+            .verify(handshake(*marks.toTypedArray(), token("stolen")), setOf("new"))
+            .shouldBeInstanceOf<HandshakeVerdict.Refused>()
+    }
+
+    @Test
     fun `tokens are read again once they are older than the cache`() {
-        var now = Instant.parse("2026-11-03T12:00:00Z")
+        val clock = MutableClock(Instant.parse("2026-11-03T12:00:00Z"))
         var content = "old\n"
         var reads = 0
-        val clock =
-            object : Clock() {
-                override fun getZone() = ZoneOffset.UTC
-
-                override fun withZone(zone: java.time.ZoneId?) = this
-
-                override fun instant() = now
-            }
         val tokens =
             ForwardingTokens(Path.of("tokens"), clock, Duration.ofSeconds(5)) {
                 reads++
@@ -63,7 +78,7 @@ class ForwardingHandshakeTest {
         tokens.current() shouldBe setOf("old")
         content = "old\nnew\n"
         tokens.current() shouldBe setOf("old")
-        now = now.plusSeconds(5)
+        clock.advance(Duration.ofSeconds(5))
         tokens.current() shouldBe setOf("old", "new")
         reads shouldBe 2
     }

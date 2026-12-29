@@ -164,7 +164,7 @@ class ProxyCommandsTest {
         run("perm player set Steve vip 1d 12h")
         run("perm player set Steve vip -1")
 
-        admin.replies shouldContain said(Message.PERM_DURATION_INVALID, "duration" to "1x")
+        admin.replies shouldContain said(Message.DURATION_INVALID, "duration" to "1x")
         val (timed, permanent) = session.adminRequests.map { it.rank }
         timed.playerUuid shouldBe steve.toString()
         timed.duration.seconds shouldBe Duration.ofHours(36).seconds
@@ -183,6 +183,26 @@ class ProxyCommandsTest {
         run("perm player get steve")
 
         admin.replies shouldContain said(Message.PERM_PLAYER_EXPIRES, "remaining" to "2d")
+    }
+
+    @Test
+    fun `who hides is offline for admins outside the team, not for the console`() {
+        queries.players[0] =
+            queries.players[0]
+                .toBuilder()
+                .setHidden(true)
+                .build()
+        val console = Admin(player = null)
+
+        val lines = listOf("player find Steve", "player list lobby-789abc", "player transfer Steve bedwars")
+        lines.forEach(::run)
+        lines.take(2).forEach { runtime.commands.execute(console, it.split(" ")) }
+
+        val unknown = said(Message.PLAYER_NOT_FOUND, "player" to "Steve")
+        admin.replies shouldBe listOf(unknown, said(Message.PLAYER_LIST_EMPTY, "server" to "lobby-789abc"), unknown)
+        session.adminRequests shouldBe emptyList()
+        console.replies shouldContain said(Message.PLAYER_FIND_HEADER, "player" to "Steve")
+        console.replies shouldContain said(Message.PLAYER_LIST_HEADER, "server" to "lobby-789abc", "count" to 1)
     }
 
     @Test

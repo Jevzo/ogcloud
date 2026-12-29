@@ -4,17 +4,32 @@
   "package": "io.ogwars.cloud.vanilla.mixin",
   "compatibilityLevel": "JAVA_25",
   "server": [
+    "AnvilMenuMixin",
     "ClientIntentionPacketMixin",
     "ClientboundPlayerInfoUpdatePacketAccessor",
     "ClientboundRotateHeadPacketAccessor",
+    "CommandSourceStackMixin",
+    "CommandsMixin",
     "ConnectionMixin",
+    "DedicatedPlayerListMixin",
     "DedicatedServerMixin",
     "EntityAccessor",
+    "EntityMixin",
+    "ExperienceOrbMixin",
+    "ListPlayersCommandMixin",
+    "LivingEntityMixin",
     "MinecraftServerMixin",
     "PlayerListMixin",
+    "PlayerMixin",
+    "PortalBlockMixin",
+    "ServerCommonPacketListenerImplMixin",
     "ServerGamePacketListenerImplMixin",
     "ServerHandshakePacketListenerImplMixin",
-    "ServerLoginPacketListenerImplMixin"
+    "ServerLoginPacketListenerImplMixin",
+    "ServerPlayerMixin",
+    "SignBlockEntityMixin",
+    "SleepStatusMixin",
+    "WaypointTransmitterMixin"
   ],
   "injectors": {
     "defaultRequire": 1

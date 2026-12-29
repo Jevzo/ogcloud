@@ -34,6 +34,21 @@ class RateLimitsTest(
         signIn("198.51.100.${host + 1}").statusCode() shouldNotBe TOO_MANY_REQUESTS
     }
 
+    /** Traefik and the dashboard's server stand between them (D-0376); what a visitor claims before that counts nothing. */
+    @Test
+    fun `a visitor counts under their own address behind both proxies`() {
+        val host = Random.nextInt(1, LAST_HOST)
+        val visitor = "192.0.2.$host"
+
+        val statuses =
+            listOf("$visitor, 127.0.0.8", "198.51.100.1, $visitor, 127.0.0.9", "$visitor, 127.0.0.9, 127.0.0.8")
+                .map { signIn(it).statusCode() }
+
+        statuses.take(2).none { it == TOO_MANY_REQUESTS } shouldBe true
+        statuses.last() shouldBe TOO_MANY_REQUESTS
+        signIn("192.0.2.${host + 1}, 127.0.0.8").statusCode() shouldNotBe TOO_MANY_REQUESTS
+    }
+
     /** Checking one costs a bcrypt hash, and it can be guessed; an app signs out without one (D-0233). */
     @Test
     fun `client secrets count as sign-ins wherever they are checked`() {

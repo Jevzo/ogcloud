@@ -97,6 +97,7 @@ export function TablistEntryChip({
         ...(tab.data?.rendering?.modern ?? []),
         ...(named.data?.rendering?.modern ?? []),
       ]}
+      wraps
     />
   );
 }

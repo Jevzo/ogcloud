@@ -29,6 +29,11 @@ app.kubernetes.io/component: {{ .component }}
 {{- .Values.namespaces.servers -}}
 {{- end -}}
 
+{{/* Everything Traefik reads and routes to (D-0376): it loads every Secret of the namespaces it watches. */}}
+{{- define "ogcloud.edgeNamespace" -}}
+{{- .Values.namespaces.edge -}}
+{{- end -}}
+
 {{/* Pods run as uid 1000 with the restricted profile (D-0128, T-0603). */}}
 {{- define "ogcloud.podSecurity" -}}
 runAsNonRoot: true

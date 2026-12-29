@@ -9,26 +9,31 @@ import io.ogwars.cloud.controller.readmodel.writeProfile
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.punishment.PunishmentKind
+import io.ogwars.cloud.domain.punishment.inForce
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
+import io.ogwars.cloud.domain.store.PunishmentStore
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.SessionStore
+import io.ogwars.cloud.livestate.toProto
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
 
 /**
- * Decides a login on the controller, so the proxy waits for one answer instead of polling (v1): it records the
- * player, resolves their rank and writes the session. A reconnect replaces the session; the old proxy's late
+ * Decides a login on the controller, so the proxy waits for one answer instead of polling (v1): it refuses a banned
+ * player, records any other, resolves their rank and writes the session. A reconnect replaces the session; the old proxy's late
  * disconnect then no longer matches it (D-0069), and a player still connected there is disconnected (D-0325).
  */
 @Component
 class LoginResolver(
     private val players: PlayerStore,
     private val permissionGroups: PermissionGroupStore,
+    private val punishments: PunishmentStore,
     private val network: NetworkSettingsStore,
     private val sessions: SessionStore,
     private val readModels: ReadModelStore,
@@ -40,6 +45,15 @@ class LoginResolver(
         proxyId: UUID,
     ): ResolveLoginResponse {
         val now = clock.instant()
+        punishments.running(playerUuid, now).inForce(PunishmentKind.BAN, now)?.let { ban ->
+            // Their name may have changed; but whoever was erased is stored again only once they are let in (D-0365).
+            if (ban.playerName != null) rank(playerUuid, name, now)
+            return ResolveLoginResponse
+                .newBuilder()
+                .setAllowed(false)
+                .setBan(ban.toProto())
+                .build()
+        }
         val settings = network.load().value
         val (player, group) = rank(playerUuid, name, now)
         // With the permission system off, the proxy asks its own permission plugin for the bypass (ProxyRuntime.login).
@@ -52,10 +66,12 @@ class LoginResolver(
                 .setKickMessage(settings.maintenanceKickMessage)
                 .build()
         }
+        val session = PlayerSession(playerUuid, player.name, proxyId, null, group.id, player.rankVersion, now)
+        sessions.put(session)?.let(::noteReplaced)
         return ResolveLoginResponse
             .newBuilder()
             .setAllowed(true)
-            .setProfile(checkNotNull(open(player, group, proxyId, serverId = null, now, replace = true)))
+            .setProfile(writeProfile(player, group, now))
             .build()
     }
 
@@ -71,8 +87,13 @@ class LoginResolver(
         serverId: UUID?,
         connectedAt: Instant,
     ): Boolean {
-        val (player, group) = rank(playerUuid, name, clock.instant())
-        return open(player, group, proxyId, serverId, connectedAt, replace = false) != null
+        val now = clock.instant()
+        val (player, group) = rank(playerUuid, name, now)
+        val session =
+            PlayerSession(playerUuid, player.name, proxyId, serverId, group.id, player.rankVersion, connectedAt)
+        if (!sessions.createIfAbsent(session)) return false
+        writeProfile(player, group, now)
+        return true
     }
 
     /** Records the player and resolves the rank that applies now. */
@@ -84,15 +105,8 @@ class LoginResolver(
         val defaultGroup = permissionGroups.findDefault().value
         val seen = players.recordSeen(playerUuid, name, now, PlayerRank(playerUuid, defaultGroup.id, expiresAt = null))
         // Until the expiry loop persists it, an expired rank already counts as the default group.
-        val player =
-            if (seen.rank.isExpired(
-                    now,
-                )
-            ) {
-                seen.copy(rank = PlayerRank(playerUuid, defaultGroup.id, null))
-            } else {
-                seen
-            }
+        val expired = seen.rank.isExpired(now)
+        val player = if (expired) seen.copy(rank = PlayerRank(playerUuid, defaultGroup.id, null)) else seen
         return player to (permissionGroups.find(player.rank.groupId)?.value ?: defaultGroup)
     }
 
@@ -108,25 +122,18 @@ class LoginResolver(
         }
     }
 
-    /** Writes the session and profile; null when only creating ([replace] false) and a session exists. */
-    private fun open(
+    /** The profile that counts for the session just written. */
+    private fun writeProfile(
         player: Player,
         group: PermissionGroup,
-        proxyId: UUID,
-        serverId: UUID?,
-        connectedAt: Instant,
-        replace: Boolean,
-    ): PlayerProfile? {
-        val session =
-            PlayerSession(player.uuid, player.name, proxyId, serverId, group.id, player.rankVersion, connectedAt)
-        if (replace) {
-            sessions.put(session)?.let(::noteReplaced)
-        } else if (!sessions.createIfAbsent(session)) {
-            return null
-        }
-        val read = ReadModelMessages.playerProfile(player.copy(rank = player.rank.copy(groupId = group.id)))
-        // A rank may change between this login's read and its session. Whoever changes one writes the profile before
-        // looking for a session, so either they find this one, or their newer profile stands and counts here.
+        now: Instant,
+    ): PlayerProfile {
+        val ranked = player.copy(rank = player.rank.copy(groupId = group.id))
+        // Read after the player, or a mute that comes between the two would be missing under the version it raised.
+        val running = punishments.running(player.uuid, now)
+        val read = ReadModelMessages.playerProfile(ranked, running, now)
+        // Rank, mute and ban may change between this login's read and its session. Whoever changes one writes the profile
+        // before looking for a session, so either they find this one, or their newer profile stands and counts here.
         return readModels.writeProfile(read).also { if (it.version > read.version) adoptRank(it) }
     }
 

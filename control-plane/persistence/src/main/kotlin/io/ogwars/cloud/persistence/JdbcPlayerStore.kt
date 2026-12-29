@@ -2,6 +2,7 @@ package io.ogwars.cloud.persistence
 
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.privacy.FormerName
 import io.ogwars.cloud.domain.store.PlayerStore
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -75,8 +76,15 @@ class JdbcPlayerStore(
             .query(PLAYER)
             .list()
 
+    override fun formerNames(uuid: UUID): List<FormerName> =
+        jdbc
+            .sql("select name, used_until from player_former_names where player_uuid = ? order by used_until desc")
+            .param(uuid)
+            .query { rs, _ -> FormerName(rs.getString("name"), rs.instant("used_until")) }
+            .list()
+
     // Logins wait for this write, so its commit does not wait for the disk; a crash loses at most the latest seen
-    // times and names, which the next login writes again (D-0181). The setting holds for the enclosing transaction.
+    // times and names, which the next login writes again (D-0181).
     override fun recordSeen(
         uuid: UUID,
         name: String,
@@ -86,11 +94,19 @@ class JdbcPlayerStore(
         jdbc
             .sql(
                 """
-                with async_commit as materialized (select set_config('synchronous_commit', 'off', true))
-                insert into players (uuid, name, permission_group_id, rank_expires_at, first_seen_at, last_seen_at)
-                select :uuid, :name, :group, :expiresAt, :at, :at from async_commit
-                on conflict (uuid) do update set name = excluded.name, last_seen_at = excluded.last_seen_at
-                returning *
+                with $ASYNC_COMMIT,
+                seen as (
+                    insert into players (uuid, name, permission_group_id, rank_expires_at, first_seen_at, last_seen_at)
+                    select :uuid, :name, :group, :expiresAt, :at, :at from async_commit
+                    on conflict (uuid) do update set name = excluded.name, last_seen_at = excluded.last_seen_at
+                    returning old.name as former_name, new.*
+                ),
+                renamed as (
+                    insert into player_former_names (player_uuid, name, used_until)
+                    select uuid, former_name, :at from seen where lower(former_name) <> lower(name)
+                    on conflict do nothing
+                )
+                select * from seen
                 """.trimIndent(),
             ).param("uuid", uuid)
             .param("name", name)
@@ -99,6 +115,52 @@ class JdbcPlayerStore(
             .param("at", at.toTimestamp())
             .query(PLAYER)
             .single()
+
+    override fun recordLeft(
+        uuid: UUID,
+        at: Instant,
+    ) {
+        jdbc
+            .sql("update players set last_seen_at = :at where uuid = :uuid and last_seen_at < :at")
+            .param("uuid", uuid)
+            .param("at", at.toTimestamp())
+            .update()
+    }
+
+    override fun setReportNotices(
+        uuid: UUID,
+        shown: Boolean,
+    ) {
+        jdbc
+            .sql(
+                """
+                update players set report_notices_off = :off, rank_version = rank_version + 1
+                where uuid = :uuid and report_notices_off <> :off
+                """.trimIndent(),
+            ).param("uuid", uuid)
+            .param("off", !shown)
+            .update()
+    }
+
+    override fun setHidden(
+        uuid: UUID,
+        hidden: Boolean,
+        at: Instant,
+    ): Long =
+        jdbc
+            .sql(
+                """
+                update players set hidden_since = case when :hidden then coalesce(hidden_since, :at) end,
+                    rank_version = rank_version + ((hidden_since is null) = :hidden)::int
+                where uuid = :uuid
+                returning rank_version
+                """.trimIndent(),
+            ).param("uuid", uuid)
+            .param("hidden", hidden)
+            .param("at", at.toTimestamp())
+            .query(Long::class.java)
+            .optional()
+            .orElseThrow { NoSuchElementException("Player $uuid does not exist") }
 
     override fun updateRank(rank: PlayerRank): Long =
         jdbc
@@ -147,9 +209,6 @@ class JdbcPlayerStore(
             .list()
 
     private companion object {
-        /** `abc%`, with the caller's own wildcards taken literally. */
-        fun likePrefix(prefix: String) = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
         val PLAYER =
             RowMapper { rs, _ ->
                 val uuid = rs.uuid("uuid")
@@ -160,6 +219,8 @@ class JdbcPlayerStore(
                     rankVersion = rs.getLong("rank_version"),
                     firstSeenAt = rs.instant("first_seen_at"),
                     lastSeenAt = rs.instant("last_seen_at"),
+                    reportNotices = !rs.getBoolean("report_notices_off"),
+                    hiddenSince = rs.instantOrNull("hidden_since"),
                 )
             }
     }

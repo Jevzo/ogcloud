@@ -22,7 +22,7 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: ogcloud-{{ $component }}
-  namespace: {{ $.Release.Namespace }}
+  namespace: {{ eq $component "web" | ternary (include "ogcloud.edgeNamespace" $) $.Release.Namespace }}
   labels:
     {{- include "ogcloud.componentLabels" (dict "root" $ "component" $component) | nindent 4 }}
 spec:

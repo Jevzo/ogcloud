@@ -6,11 +6,29 @@
  */
 import type {
   AlertEvent,
+  AssignCaseRequest,
+  AssigneeView,
+  CaseAddFileParams,
+  CaseCommentView,
+  CaseCounts,
+  CaseCountsParams,
+  CaseDetailsView,
+  CaseEvent,
+  CaseFileGetParams,
+  CaseFileView,
+  CaseListParams,
+  CaseView,
   ChangePasswordRequest,
+  ChatRuleView,
+  CloseCaseRequest,
   ConsoleCommandRequest,
+  CreateCaseCommentRequest,
+  CreateChatRuleRequest,
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
+  CreatePlayerNoteRequest,
+  CreatePunishmentTemplateRequest,
   CreateRoleRequest,
   CreateUserRequest,
   CurrentPasswordRequest,
@@ -20,6 +38,7 @@ import type {
   JobEvent,
   JobListParams,
   JobView,
+  LiftRequest,
   LoadHistoryView,
   LogAuditParams,
   LogScalingParams,
@@ -29,6 +48,7 @@ import type {
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
+  ModerationSettingsView,
   ModrinthImportRequest,
   NetworkSettingsView,
   NpcListParams,
@@ -39,9 +59,11 @@ import type {
   OverviewHistoryParams,
   OverviewView,
   PageAuditEntryView,
+  PageCaseView,
   PageJobView,
   PageOnlinePlayerView,
   PagePlayerView,
+  PagePunishmentView,
   PageScalingLogView,
   PageUserView,
   PasskeyRename,
@@ -50,9 +72,17 @@ import type {
   PermissionGroupView,
   PlayerExport,
   PlayerKnownParams,
+  PlayerNoteView,
   PlayerOnlineParams,
   PlayerView,
+  PortalListParams,
+  PortalView,
   PromoteRequest,
+  PunishRequest,
+  PunishmentChoiceView,
+  PunishmentListParams,
+  PunishmentTemplateView,
+  PunishmentView,
   RankView,
   RequestServerRequest,
   RequestedServer,
@@ -62,12 +92,14 @@ import type {
   ScalingEvent,
   SearchFindParams,
   SearchResult,
+  SecondAccountView,
   ServerEvent,
   ServerListParams,
   ServerView,
   SetRankRequest,
   SetupRequest,
   SetupStatus,
+  ShortenRequest,
   SignInRulesView,
   TemplateDownloadGetParams,
   TemplateVersionView,
@@ -77,12 +109,19 @@ import type {
   TotpCodeRequest,
   TotpEnrollment,
   TotpSetup,
+  TransferAllRequest,
   TransferRequest,
+  TryChatRuleRequest,
+  TryChatRuleView,
+  UpdateChatRuleRequest,
   UpdateGroupRequest,
+  UpdateModerationSettingsRequest,
   UpdateNetworkSettingsRequest,
   UpdateNpcRequest,
   UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
+  UpdatePortalRequest,
+  UpdatePunishmentTemplateRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
   UserExport,
@@ -803,6 +842,259 @@ export const roleDelete = async (id: string, options?: Parameters<typeof request
 
 
 
+export type punishmentShortenResponse200 = {
+  data: PunishmentView
+  status: 200
+}
+
+export type punishmentShortenResponseSuccess = (punishmentShortenResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentShortenResponse = (punishmentShortenResponseSuccess)
+
+export const getPunishmentShortenUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishments/${id}/end`
+}
+
+/**
+ * To end it at once, lift it.
+ * @summary Shorten a punishment
+ */
+export const punishmentShorten = async (id: string,
+    shortenRequest: ShortenRequest, options?: Parameters<typeof request>[1]): Promise<punishmentShortenResponse> => {
+
+  return request<punishmentShortenResponse>(getPunishmentShortenUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', shortenRequest, options?.headers)
+  }
+);}
+
+
+
+export type punishmentTemplateGetResponse200 = {
+  data: PunishmentTemplateView
+  status: 200
+}
+
+export type punishmentTemplateGetResponseSuccess = (punishmentTemplateGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateGetResponse = (punishmentTemplateGetResponseSuccess)
+
+export const getPunishmentTemplateGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * @summary Get a punishment template
+ */
+export const punishmentTemplateGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<punishmentTemplateGetResponse> => {
+
+  return request<punishmentTemplateGetResponse>(getPunishmentTemplateGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type punishmentTemplateUpdateResponse200 = {
+  data: PunishmentTemplateView
+  status: 200
+}
+
+export type punishmentTemplateUpdateResponseSuccess = (punishmentTemplateUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateUpdateResponse = (punishmentTemplateUpdateResponseSuccess)
+
+export const getPunishmentTemplateUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a punishment template
+ */
+export const punishmentTemplateUpdate = async (id: string,
+    updatePunishmentTemplateRequest: UpdatePunishmentTemplateRequest, options?: Parameters<typeof request>[1]): Promise<punishmentTemplateUpdateResponse> => {
+
+  return request<punishmentTemplateUpdateResponse>(getPunishmentTemplateUpdateUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updatePunishmentTemplateRequest, options?.headers)
+  }
+);}
+
+
+
+export type punishmentTemplateDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type punishmentTemplateDeleteResponseSuccess = (punishmentTemplateDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateDeleteResponse = (punishmentTemplateDeleteResponseSuccess)
+
+export const getPunishmentTemplateDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * What it was used for stays, with the text of its kind. Chat rules that punished by it only hold back.
+ * @summary Delete a punishment template
+ */
+export const punishmentTemplateDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<punishmentTemplateDeleteResponse> => {
+
+  return request<punishmentTemplateDeleteResponse>(getPunishmentTemplateDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type portalGetResponse200 = {
+  data: PortalView
+  status: 200
+}
+
+export type portalGetResponseSuccess = (portalGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalGetResponse = (portalGetResponseSuccess)
+
+export const getPortalGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * @summary Get a portal
+ */
+export const portalGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<portalGetResponse> => {
+
+  return request<portalGetResponse>(getPortalGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type portalUpdateResponse200 = {
+  data: PortalView
+  status: 200
+}
+
+export type portalUpdateResponseSuccess = (portalUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalUpdateResponse = (portalUpdateResponseSuccess)
+
+export const getPortalUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * Its place and shape change in game only, where it is made too. It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a portal
+ */
+export const portalUpdate = async (id: string,
+    updatePortalRequest: UpdatePortalRequest, options?: Parameters<typeof request>[1]): Promise<portalUpdateResponse> => {
+
+  return request<portalUpdateResponse>(getPortalUpdateUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updatePortalRequest, options?.headers)
+  }
+);}
+
+
+
+export type portalDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type portalDeleteResponseSuccess = (portalDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type portalDeleteResponse = (portalDeleteResponseSuccess)
+
+export const getPortalDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * @summary Delete a portal
+ */
+export const portalDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<portalDeleteResponse> => {
+
+  return request<portalDeleteResponse>(getPortalDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type rankSetResponse200 = {
   data: RankView
   status: 200
@@ -1232,6 +1524,77 @@ export const networkSetMaintenance = async (maintenanceRequest: MaintenanceReque
 
 
 
+export type moderationSettingGetResponse200 = {
+  data: ModerationSettingsView
+  status: 200
+}
+
+export type moderationSettingGetResponseSuccess = (moderationSettingGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type moderationSettingGetResponse = (moderationSettingGetResponseSuccess)
+
+export const getModerationSettingGetUrl = () => {
+
+
+
+
+  return `/api/v1/moderation-settings`
+}
+
+/**
+ * @summary Get the moderation settings
+ */
+export const moderationSettingGet = async ( options?: Parameters<typeof request>[1]): Promise<moderationSettingGetResponse> => {
+
+  return request<moderationSettingGetResponse>(getModerationSettingGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type moderationSettingUpdateResponse200 = {
+  data: ModerationSettingsView
+  status: 200
+}
+
+export type moderationSettingUpdateResponseSuccess = (moderationSettingUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type moderationSettingUpdateResponse = (moderationSettingUpdateResponseSuccess)
+
+export const getModerationSettingUpdateUrl = () => {
+
+
+
+
+  return `/api/v1/moderation-settings`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the moderation settings
+ */
+export const moderationSettingUpdate = async (updateModerationSettingsRequest: UpdateModerationSettingsRequest, options?: Parameters<typeof request>[1]): Promise<moderationSettingUpdateResponse> => {
+
+  return request<moderationSettingUpdateResponse>(getModerationSettingUpdateUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updateModerationSettingsRequest, options?.headers)
+  }
+);}
+
+
+
 export type meChangePasswordResponse204 = {
   data: void
   status: 204
@@ -1511,6 +1874,115 @@ export const templatePromote = async (groupId: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', promoteRequest, options?.headers)
+  }
+);}
+
+
+
+export type chatRuleGetResponse200 = {
+  data: ChatRuleView
+  status: 200
+}
+
+export type chatRuleGetResponseSuccess = (chatRuleGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleGetResponse = (chatRuleGetResponseSuccess)
+
+export const getChatRuleGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * @summary Get a chat rule
+ */
+export const chatRuleGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<chatRuleGetResponse> => {
+
+  return request<chatRuleGetResponse>(getChatRuleGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type chatRuleUpdateResponse200 = {
+  data: ChatRuleView
+  status: 200
+}
+
+export type chatRuleUpdateResponseSuccess = (chatRuleUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleUpdateResponse = (chatRuleUpdateResponseSuccess)
+
+export const getChatRuleUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a chat rule
+ */
+export const chatRuleUpdate = async (id: string,
+    updateChatRuleRequest: UpdateChatRuleRequest, options?: Parameters<typeof request>[1]): Promise<chatRuleUpdateResponse> => {
+
+  return request<chatRuleUpdateResponse>(getChatRuleUpdateUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updateChatRuleRequest, options?.headers)
+  }
+);}
+
+
+
+export type chatRuleDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type chatRuleDeleteResponseSuccess = (chatRuleDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleDeleteResponse = (chatRuleDeleteResponseSuccess)
+
+export const getChatRuleDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * Its cases and punishments stay.
+ * @summary Delete a chat rule
+ */
+export const chatRuleDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<chatRuleDeleteResponse> => {
+
+  return request<chatRuleDeleteResponse>(getChatRuleDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 
@@ -1800,12 +2272,12 @@ export const getServerTransferAllUrl = (id: string,) => {
  * @summary Move or kick everybody on a server
  */
 export const serverTransferAll = async (id: string,
-    transferRequest: TransferRequest, options?: Parameters<typeof request>[1]): Promise<serverTransferAllResponse> => {
+    transferAllRequest: TransferAllRequest, options?: Parameters<typeof request>[1]): Promise<serverTransferAllResponse> => {
 
   return request<serverTransferAllResponse>(getServerTransferAllUrl(id),
   {
     ...options,
-    ...jsonRequestOptions('POST', transferRequest, options?.headers)
+    ...jsonRequestOptions('POST', transferAllRequest, options?.headers)
   }
 );}
 
@@ -2027,6 +2499,76 @@ export const roleCreate = async (createRoleRequest: CreateRoleRequest, options?:
 
 
 
+export type punishmentTemplateListResponse200 = {
+  data: PunishmentTemplateView[]
+  status: 200
+}
+
+export type punishmentTemplateListResponseSuccess = (punishmentTemplateListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateListResponse = (punishmentTemplateListResponseSuccess)
+
+export const getPunishmentTemplateListUrl = () => {
+
+
+
+
+  return `/api/v1/punishment-templates`
+}
+
+/**
+ * @summary List the punishment templates
+ */
+export const punishmentTemplateList = async ( options?: Parameters<typeof request>[1]): Promise<punishmentTemplateListResponse> => {
+
+  return request<punishmentTemplateListResponse>(getPunishmentTemplateListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type punishmentTemplateCreateResponse201 = {
+  data: PunishmentTemplateView
+  status: 201
+}
+
+export type punishmentTemplateCreateResponseSuccess = (punishmentTemplateCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateCreateResponse = (punishmentTemplateCreateResponseSuccess)
+
+export const getPunishmentTemplateCreateUrl = () => {
+
+
+
+
+  return `/api/v1/punishment-templates`
+}
+
+/**
+ * @summary Create a punishment template
+ */
+export const punishmentTemplateCreate = async (createPunishmentTemplateRequest: CreatePunishmentTemplateRequest, options?: Parameters<typeof request>[1]): Promise<punishmentTemplateCreateResponse> => {
+
+  return request<punishmentTemplateCreateResponse>(getPunishmentTemplateCreateUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createPunishmentTemplateRequest, options?.headers)
+  }
+);}
+
+
+
 export type privacyEraseUserResponse204 = {
   data: void
   status: 204
@@ -2122,7 +2664,7 @@ export const getPlayerTransferUrl = (uuid: string,) => {
 }
 
 /**
- * @summary Move or kick a player
+ * @summary Move a player
  */
 export const playerTransfer = async (uuid: string,
     transferRequest: TransferRequest, options?: Parameters<typeof request>[1]): Promise<playerTransferResponse> => {
@@ -2131,6 +2673,149 @@ export const playerTransfer = async (uuid: string,
   {
     ...options,
     ...jsonRequestOptions('POST', transferRequest, options?.headers)
+  }
+);}
+
+
+
+export type punishmentCreateResponse201 = {
+  data: PunishmentView
+  status: 201
+}
+
+export type punishmentCreateResponseSuccess = (punishmentCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type punishmentCreateResponse = (punishmentCreateResponseSuccess)
+
+export const getPunishmentCreateUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments`
+}
+
+/**
+ * It needs the permission for its kind. A reason of your own needs `punishments:custom` too, and a player whose rank protects them `punishments:override`. Only somebody online can be kicked.
+ * @summary Mute, kick or ban a player
+ */
+export const punishmentCreate = async (uuid: string,
+    punishRequest: PunishRequest, options?: Parameters<typeof request>[1]): Promise<punishmentCreateResponse> => {
+
+  return request<punishmentCreateResponse>(getPunishmentCreateUrl(uuid),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', punishRequest, options?.headers)
+  }
+);}
+
+
+
+export type punishmentLiftResponse204 = {
+  data: void
+  status: 204
+}
+
+export type punishmentLiftResponseSuccess = (punishmentLiftResponse204) & {
+  headers: Headers;
+};
+;
+
+export type punishmentLiftResponse = (punishmentLiftResponseSuccess)
+
+export const getPunishmentLiftUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments/lift`
+}
+
+/**
+ * @summary End a player's mutes or bans
+ */
+export const punishmentLift = async (uuid: string,
+    liftRequest: LiftRequest, options?: Parameters<typeof request>[1]): Promise<punishmentLiftResponse> => {
+
+  return request<punishmentLiftResponse>(getPunishmentLiftUrl(uuid),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', liftRequest, options?.headers)
+  }
+);}
+
+
+
+export type noteListResponse200 = {
+  data: PlayerNoteView[]
+  status: 200
+}
+
+export type noteListResponseSuccess = (noteListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type noteListResponse = (noteListResponseSuccess)
+
+export const getNoteListUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes`
+}
+
+/**
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
+ * @summary List the notes about a player
+ */
+export const noteList = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<noteListResponse> => {
+
+  return request<noteListResponse>(getNoteListUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type noteCreateResponse201 = {
+  data: PlayerNoteView
+  status: 201
+}
+
+export type noteCreateResponseSuccess = (noteCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type noteCreateResponse = (noteCreateResponseSuccess)
+
+export const getNoteCreateUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes`
+}
+
+/**
+ * @summary Write a note about a player
+ */
+export const noteCreate = async (uuid: string,
+    createPlayerNoteRequest: CreatePlayerNoteRequest, options?: Parameters<typeof request>[1]): Promise<noteCreateResponse> => {
+
+  return request<noteCreateResponse>(getNoteCreateUrl(uuid),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createPlayerNoteRequest, options?.headers)
   }
 );}
 
@@ -3183,6 +3868,415 @@ export const commandRun = async (consoleCommandRequest: ConsoleCommandRequest, o
 
 
 
+export type chatRuleListResponse200 = {
+  data: ChatRuleView[]
+  status: 200
+}
+
+export type chatRuleListResponseSuccess = (chatRuleListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleListResponse = (chatRuleListResponseSuccess)
+
+export const getChatRuleListUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules`
+}
+
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export const chatRuleList = async ( options?: Parameters<typeof request>[1]): Promise<chatRuleListResponse> => {
+
+  return request<chatRuleListResponse>(getChatRuleListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type chatRuleCreateResponse201 = {
+  data: ChatRuleView
+  status: 201
+}
+
+export type chatRuleCreateResponseSuccess = (chatRuleCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleCreateResponse = (chatRuleCreateResponseSuccess)
+
+export const getChatRuleCreateUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules`
+}
+
+/**
+ * @summary Create a chat rule
+ */
+export const chatRuleCreate = async (createChatRuleRequest: CreateChatRuleRequest, options?: Parameters<typeof request>[1]): Promise<chatRuleCreateResponse> => {
+
+  return request<chatRuleCreateResponse>(getChatRuleCreateUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createChatRuleRequest, options?.headers)
+  }
+);}
+
+
+
+export type chatRuleAttemptResponse200 = {
+  data: TryChatRuleView
+  status: 200
+}
+
+export type chatRuleAttemptResponseSuccess = (chatRuleAttemptResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleAttemptResponse = (chatRuleAttemptResponseSuccess)
+
+export const getChatRuleAttemptUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules/try`
+}
+
+/**
+ * The rule need not be saved, and its name and punishment do not matter.
+ * @summary Try a message on a chat rule
+ */
+export const chatRuleAttempt = async (tryChatRuleRequest: TryChatRuleRequest, options?: Parameters<typeof request>[1]): Promise<chatRuleAttemptResponse> => {
+
+  return request<chatRuleAttemptResponse>(getChatRuleAttemptUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', tryChatRuleRequest, options?.headers)
+  }
+);}
+
+
+
+export type caseTakeResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseTakeResponseSuccess = (caseTakeResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseTakeResponse = (caseTakeResponseSuccess)
+
+export const getCaseTakeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/take`
+}
+
+/**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Take a case
+ */
+export const caseTake = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseTakeResponse> => {
+
+  return request<caseTakeResponse>(getCaseTakeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type caseReleaseResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseReleaseResponseSuccess = (caseReleaseResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseReleaseResponse = (caseReleaseResponseSuccess)
+
+export const getCaseReleaseUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/release`
+}
+
+/**
+ * Somebody else can take it then. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Give a case back
+ */
+export const caseRelease = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseReleaseResponse> => {
+
+  return request<caseReleaseResponse>(getCaseReleaseUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type caseJoinResponse202 = {
+  data: void
+  status: 202
+}
+
+export type caseJoinResponseSuccess = (caseJoinResponse202) & {
+  headers: Headers;
+};
+;
+
+export type caseJoinResponse = (caseJoinResponseSuccess)
+
+export const getCaseJoinUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/join`
+}
+
+/**
+ * Takes the caller's linked Minecraft account, which has to be on the network and needs the rank permission `ogcloud.mod.vanish`, to the player's server and beside them. Only the team sees it from then on, until it shows itself again with `/ogcloud vanish`.
+ * @summary Join the player a case is about
+ */
+export const caseJoin = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseJoinResponse> => {
+
+  return request<caseJoinResponse>(getCaseJoinUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type caseAddFileResponse201 = {
+  data: CaseFileView
+  status: 201
+}
+
+export type caseAddFileResponseSuccess = (caseAddFileResponse201) & {
+  headers: Headers;
+};
+;
+
+export type caseAddFileResponse = (caseAddFileResponseSuccess)
+
+export const getCaseAddFileUrl = (id: string,
+    params: CaseAddFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cases/${id}/files?${stringifiedParams}` : `/api/v1/cases/${id}/files`
+}
+
+/**
+ * The body is the file itself: PNG, JPEG, WebP, MP4 or WebM, whatever its name says.
+ * @summary Add a picture or a video to a case
+ */
+export const caseAddFile = async (id: string,
+    params: CaseAddFileParams,
+    caseAddFileBody?: Blob, options?: Parameters<typeof request>[1]): Promise<caseAddFileResponse> => {
+
+  return request<caseAddFileResponse>(getCaseAddFileUrl(id,params),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/octet-stream' }, options?.headers),
+    body: caseAddFileBody
+  }
+);}
+
+
+
+export type caseFileTicketResponse200 = {
+  data: Ticket
+  status: 200
+}
+
+export type caseFileTicketResponseSuccess = (caseFileTicketResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseFileTicketResponse = (caseFileTicketResponseSuccess)
+
+export const getCaseFileTicketUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/files/view-ticket`
+}
+
+/**
+ * It opens each of them at `/api/v1/case-files/{id}`, for an hour.
+ * @summary Get a ticket for a case's files
+ */
+export const caseFileTicket = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseFileTicketResponse> => {
+
+  return request<caseFileTicketResponse>(getCaseFileTicketUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type caseCommentResponse201 = {
+  data: CaseCommentView
+  status: 201
+}
+
+export type caseCommentResponseSuccess = (caseCommentResponse201) & {
+  headers: Headers;
+};
+;
+
+export type caseCommentResponse = (caseCommentResponseSuccess)
+
+export const getCaseCommentUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/comments`
+}
+
+/**
+ * Only the team reads it.
+ * @summary Write a comment on a case
+ */
+export const caseComment = async (id: string,
+    createCaseCommentRequest: CreateCaseCommentRequest, options?: Parameters<typeof request>[1]): Promise<caseCommentResponse> => {
+
+  return request<caseCommentResponse>(getCaseCommentUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createCaseCommentRequest, options?.headers)
+  }
+);}
+
+
+
+export type caseCloseResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseCloseResponseSuccess = (caseCloseResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseCloseResponse = (caseCloseResponseSuccess)
+
+export const getCaseCloseUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/close`
+}
+
+/**
+ * Whoever reported the player hears that it was dealt with, or that nothing was found. A later report opens a new case. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Close a case
+ */
+export const caseClose = async (id: string,
+    closeCaseRequest: CloseCaseRequest, options?: Parameters<typeof request>[1]): Promise<caseCloseResponse> => {
+
+  return request<caseCloseResponse>(getCaseCloseUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', closeCaseRequest, options?.headers)
+  }
+);}
+
+
+
+export type caseAssignResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseAssignResponseSuccess = (caseAssignResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseAssignResponse = (caseAssignResponseSuccess)
+
+export const getCaseAssignUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/assign`
+}
+
+/**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Hand a case to somebody else
+ */
+export const caseAssign = async (id: string,
+    assignCaseRequest: AssignCaseRequest, options?: Parameters<typeof request>[1]): Promise<caseAssignResponse> => {
+
+  return request<caseAssignResponse>(getCaseAssignUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', assignCaseRequest, options?.headers)
+  }
+);}
+
+
+
 export type loginStateResponse200 = {
   data: LoginState
   status: 200
@@ -3451,6 +4545,86 @@ export const rolePermissions = async ( options?: Parameters<typeof request>[1]):
 
 
 
+export type punishmentListResponse200 = {
+  data: PagePunishmentView
+  status: 200
+}
+
+export type punishmentListResponseSuccess = (punishmentListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentListResponse = (punishmentListResponseSuccess)
+
+export const getPunishmentListUrl = (params?: PunishmentListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/punishments?${stringifiedParams}` : `/api/v1/punishments`
+}
+
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export const punishmentList = async (params?: PunishmentListParams, options?: Parameters<typeof request>[1]): Promise<punishmentListResponse> => {
+
+  return request<punishmentListResponse>(getPunishmentListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type punishmentGetResponse200 = {
+  data: PunishmentView
+  status: 200
+}
+
+export type punishmentGetResponseSuccess = (punishmentGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentGetResponse = (punishmentGetResponseSuccess)
+
+export const getPunishmentGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishments/${id}`
+}
+
+/**
+ * @summary Get a punishment
+ */
+export const punishmentGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<punishmentGetResponse> => {
+
+  return request<punishmentGetResponse>(getPunishmentGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type privacyExportUserResponse200 = {
   data: UserExport
   status: 200
@@ -3513,6 +4687,49 @@ export const getPrivacyExportPlayerUrl = (uuid: string,) => {
 export const privacyExportPlayer = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<privacyExportPlayerResponse> => {
 
   return request<privacyExportPlayerResponse>(getPrivacyExportPlayerUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type portalListResponse200 = {
+  data: PortalView[]
+  status: 200
+}
+
+export type portalListResponseSuccess = (portalListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalListResponse = (portalListResponseSuccess)
+
+export const getPortalListUrl = (params?: PortalListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/portals?${stringifiedParams}` : `/api/v1/portals`
+}
+
+/**
+ * @summary List the portals
+ */
+export const portalList = async (params?: PortalListParams, options?: Parameters<typeof request>[1]): Promise<portalListResponse> => {
+
+  return request<portalListResponse>(getPortalListUrl(params),
   {
     ...options,
     method: 'GET'
@@ -3592,6 +4809,80 @@ export const getPlayerGetUrl = (uuid: string,) => {
 export const playerGet = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<playerGetResponse> => {
 
   return request<playerGetResponse>(getPlayerGetUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type secondAccountListResponse200 = {
+  data: SecondAccountView[]
+  status: 200
+}
+
+export type secondAccountListResponseSuccess = (secondAccountListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type secondAccountListResponse = (secondAccountListResponseSuccess)
+
+export const getSecondAccountListUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/second-accounts`
+}
+
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
+ * @summary List who joined from the same address as a player
+ */
+export const secondAccountList = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<secondAccountListResponse> => {
+
+  return request<secondAccountListResponse>(getSecondAccountListUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type punishmentChoicesResponse200 = {
+  data: PunishmentChoiceView[]
+  status: 200
+}
+
+export type punishmentChoicesResponseSuccess = (punishmentChoicesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentChoicesResponse = (punishmentChoicesResponseSuccess)
+
+export const getPunishmentChoicesUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments/choices`
+}
+
+/**
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export const punishmentChoices = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<punishmentChoicesResponse> => {
+
+  return request<punishmentChoicesResponse>(getPunishmentChoicesUrl(uuid),
   {
     ...options,
     method: 'GET'
@@ -3904,6 +5195,7 @@ export const getLogAuditUrl = (params?: LogAuditParams,) => {
 }
 
 /**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
  * @summary List who changed what
  */
 export const logAudit = async (params?: LogAuditParams, options?: Parameters<typeof request>[1]): Promise<logAuditResponse> => {
@@ -4039,7 +5331,7 @@ export const groupDeleted = async ( options?: Parameters<typeof request>[1]): Pr
 
 
 export type eventStreamResponse200 = {
-  stream: AsyncIterable<ServerEvent | JobEvent | ScalingEvent | AlertEvent>
+  stream: AsyncIterable<ServerEvent | JobEvent | ScalingEvent | AlertEvent | CaseEvent>
   status: 200
 }
 
@@ -4066,7 +5358,7 @@ export const getEventStreamUrl = (params: EventStreamParams,) => {
 }
 
 /**
- * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
+ * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling`, `alert` or `case`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
  * @summary Listen to what happens
  */
 export const eventStream = async (params: EventStreamParams, options?: Parameters<typeof request>[1] & { retryDelay?: number; maxRetryDelay?: number; reconnect?: boolean }): Promise<eventStreamResponse> => {
@@ -4112,9 +5404,260 @@ export const eventStream = async (params: EventStreamParams, options?: Parameter
     }
     return { data: errorData, status: res.status, headers: res.headers } as unknown as eventStreamResponse;
   }
-  const _sseStream = createEventStream<ServerEvent | JobEvent | ScalingEvent | AlertEvent>(res, _sseFetch, _sseUrl, _sseInit, { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect });
+  const _sseStream = createEventStream<ServerEvent | JobEvent | ScalingEvent | AlertEvent | CaseEvent>(res, _sseFetch, _sseUrl, _sseInit, { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect });
   return { status: res.status, stream: _sseStream, headers: res.headers } as eventStreamResponse;
 }
+
+
+
+export type caseListResponse200 = {
+  data: PageCaseView
+  status: 200
+}
+
+export type caseListResponseSuccess = (caseListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseListResponse = (caseListResponseSuccess)
+
+export const getCaseListUrl = (params?: CaseListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["state"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cases?${stringifiedParams}` : `/api/v1/cases`
+}
+
+/**
+ * What players reported, the newest first. One about the caller's own player is left out.
+ * @summary List the cases
+ */
+export const caseList = async (params?: CaseListParams, options?: Parameters<typeof request>[1]): Promise<caseListResponse> => {
+
+  return request<caseListResponse>(getCaseListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type caseGetResponse200 = {
+  data: CaseDetailsView
+  status: 200
+}
+
+export type caseGetResponseSuccess = (caseGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseGetResponse = (caseGetResponseSuccess)
+
+export const getCaseGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}`
+}
+
+/**
+ * @summary Get a case with its reports, chat, comments and files
+ */
+export const caseGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseGetResponse> => {
+
+  return request<caseGetResponse>(getCaseGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type caseDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type caseDeleteResponseSuccess = (caseDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type caseDeleteResponse = (caseDeleteResponseSuccess)
+
+export const getCaseDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}`
+}
+
+/**
+ * Its reports, chat, comments and files go with it; what the player got for it stays.
+ * @summary Delete a case
+ */
+export const caseDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseDeleteResponse> => {
+
+  return request<caseDeleteResponse>(getCaseDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type caseAssigneesResponse200 = {
+  data: AssigneeView[]
+  status: 200
+}
+
+export type caseAssigneesResponseSuccess = (caseAssigneesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseAssigneesResponse = (caseAssigneesResponseSuccess)
+
+export const getCaseAssigneesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/assignees`
+}
+
+/**
+ * Dashboard users with `moderation:write`, and players online with `ogcloud.mod.reports`.
+ * @summary List who can be given a case
+ */
+export const caseAssignees = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseAssigneesResponse> => {
+
+  return request<caseAssigneesResponse>(getCaseAssigneesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type caseCountsResponse200 = {
+  data: CaseCounts
+  status: 200
+}
+
+export type caseCountsResponseSuccess = (caseCountsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseCountsResponse = (caseCountsResponseSuccess)
+
+export const getCaseCountsUrl = (params?: CaseCountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cases/counts?${stringifiedParams}` : `/api/v1/cases/counts`
+}
+
+/**
+ * @summary Count the cases that wait
+ */
+export const caseCounts = async (params?: CaseCountsParams, options?: Parameters<typeof request>[1]): Promise<caseCountsResponse> => {
+
+  return request<caseCountsResponse>(getCaseCountsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type caseFileGetResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type caseFileGetResponseSuccess = (caseFileGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseFileGetResponse = (caseFileGetResponseSuccess)
+
+export const getCaseFileGetUrl = (id: string,
+    params: CaseFileGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/case-files/${id}?${stringifiedParams}` : `/api/v1/case-files/${id}`
+}
+
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export const caseFileGet = async (id: string,
+    params: CaseFileGetParams, options?: Parameters<typeof request>[1]): Promise<caseFileGetResponse> => {
+
+  return request<caseFileGetResponse>(getCaseFileGetUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
 
 
 
@@ -4192,6 +5735,45 @@ export const userRevokeLogins = async (id: string, options?: Parameters<typeof r
 
 
 
+export type noteDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type noteDeleteResponseSuccess = (noteDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type noteDeleteResponse = (noteDeleteResponseSuccess)
+
+export const getNoteDeleteUrl = (uuid: string,
+    id: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes/${id}`
+}
+
+/**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a note about a player
+ */
+export const noteDelete = async (uuid: string,
+    id: string, options?: Parameters<typeof request>[1]): Promise<noteDeleteResponse> => {
+
+  return request<noteDeleteResponse>(getNoteDeleteUrl(uuid,id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type meRevokeLoginResponse204 = {
   data: void
   status: 204
@@ -4257,6 +5839,84 @@ export const templateDelete = async (groupId: string,
     versionId: string, options?: Parameters<typeof request>[1]): Promise<templateDeleteResponse> => {
 
   return request<templateDeleteResponse>(getTemplateDeleteUrl(groupId,versionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type caseDeleteFileResponse204 = {
+  data: void
+  status: 204
+}
+
+export type caseDeleteFileResponseSuccess = (caseDeleteFileResponse204) & {
+  headers: Headers;
+};
+;
+
+export type caseDeleteFileResponse = (caseDeleteFileResponseSuccess)
+
+export const getCaseDeleteFileUrl = (id: string,
+    file: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/files/${file}`
+}
+
+/**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a file of a case
+ */
+export const caseDeleteFile = async (id: string,
+    file: string, options?: Parameters<typeof request>[1]): Promise<caseDeleteFileResponse> => {
+
+  return request<caseDeleteFileResponse>(getCaseDeleteFileUrl(id,file),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type caseDeleteCommentResponse204 = {
+  data: void
+  status: 204
+}
+
+export type caseDeleteCommentResponseSuccess = (caseDeleteCommentResponse204) & {
+  headers: Headers;
+};
+;
+
+export type caseDeleteCommentResponse = (caseDeleteCommentResponseSuccess)
+
+export const getCaseDeleteCommentUrl = (id: string,
+    comment: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/comments/${comment}`
+}
+
+/**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a comment on a case
+ */
+export const caseDeleteComment = async (id: string,
+    comment: string, options?: Parameters<typeof request>[1]): Promise<caseDeleteCommentResponse> => {
+
+  return request<caseDeleteCommentResponse>(getCaseDeleteCommentUrl(id,comment),
   {
     ...options,
     method: 'DELETE'

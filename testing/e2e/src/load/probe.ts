@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join as joinPath } from "node:path";
-import { kubectl } from "../cluster.ts";
+import { EDGE_NAMESPACE, kubectl } from "../cluster.ts";
 import type { Target } from "../target.ts";
 import { eventually } from "../wait.ts";
 import {
@@ -27,12 +27,22 @@ const PLATFORM_LOGS = [
   "ogcloud-gateway",
   "ogcloud-loadbalancer",
 ];
+const EDGE_LOGS = ["ogcloud-web"];
 
 /** What every pod in the namespace uses right now, from the metrics server. */
 export async function usage(target: Target, namespace: string): Promise<Usage> {
   return parseTop(
     await kubectl(target, ["top", "pods", "--no-headers"], namespace),
   );
+}
+
+/** What OgCloud itself uses, the web entry in a namespace of its own included. */
+export async function platformUsage(target: Target): Promise<Usage> {
+  const [own, edge] = await Promise.all([
+    usage(target, target.namespace),
+    usage(target, EDGE_NAMESPACE),
+  ]);
+  return { cpu: own.cpu + edge.cpu, memory: own.memory + edge.memory };
 }
 
 /** The login-resolution histogram of every gateway replica, added together (D-0175). */
@@ -141,13 +151,17 @@ export async function saveLogs(
       serversNamespace,
     );
   }
-  for (const service of PLATFORM_LOGS) {
+  const platform = [
+    ...PLATFORM_LOGS.map((service) => [service, target.namespace] as const),
+    ...EDGE_LOGS.map((service) => [service, EDGE_NAMESPACE] as const),
+  ];
+  for (const [service, namespace] of platform) {
     await save(
       target,
       dir,
       service,
       ["logs", `deployment/${service}`, "--since=2h"],
-      target.namespace,
+      namespace,
     );
   }
 }

@@ -1,5 +1,6 @@
 package io.ogwars.cloud.node.client
 
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.node.v1.Delivery
@@ -18,6 +19,9 @@ interface SessionListener {
 
     /** Acts on a delivery; the gateway learns the outcome once the future completes (D-0116). */
     fun deliver(delivery: Delivery): CompletableFuture<DeliveryOutcome>
+
+    /** Proxies only: a case was opened or changed, which their moderators may read of (D-0363). */
+    fun caseChanged(change: CaseChanged)
 
     fun liveMessage(message: LiveChannelDelivery)
 

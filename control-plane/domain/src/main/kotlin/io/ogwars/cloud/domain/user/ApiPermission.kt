@@ -11,6 +11,23 @@ enum class ApiPermission(
     GROUPS_WRITE("groups:write"),
     PLAYERS_READ("players:read"),
     PLAYERS_WRITE("players:write"),
+    MODERATION_READ("moderation:read"),
+
+    /** Work on cases, and what moderators write for each other (D-0363). */
+    MODERATION_WRITE("moderation:write"),
+
+    /** Punishment templates and how players are told (D-0364). */
+    MODERATION_CONFIGURE("moderation:configure"),
+    PUNISHMENTS_MUTE("punishments:mute"),
+    PUNISHMENTS_KICK("punishments:kick"),
+    PUNISHMENTS_BAN("punishments:ban"),
+
+    /** Beside one of the three above: a reason and a length of one's own. */
+    PUNISHMENTS_CUSTOM("punishments:custom"),
+    PUNISHMENTS_LIFT("punishments:lift"),
+
+    /** Punishing even those who are protected from it. */
+    PUNISHMENTS_OVERRIDE("punishments:override"),
     NETWORK_READ("network:read"),
     NETWORK_WRITE("network:write"),
     PERMISSIONS_READ("permissions:read"),
@@ -19,6 +36,8 @@ enum class ApiPermission(
     TEMPLATES_WRITE("templates:write"),
     NPCS_READ("npcs:read"),
     NPCS_WRITE("npcs:write"),
+    PORTALS_READ("portals:read"),
+    PORTALS_WRITE("portals:write"),
     LOGS_READ("logs:read"),
     USERS_READ("users:read"),
     USERS_WRITE("users:write"),
@@ -64,6 +83,13 @@ enum class BuiltInRole(
             ApiPermission.SERVERS_COMMAND,
             ApiPermission.PLAYERS_READ,
             ApiPermission.PLAYERS_WRITE,
+            ApiPermission.MODERATION_READ,
+            ApiPermission.MODERATION_WRITE,
+            ApiPermission.PUNISHMENTS_MUTE,
+            ApiPermission.PUNISHMENTS_KICK,
+            ApiPermission.PUNISHMENTS_BAN,
+            ApiPermission.PUNISHMENTS_CUSTOM,
+            ApiPermission.PUNISHMENTS_LIFT,
             ApiPermission.GROUPS_READ,
             ApiPermission.LOGS_READ,
         ),

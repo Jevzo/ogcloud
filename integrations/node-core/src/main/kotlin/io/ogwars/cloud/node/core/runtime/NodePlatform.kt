@@ -1,9 +1,9 @@
 package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
-import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.node.core.state.Backend
 import io.ogwars.cloud.node.core.state.ServerDirectory
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.text.RichText
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -17,7 +17,6 @@ data class OnlinePlayer(
 
 /** One heartbeat's numbers; proxies report no tick rate. */
 data class HeartbeatSample(
-    val players: Int,
     val tps: Double,
     val mspt: Double,
     val memoryUsedBytes: Long,
@@ -26,12 +25,11 @@ data class HeartbeatSample(
     companion object {
         /** A heartbeat of this moment, with the memory this JVM uses. */
         fun now(
-            players: Int,
             tps: Double = 0.0,
             mspt: Double = 0.0,
         ): HeartbeatSample {
             val memory = Runtime.getRuntime()
-            return HeartbeatSample(players, tps, mspt, memory.totalMemory() - memory.freeMemory(), memory.maxMemory())
+            return HeartbeatSample(tps, mspt, memory.totalMemory() - memory.freeMemory(), memory.maxMemory())
         }
     }
 }
@@ -63,7 +61,7 @@ interface NodePlatform {
     /** Runs a console command; completes with whether the platform knew it. */
     fun runConsoleCommand(command: String): CompletableFuture<Boolean>
 
-    /** These players' ranks changed: their permissions, chat and tablist need refreshing. */
+    /** These players' ranks changed: their permissions, chat, tablist and who sees them need refreshing. */
     fun ranksChanged(players: Set<UUID>) = Unit
 
     fun settingsChanged(settings: NetworkSettingsUpdated) = Unit
@@ -73,6 +71,13 @@ interface NodePlatform {
 interface ProxyPlatform :
     NodePlatform,
     ServerDirectory.Listener {
+    /** The same with parts to click. */
+    fun message(
+        player: UUID,
+        text: RichText,
+        actions: List<ChatAction>,
+    ): Boolean
+
     /** Completes with whether the player got there; one who is changing servers already does not. */
     fun connect(
         player: UUID,
@@ -102,9 +107,15 @@ interface ServerPlatform : NodePlatform {
     /** Writes the worlds and players out as a regular save does; asked for on the server thread. */
     fun writeWorlds()
 
-    /** A managed NPC of this server's group changed (T-0506). */
-    fun npcChanged(update: NpcUpdated) = Unit
+    /** Puts [player] where [target] stands; completes with false when that did not work, as when one of them left. */
+    fun bringBeside(
+        player: UUID,
+        target: UUID,
+    ): CompletableFuture<Boolean>
 
-    /** The gateway session opened, also again after an outage; what the gateway does not replay, NPCs, is reloaded. */
-    fun welcomed() = Unit
+    /** Managed NPCs of this server's group changed, or may have while the gateway was away (T-0506). */
+    fun npcsChanged() = Unit
+
+    /** The same for portals (D-0361). */
+    fun portalsChanged() = Unit
 }

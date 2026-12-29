@@ -1,11 +1,14 @@
 package io.ogwars.cloud.npc
 
 import io.ogwars.cloud.contracts.events.v1.ServerState
+import io.ogwars.cloud.node.core.query.KeptList
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.runtime.NodePod
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
+import io.ogwars.cloud.node.core.sdk.GroupTransfer
 import io.ogwars.cloud.node.core.text.StoredTexts
-import io.ogwars.cloud.sdk.RoutingStrategy
+import io.ogwars.cloud.node.core.world.Position
+import io.ogwars.cloud.node.core.world.toPosition
 import io.ogwars.cloud.text.Placeholders
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toPlain
@@ -23,18 +26,8 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
-import io.ogwars.cloud.contracts.events.v1.RoutingStrategy as ProtoRoutingStrategy
 import io.ogwars.cloud.contracts.node.v1.Npc as ManagedNpc
 import io.ogwars.cloud.contracts.node.v1.NpcAction as ManagedAction
-
-/** Moves a player into a group, as the SDK's transfers do. */
-fun interface GroupTransfer {
-    fun transfer(
-        player: UUID,
-        groupId: String,
-        strategy: RoutingStrategy?,
-    )
-}
 
 /**
  * Every NPC on this server (D-0136): the group's managed NPCs and plugins' runtime NPCs, shown to players near them,
@@ -62,8 +55,7 @@ class NpcHub<C>(
     // Spawns and despawns for a viewer must follow the order of the changes, or a removed NPC could reappear.
     private val lock = Any()
 
-    // Each reload asks after the previous one applied, so an older answer never lands last.
-    private var lastReload: CompletableFuture<Unit> = CompletableFuture.completedFuture(Unit)
+    private val kept = KeptList("the group's NPCs", { queries.npcs(groupId) }, ::applyManaged)
 
     /** What one player sees. */
     private class Viewing<C>(
@@ -83,7 +75,8 @@ class NpcHub<C>(
         managed[reference] ?: managed.values.filter { it.npcId.endsWith(reference, ignoreCase = true) }.singleOrNull()
 
     /** The managed NPC [from] looks at, within reach. */
-    fun lookedAt(from: NpcLocation): ManagedNpc? {
+    fun lookedAt(from: Position): ManagedNpc? {
+        val eyes = from.eyes()
         val yaw = Math.toRadians(from.yaw.toDouble())
         val pitch = Math.toRadians(from.pitch.toDouble())
         val dx = -sin(yaw) * cos(pitch)
@@ -93,7 +86,7 @@ class NpcHub<C>(
             .filter { it.location.world == from.world }
             .map { npc ->
                 val toX = npc.location.x - from.x
-                val toY = npc.location.y + BODY_CENTER - (from.y + EYE_HEIGHT)
+                val toY = npc.location.y + BODY_CENTER - eyes.y
                 val toZ = npc.location.z - from.z
                 val distance = sqrt(toX * toX + toY * toY + toZ * toZ)
                 npc to if (distance == 0.0) 1.0 else (toX * dx + toY * dy + toZ * dz) / distance
@@ -102,27 +95,11 @@ class NpcHub<C>(
             ?.first
     }
 
-    /** Loads the group's managed NPCs, on every Welcome and after any NPC update (D-0104). */
-    fun reload(): CompletableFuture<Unit> =
-        synchronized(lock) {
-            lastReload =
-                lastReload
-                    .handle { _, _ -> }
-                    .thenCompose { queries.npcs(groupId) }
-                    .thenApply(::applyManaged)
-            lastReload
-        }
+    /** Loads the group's managed NPCs. */
+    fun reload(): CompletableFuture<Unit> = kept.reload()
 
-    /** [reload] for every NPC announcement and Welcome (D-0104); a failure is logged and the next one loads them. */
-    fun refresh() {
-        reload().whenComplete { _, error ->
-            if (error !=
-                null
-            ) {
-                log.log(WARNING, "Could not load the group's NPCs", error)
-            }
-        }
-    }
+    /** [reload] for every NPC announcement and Welcome (D-0104). */
+    fun refresh() = kept.refresh()
 
     /** Starts refreshing the live counts the NPCs' text shows; a failed round is logged and the next one runs. */
     fun start() {
@@ -297,14 +274,7 @@ class NpcHub<C>(
         val target = actionGroup(npc.rightClick) ?: actionGroup(npc.leftClick)
         return NpcSpec(
             MANAGED + npc.npcId,
-            NpcLocation(
-                npc.location.world,
-                npc.location.x,
-                npc.location.y,
-                npc.location.z,
-                npc.location.yaw,
-                npc.location.pitch,
-            ),
+            npc.location.toPosition(),
             npc.title,
             npc.subtitle,
             npc.skinTexture.takeIf(String::isNotEmpty)?.let { NpcSkin(it, npc.skinSignature) },
@@ -322,28 +292,15 @@ class NpcHub<C>(
         action: ManagedAction,
     ) {
         if (!action.hasTransfer()) return
-        transfers.transfer(player, action.transfer.groupId, action.transfer.routingStrategy.toSdk())
+        transfers.transfer(player, action.transfer.groupId, action.transfer.routingStrategy)
     }
-
-    /** Null leaves the choice to the network, also for a strategy this version does not know. */
-    private fun ProtoRoutingStrategy.toSdk(): RoutingStrategy? =
-        when (this) {
-            ProtoRoutingStrategy.ROUTING_STRATEGY_LEAST_FILLED -> RoutingStrategy.LEAST_FILLED
-            ProtoRoutingStrategy.ROUTING_STRATEGY_MOST_FILLED -> RoutingStrategy.MOST_FILLED
-            ProtoRoutingStrategy.ROUTING_STRATEGY_BALANCED -> RoutingStrategy.BALANCED
-            ProtoRoutingStrategy.ROUTING_STRATEGY_ROUND_ROBIN -> RoutingStrategy.ROUND_ROBIN
-            ProtoRoutingStrategy.ROUTING_STRATEGY_UNSPECIFIED, ProtoRoutingStrategy.UNRECOGNIZED -> null
-        }
 
     private fun actionGroup(action: ManagedAction): String? = action.takeIf { it.hasTransfer() }?.transfer?.groupId
 
     private fun reach(
-        from: NpcLocation,
+        from: Position,
         npc: ManagedNpc,
-    ): Boolean {
-        val at = NpcLocation(npc.location.world, npc.location.x, npc.location.y, npc.location.z)
-        return at.distanceSquared(from) <= LOOK_REACH * LOOK_REACH
-    }
+    ): Boolean = npc.location.toPosition().distanceSquared(from) <= LOOK_REACH * LOOK_REACH
 
     companion object {
         /** Ids of managed NPCs carry this prefix, so runtime NPCs cannot take them. */
@@ -359,7 +316,6 @@ class NpcHub<C>(
 
         // From feet to feet: the 5 blocks a creative player reaches, the eyes' height, and some lag.
         private const val CLICK_REACH = 8.0
-        private const val EYE_HEIGHT = 1.62
         private const val BODY_CENTER = 0.9
         private const val AIM_PRECISION = 0.97
         private val CLICK_COOLDOWN: Duration = Duration.ofMillis(300)
@@ -370,8 +326,8 @@ class NpcHub<C>(
 
         /** Yaw and pitch that make an NPC at [from] look at the eyes of a player at [to]. */
         fun facing(
-            from: NpcLocation,
-            to: NpcLocation,
+            from: Position,
+            to: Position,
         ): Pair<Float, Float> {
             val dx = to.x - from.x
             val dy = to.y - from.y
@@ -392,7 +348,7 @@ fun <C> NodePod.npcHub(
         packets,
         connection.queries,
         identity.groupId,
-        { player, group, strategy -> runtime().api.transferPlayerToGroup(player, group, strategy) },
+        GroupTransfer.through(runtime),
         scheduler,
         Clock.systemUTC(),
         texts,

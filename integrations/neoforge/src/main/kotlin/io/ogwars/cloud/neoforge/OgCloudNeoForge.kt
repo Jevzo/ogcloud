@@ -6,10 +6,12 @@ import io.ogwars.cloud.vanilla.VanillaNode
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.permissions.Permissions
 import net.neoforged.api.distmarker.Dist
+import net.neoforged.bus.api.EventPriority
 import net.neoforged.fml.ModContainer
 import net.neoforged.fml.common.Mod
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.RegisterCommandsEvent
+import net.neoforged.neoforge.event.ServerChatEvent
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent
 import net.neoforged.neoforge.event.server.ServerStoppedEvent
 import net.neoforged.neoforge.event.server.ServerStoppingEvent
@@ -24,6 +26,7 @@ class OgCloudNeoForge(
     private var node: VanillaNode? = null
 
     override val integrationVersion: String = container.modInfo.version.toString()
+    override val asksForChat = true
 
     init {
         val events = NeoForge.EVENT_BUS
@@ -34,6 +37,10 @@ class OgCloudNeoForge(
         events.addListener(ServerStoppedEvent::class.java) {
             node?.close()
             node = null
+        }
+        // Before any other mod hears what a muted player wrote, or what a chat rule holds back (D-0364, D-0366).
+        events.addListener(EventPriority.HIGHEST, ServerChatEvent::class.java) { chat ->
+            if (node?.maySay(chat.player, chat.rawText) == false) chat.isCanceled = true
         }
         events.addListener(PermissionGatherEvent.Handler::class.java) { event ->
             event.addPermissionHandler(OgCloudPermissions.ID) { nodes ->

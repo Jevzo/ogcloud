@@ -1,13 +1,14 @@
 {{- /*
-NetworkPolicies (D-0154): both namespaces deny everything, then each workload may reach what it uses and be
+NetworkPolicies (D-0154): OgCloud's namespaces deny everything, then each workload may reach what it uses and be
 reached by what uses it. NetworkPolicy matches addresses, so the internet is "public" (never private ranges) and
 the API server is apiServer.cidrs. Kafka's listener is opened by Strimzi from networkPolicyPeers.
 */}}
 {{- $ns := .Release.Namespace }}
 {{- $servers := include "ogcloud.serversNamespace" . }}
+{{- $edge := include "ogcloud.edgeNamespace" . }}
 {{- $np := .Values.networkPolicies }}
 {{- $c := dict "root" . }}
-{{- range $namespace := list $ns $servers }}
+{{- range $namespace := list $ns $servers $edge }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -21,7 +22,7 @@ spec:
   policyTypes: [Ingress, Egress]
 {{- end }}
 ---
-{{- /* The API: only Traefik reaches it (D-0108). */}}
+{{- /* The API: only the dashboard's server reaches it, which passes on what Traefik says of visitors (D-0108, D-0376). */}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -36,7 +37,7 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
-        {{- include "ogcloud.np.namespace" $np.namespaces.traefik | nindent 8 }}
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: web" "namespace" $edge) | nindent 8 }}
       ports:
         - {protocol: TCP, port: 8080}
     {{- include "ogcloud.np.metrics" (dict "root" . "port" 8081) | nindent 4 }}
@@ -47,25 +48,27 @@ spec:
     {{- include "ogcloud.np.tempo" . | nindent 4 }}
     {{- include "ogcloud.np.s3" . | nindent 4 }}
 ---
-{{- /* The dashboard: only Traefik reaches it, and it reaches nothing (D-0154, D-0108). */}}
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: ogcloud-web
-  namespace: {{ $ns }}
-  labels:
-    {{- include "ogcloud.labels" . | nindent 4 }}
-spec:
-  podSelector:
-    matchLabels:
-      {{- include "ogcloud.selector" (dict "root" . "component" "web") | nindent 6 }}
-  policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        {{- include "ogcloud.np.namespace" $np.namespaces.traefik | nindent 8 }}
+{{ include "ogcloud.np.edge" (dict "root" . "component" "web") }}
+    - to:
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: api") | nindent 8 }}
       ports:
         - {protocol: TCP, port: 8080}
-  egress: []
+{{- if or .Values.admin.gateway.enabled (include "ogcloud.grafanaSso" .) }}
+---
+{{ include "ogcloud.np.edge" (dict "root" . "component" "admin-proxy") }}
+    {{- if .Values.admin.gateway.enabled }}
+    - to:
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: infisical") | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 8443}
+    {{- end }}
+    {{- if .Values.monitoring.enabled }}
+    - to:
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/name: grafana" "namespace" $np.namespaces.monitoring) | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 3000}
+    {{- end }}
+{{- end }}
 ---
 {{- /* The controller: the gateway calls it; it reaches the API server, Infisical and Modrinth (D-0079). */}}
 apiVersion: networking.k8s.io/v1
@@ -235,7 +238,7 @@ spec:
       ports:
         - {protocol: TCP, port: 8443}
 ---
-{{- /* Infisical: bootstrap, the controller, the Secrets Operator and the internal Gateway (D-0045) reach it. */}}
+{{- /* Infisical: bootstrap, the controller, the Secrets Operator and the admin UIs' proxy (D-0045, D-0376) reach it. */}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -254,7 +257,7 @@ spec:
         {{- include "ogcloud.np.component" (dict "root" . "component" "controller") | nindent 8 }}
         {{- include "ogcloud.np.namespace" $np.namespaces.secretsOperator | nindent 8 }}
         {{- if .Values.admin.gateway.enabled }}
-        {{- include "ogcloud.np.namespace" $np.namespaces.traefik | nindent 8 }}
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: admin-proxy" "namespace" $edge) | nindent 8 }}
         {{- end }}
       ports:
         - {protocol: TCP, port: 8443}

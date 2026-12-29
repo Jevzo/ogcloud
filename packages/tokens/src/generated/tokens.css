@@ -72,6 +72,8 @@
   --container-drawer: 480px;
   --container-dialog: 480px;
   --container-dialog-wide: 672px;
+  --container-dialog-picture: 1040px;
+  --container-file-tile: 180px;
   --container-palette: 576px;
   --container-number-field: 160px;
   --container-toast: 400px;

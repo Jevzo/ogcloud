@@ -1,23 +1,30 @@
 package io.ogwars.cloud.controller.consume
 
 import io.ogwars.cloud.contracts.events.v1.GameState
+import io.ogwars.cloud.contracts.events.v1.SaidLine
+import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
+import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.ServerVitals
 import io.ogwars.cloud.domain.server.TransferTarget
 import io.ogwars.cloud.domain.session.PlayerSession
+import io.ogwars.cloud.livestate.ValkeyChatMemory
 import io.ogwars.cloud.livestate.ValkeySessionStore
 import io.ogwars.cloud.messaging.NonRetryableEventException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import io.ogwars.cloud.domain.server.GameState as DomainGameState
 
@@ -32,6 +39,9 @@ class ConsumerHandlersTest {
     private val heartbeats = HeartbeatHandler(f.lifecycle)
     private val gameStates = GameStateHandler(f.lifecycle)
     private val activity = PlayerActivityHandler(sessions, f.events)
+    private val memory = ValkeyChatMemory(TestValkey.connection)
+    private val players = InMemoryPlayerStore()
+    private val chat = ChatSaidHandler(f.servers, players, memory, f.clock)
 
     @Test
     fun `a request creates the server under the requested id`() {
@@ -257,6 +267,113 @@ class ConsumerHandlersTest {
         activity.handle(late)
 
         sessions.get(player)?.value?.proxyId shouldBe proxy
+    }
+
+    @Test
+    fun `what players write is remembered once, under the server's name and not later than now`() {
+        val server = running(bedwars, players = 2)
+        val (steve, rita) = List(2) { UUID.randomUUID() }
+        val names = listOf(steve, rita).map { "P${it.toString().take(8)}" }
+        val now = f.clock.instant()
+
+        fun line(
+            text: String,
+            saidAt: Instant,
+        ) = SaidLine
+            .newBuilder()
+            .setPlayerUuid(steve.toString())
+            .setPlayerName(names[0])
+            .setText(text)
+            .setSaidAt(saidAt.toTimestamp())
+        val early = line("Hi", now.minusSeconds(1))
+        val ahead = line("Bye", now.plus(Duration.ofHours(1)))
+        val whisper = line("Psst", now).setRecipientName(names[1])
+
+        val said = events.chat(server, early, ahead, whisper)
+        repeat(2) { chat.handle(said) }
+
+        val public = memory.aroundPlayer(steve, current = null, now)
+        public.map { it.text to it.saidAt } shouldContainExactly listOf("Hi" to now.minusSeconds(1), "Bye" to now)
+        public.first().serverName shouldBe
+            f.servers
+                .get(server)
+                ?.value
+                ?.displayName
+        memory.between(names[1], names[0], now).map { it.recipientName }.toSet() shouldBe setOf(names[1])
+    }
+
+    @Test
+    fun `a private message to an id goes to whose it is, and one to nobody's is forgotten`() {
+        val server = running(bedwars, players = 2)
+        val now = f.clock.instant()
+        val (steve, rita) = List(2) { UUID.randomUUID() }
+        val names = listOf(steve, rita).map { "P${it.toString().take(8)}" }
+        players.recordSeen(rita, names[1], now, PlayerRank(rita, "default", null))
+
+        fun line(
+            text: String,
+            to: UUID,
+        ) = SaidLine
+            .newBuilder()
+            .setPlayerUuid(steve.toString())
+            .setPlayerName(names[0])
+            .setRecipientUuid(to.toString())
+            .setText(text)
+            .setSaidAt(now.toTimestamp())
+
+        chat.handle(events.chat(server, line("You noob", rita), line("Anybody?", UUID.randomUUID())))
+
+        memory.between(names[1], names[0], now).map { it.text } shouldContainExactly listOf("You noob")
+        memory.aroundPlayer(steve, current = null, now).map { it.text } shouldBe emptyList()
+    }
+
+    @Test
+    fun `an answer that names nobody goes to the only one its writer wrote with, or is forgotten`() {
+        val server = running(bedwars, players = 3)
+        val now = f.clock.instant()
+        val suffix = UUID.randomUUID().toString().take(8)
+        val (steve, rita, alex) = listOf("S$suffix", "R$suffix", "A$suffix")
+
+        fun line(
+            by: String,
+            text: String,
+        ) = SaidLine
+            .newBuilder()
+            .setPlayerUuid(UUID.randomUUID().toString())
+            .setPlayerName(by)
+            .setText(text)
+            .setSaidAt(now.toTimestamp())
+
+        fun texts(
+            first: String,
+            second: String,
+        ) = memory.between(first, second, now).map { it.text }
+
+        chat.handle(events.chat(server, line(steve, "To nobody").setReply(true)))
+        chat.handle(events.chat(server, line(steve, "Coins?").setRecipientName(rita)))
+        chat.handle(events.chat(server, line(rita, "Go away").setReply(true)))
+        texts(steve, rita) shouldContainExactlyInAnyOrder listOf("Coins?", "Go away")
+
+        chat.handle(events.chat(server, line(alex, "Hi Rita").setRecipientName(rita)))
+        chat.handle(events.chat(server, line(rita, "To which of them?").setReply(true)))
+        texts(steve, rita) shouldContainExactlyInAnyOrder listOf("Coins?", "Go away")
+        texts(alex, rita) shouldContainExactly listOf("Hi Rita")
+        memory.aroundPlayer(UUID.randomUUID(), server, now).map { it.text } shouldBe emptyList()
+    }
+
+    @Test
+    fun `only leaving counts as last seen`() {
+        val player = UUID.randomUUID()
+        val seen = InMemoryPlayerStore()
+        seen.recordSeen(player, "Steve", f.clock.instant(), PlayerRank(player, "default", null))
+        f.clock.advance(Duration.ofMinutes(5))
+        val lastSeen = LastSeenHandler(seen)
+
+        lastSeen.handle(events.connected(player, UUID.randomUUID()))
+        seen.find(player)?.lastSeenAt shouldBe f.clock.instant().minus(Duration.ofMinutes(5))
+        lastSeen.handle(events.disconnected(player, UUID.randomUUID()))
+
+        seen.find(player)?.lastSeenAt shouldBe f.clock.instant()
     }
 
     private fun starting(group: Group): UUID {

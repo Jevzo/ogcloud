@@ -1,14 +1,14 @@
 package io.ogwars.cloud.vanilla
 
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
-import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.node.core.format.TeamTablist
-import io.ogwars.cloud.node.core.runtime.HeartbeatSample
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.runtime.ServerPlatform
 import io.ogwars.cloud.node.core.runtime.ServerWorld
 import io.ogwars.cloud.node.core.runtime.TickWindow
+import io.ogwars.cloud.node.core.visibility.Sight
 import io.ogwars.cloud.npc.NpcHub
+import io.ogwars.cloud.portal.PortalHub
 import io.ogwars.cloud.text.RichText
 import net.minecraft.commands.Commands
 import net.minecraft.server.MinecraftServer
@@ -24,6 +24,9 @@ class VanillaPlatform(
     private val players: OnlinePlayers,
     private val tablist: TeamTablist<ServerPlayer>,
     private val npcs: NpcHub<*>,
+    private val portals: PortalHub<*>,
+    private val sight: Sight<ServerPlayer>,
+    private val places: VanillaPlaces,
     private val ticks: TickWindow,
     private val permitted: (ServerPlayer, String) -> Boolean,
 ) : ServerPlatform {
@@ -32,7 +35,7 @@ class VanillaPlatform(
 
     override fun takesPlayers() = ticks.started
 
-    override fun sample() = HeartbeatSample.now(players.count, ticks.tps(), ticks.mspt())
+    override fun sample() = ticks.sample()
 
     override fun hasPermission(
         player: UUID,
@@ -52,20 +55,31 @@ class VanillaPlatform(
     override fun runConsoleCommand(command: String): CompletableFuture<Boolean> {
         val known = CompletableFuture<Boolean>()
         server.onItsThread {
-            runCatching {
+            known.completeWith {
                 val line = Commands.trimOptionalPrefix(command)
                 val parsed = server.commands.dispatcher.parse(line, server.createCommandSourceStack())
                 server.commands.performCommand(parsed, line)
                 parsed.context.nodes.isNotEmpty()
-            }.onSuccess { known.complete(it) }
-                .onFailure { known.completeExceptionally(it) }
+            }
         }
         return known
+    }
+
+    override fun bringBeside(
+        player: UUID,
+        target: UUID,
+    ): CompletableFuture<Boolean> {
+        val done = CompletableFuture<Boolean>()
+        server.onItsThread {
+            done.completeWith { places.position(target)?.let { places.teleport(player, it) } ?: false }
+        }
+        return done
     }
 
     override fun ranksChanged(players: Set<UUID>) {
         players.mapNotNull { this.players[it] }.forEach { player ->
             server.onItsThread {
+                sight.refresh(player)
                 tablist.refresh(player)
                 // The command tree a client sees follows its permissions.
                 server.commands.sendCommands(player)
@@ -81,14 +95,18 @@ class VanillaPlatform(
         server.saveEverything(true, false, false)
     }
 
-    override fun npcChanged(update: NpcUpdated) = npcs.refresh()
+    override fun npcsChanged() = npcs.refresh()
 
-    override fun welcomed() = npcs.refresh()
+    override fun portalsChanged() = portals.refresh()
 
     override fun settingsChanged(settings: NetworkSettingsUpdated) =
         server.onItsThread {
             tablist.enable(settings.tablistEnabled)
         }
+}
+
+private fun <T> CompletableFuture<T>.completeWith(work: () -> T) {
+    runCatching(work).onSuccess { complete(it) }.onFailure { completeExceptionally(it) }
 }
 
 private class VanillaWorld(

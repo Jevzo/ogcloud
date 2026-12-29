@@ -1,10 +1,15 @@
 package io.ogwars.cloud.node.core.query
 
+import io.ogwars.cloud.contracts.node.v1.ChatRule
+import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
+import io.ogwars.cloud.contracts.node.v1.ListCasesResponse
 import io.ogwars.cloud.contracts.node.v1.Npc
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerLocation
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.contracts.node.v1.Portal
+import io.ogwars.cloud.contracts.node.v1.PunishmentTemplate
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginRequest
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
 import io.ogwars.cloud.contracts.node.v1.ServerInfo
@@ -24,12 +29,20 @@ class FakeQueries : NodeQueries {
     val askedGroups = mutableListOf<String>()
     val groups = mutableListOf<GroupInfo>()
     val npcs = mutableListOf<Npc>()
+    val portals = mutableListOf<Portal>()
+
+    val chatRules = mutableListOf<ChatRule>()
+    val templates = mutableListOf<PunishmentTemplate>()
+    val punishments = mutableMapOf<String, GetPunishmentsResponse>()
+
+    var cases: ListCasesResponse = ListCasesResponse.getDefaultInstance()
 
     /** Whether the plugins' lookups fail, as while the gateway cannot be reached. */
     var down = false
 
     /** The answer to logins; null fails them like a gateway outage. */
     var login: ResolveLoginResponse? = null
+    val logins = mutableListOf<ResolveLoginRequest>()
 
     override fun server(id: String): CompletableFuture<ServerInfo?> = lookup(servers.firstOrNull { it.serverId == id })
 
@@ -66,8 +79,25 @@ class FakeQueries : NodeQueries {
             },
         )
 
-    override fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse> =
-        login?.let { completedFuture(it) } ?: CompletableFuture.failedFuture(IllegalStateException("gateway down"))
+    override fun portals(groupId: String): CompletableFuture<List<Portal>> =
+        lookup(portals.filter { it.groupId == groupId })
+
+    override fun chatRules(): CompletableFuture<List<ChatRule>> = lookup(chatRules.toList())
+
+    override fun punishmentTemplates(): CompletableFuture<List<PunishmentTemplate>> = lookup(templates.toList())
+
+    override fun punishments(
+        playerName: String,
+        asking: UUID?,
+    ): CompletableFuture<GetPunishmentsResponse?> = lookup(punishments[playerName])
+
+    override fun cases(moderator: UUID): CompletableFuture<ListCasesResponse> = lookup(cases)
+
+    override fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse> {
+        logins += request
+        return login?.let { completedFuture(it) }
+            ?: CompletableFuture.failedFuture(IllegalStateException("gateway down"))
+    }
 
     private fun <T> lookup(found: T): CompletableFuture<T> =
         if (down) CompletableFuture.failedFuture(IllegalStateException("gateway down")) else completedFuture(found)

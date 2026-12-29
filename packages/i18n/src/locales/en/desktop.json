@@ -55,6 +55,8 @@
     "jobFailed": "A job failed: {{message}}",
     "lost": "No answer for a minute. OgCloud keeps trying.",
     "problem": "{{problem}}.",
+    "reports_one": "A case waits for a moderator.",
+    "reports_other": "{{count}} cases wait for a moderator.",
     "signedOut": "You are signed out. OgCloud watches it again once you sign in.",
     "update": "Version {{version}} is here."
   },
@@ -81,7 +83,8 @@
       "connection": "Lost connection",
       "downloads": "Finished downloads",
       "failedJobs": "Failed jobs",
-      "hint": "Apart from downloads, nothing about a network shows while you are looking at its window."
+      "hint": "Apart from downloads, nothing about a network shows while you are looking at its window.",
+      "reports": "Reported players"
     },
     "startWithComputer": "Start with this computer",
     "startWithComputerHint": "It starts without a window.",

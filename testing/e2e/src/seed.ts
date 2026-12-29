@@ -6,6 +6,8 @@ import {
   groupList,
   jobList,
   oauthClientCreate,
+  oauthClientList,
+  oauthClientUpdate,
   rolePermissions,
   serverList,
   setupStatus,
@@ -31,6 +33,15 @@ export const GROUPS = {
   neoforge: "neoforge",
 } as const;
 
+/** A group on each kind of game server. */
+export const BACKENDS = [
+  { name: "Paper", group: GROUPS.lobby },
+  { name: "Folia", group: GROUPS.folia },
+  { name: "PandaSpigot", group: GROUPS.legacy },
+  { name: "Fabric", group: GROUPS.fabric },
+  { name: "NeoForge", group: GROUPS.neoforge },
+] as const;
+
 // CI's k3d node has four CPUs, most of them requested by the platform; at 250m each, a crashing group's server could
 // no longer be scheduled once the lobby had scaled up, so it never failed and was never paused.
 const CPU_REQUEST = "100m";
@@ -46,7 +57,7 @@ const SCALING = {
 };
 
 /** A group of one server for ten players, as the scenarios move bots to its platform. */
-function singleServer(
+export function singleServer(
   id: string,
   profileId: string,
   memoryLimit: string,
@@ -147,8 +158,7 @@ export async function seed(target: Target): Promise<SeedState> {
   state = { ...state, owner: { ...state.owner, totpSecret: owner.totpSecret } };
   await saveState(target, state);
 
-  const client =
-    state.client ?? (await createClient(target, owner.accessToken));
+  const client = await ensureClient(target, owner.accessToken, state.client);
   state = { ...state, client };
   await saveState(target, state);
   const call = asClient(target, client);
@@ -246,10 +256,12 @@ export async function awaitRunningGroups(
   console.log("Every group runs a server");
 }
 
-// The suite's machine client holds every permission; only owners may create one (D-0094, D-0108).
-async function createClient(
+// The suite's machine client holds every permission, after an upgrade those of new areas too; only owners may hand them
+// out (D-0094, D-0108).
+async function ensureClient(
   target: Target,
   ownerToken: string,
+  client: SeedState["client"],
 ): Promise<NonNullable<SeedState["client"]>> {
   const call = as(target, ownerToken);
   const scopes = expectStatus(
@@ -257,6 +269,27 @@ async function createClient(
     200,
     "Listing the permissions",
   );
+  if (client !== undefined) {
+    if (scopes.every((scope) => client.scopes.includes(scope))) {
+      return client;
+    }
+    const { clientId } = client;
+    const known = expectStatus(
+      await oauthClientList(call),
+      200,
+      "Listing the machine clients",
+    ).find((listed) => listed.clientId === clientId);
+    if (known === undefined) {
+      throw new Error(`The suite's machine client ${clientId} is gone`);
+    }
+    const { name, version } = known;
+    const updated = expectStatus(
+      await oauthClientUpdate(clientId, { name, scopes, version }, call),
+      200,
+      "Giving the suite's machine client the new permissions",
+    );
+    return { ...client, scopes: updated.scopes };
+  }
   const created = expectStatus(
     await oauthClientCreate({ name: "OgCloud end-to-end suite", scopes }, call),
     201,

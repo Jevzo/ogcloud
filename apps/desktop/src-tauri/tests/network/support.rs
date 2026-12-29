@@ -28,6 +28,7 @@ use uuid::Uuid;
 
 pub const CODE: &str = "the-code";
 const EVENTS: &str = "/api/v1/events?ticket=";
+pub const CASES: &str = "/api/v1/cases/counts?background=true";
 /// How long this network's access tokens are good for.
 pub const LIFETIME_SECONDS: u64 = 300;
 
@@ -55,6 +56,8 @@ struct State {
     issued: u32,
     /// What the overview answers; without one, nobody may read it.
     overview: Option<String>,
+    /// The answer to how many cases wait; without one, the network knows no cases.
+    cases: Option<(u16, String)>,
     tickets: u32,
     /// The open event stream; dropping it ends the stream.
     stream: Option<mpsc::UnboundedSender<String>>,
@@ -135,6 +138,14 @@ impl FakeNetwork {
             "somethingNewer": {},
         });
         self.state().overview = Some(overview.to_string());
+    }
+
+    pub fn has_cases(&self, waiting: i32) {
+        self.state().cases = Some((200, json!({ "open": waiting }).to_string()));
+    }
+
+    pub fn cannot_count_cases(&self) {
+        self.state().cases = Some((500, String::new()));
     }
 
     /// Sends an event to whoever has the stream open.
@@ -244,6 +255,7 @@ impl State {
         match (request.path.as_str(), &self.overview) {
             ("/api/v1/overview", Some(overview)) => (200, overview.clone()),
             ("/api/v1/overview", None) => (403, String::new()),
+            (CASES, _) if let Some(answer) = &self.cases => answer.clone(),
             ("/api/v1/events/tickets", _) => {
                 self.tickets += 1;
                 (

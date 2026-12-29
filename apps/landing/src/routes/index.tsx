@@ -3,6 +3,7 @@ import { Dashboard } from "../parts/dashboard.tsx";
 import { End } from "../parts/end.tsx";
 import { Evening } from "../parts/evening.tsx";
 import { Hero } from "../parts/hero.tsx";
+import { Moderation } from "../parts/moderation.tsx";
 import { Plugins } from "../parts/plugins.tsx";
 import { Runs } from "../parts/runs.tsx";
 import { Standing } from "../parts/standing.tsx";
@@ -20,6 +21,7 @@ function Landing() {
       <Hero />
       <Evening />
       <Dashboard />
+      <Moderation />
       <Runs />
       <Plugins />
       <Terms />

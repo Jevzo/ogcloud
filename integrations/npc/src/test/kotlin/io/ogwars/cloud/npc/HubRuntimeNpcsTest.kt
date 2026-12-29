@@ -1,6 +1,7 @@
 package io.ogwars.cloud.npc
 
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.world.Position
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
@@ -38,7 +39,7 @@ class HubRuntimeNpcsTest {
         npcs.find("guide").isPresent shouldBe true
 
         val clicker = UUID.randomUUID()
-        hub.moved(NpcViewer(clicker, NpcLocation("world", 2.0, 64.0, 1.0), Unit))
+        hub.moved(NpcViewer(clicker, Position("world", 2.0, 64.0, 1.0), Unit))
         hub.clicked(clicker, 1_500_000_000, rightClick = true)
         npc.despawn()
 

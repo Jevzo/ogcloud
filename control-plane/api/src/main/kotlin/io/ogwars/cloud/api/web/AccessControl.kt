@@ -1,5 +1,8 @@
 package io.ogwars.cloud.api.web
 
+import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.domain.audit.ActorType
+import io.ogwars.cloud.domain.store.UserPresence
 import io.ogwars.cloud.domain.user.ApiPermission
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -11,13 +14,16 @@ import org.springframework.web.method.HandlerMethod
 import org.springframework.web.servlet.HandlerInterceptor
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
+import java.util.UUID
 
-/** The permission an API handler needs (D-0092). */
+/** The permission an API handler needs (D-0092), one of them when it names several. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
 annotation class Requires(
-    val permission: ApiPermission,
+    vararg val anyOf: ApiPermission,
 )
+
+fun Requires.scopes(): List<String> = anyOf.map(ApiPermission::scope)
 
 /** Any caller with a valid access token, e.g. for their own profile. */
 @Target(AnnotationTarget.FUNCTION)
@@ -55,10 +61,9 @@ class PermissionInterceptor : HandlerInterceptor {
         if (handler !is HandlerMethod) return true
         val required = handler.getMethodAnnotation(Requires::class.java)
         if (required != null) {
-            if (required.permission.scope !in
-                callerPermissions()
-            ) {
-                throw AccessDeniedException("Requires ${required.permission.scope}")
+            val scopes = required.scopes()
+            if (scopes.none(callerPermissions()::contains)) {
+                throw AccessDeniedException("Requires ${scopes.joinToString(" or ")}")
             }
         } else if (!handler.hasMethodAnnotation(AnyCaller::class.java) &&
             !handler.hasMethodAnnotation(Anonymous::class.java)

@@ -6,18 +6,16 @@ import {
   useNpcUpdate,
 } from "@ogcloud/api-client/react";
 import { NpcUpdateBody } from "@ogcloud/api-client/zod";
-import { Card, PageHeader, Value } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
-import { Bot, Trash2 } from "lucide-react";
+import { Bot } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
-import { contractSchema, useViewSettingsForm } from "../../form.tsx";
+import { RecordEditor, useRecordForm } from "../../editing.tsx";
+import { settingsSchema } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
+import { LookCard } from "../../look-card.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderNpc } from "../../placeholders.ts";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
@@ -25,9 +23,7 @@ import { useDeleteNpc } from "./npc-delete.tsx";
 import { NpcFields } from "./npc-fields.tsx";
 import { NpcLook } from "./npc-look.tsx";
 
-const SettingsForm = contractSchema<{ settings: NpcSettings }>(
-  z.object({ settings: NpcUpdateBody.shape.settings }),
-);
+const SettingsForm = settingsSchema<NpcSettings>(NpcUpdateBody);
 
 /** One NPC's page: its look, place and clicks edited in place, its nametag previewed beside them. */
 export function NpcPage() {
@@ -52,16 +48,13 @@ function NpcEditor({ view }: { view: NpcView }) {
   const canWrite = useCan("npcs:write");
   const groupIds = useBackendGroupIds();
   const update = useNpcUpdate();
-  const outcome = useDetailSave<NpcView>(
-    getNpcGetQueryKey(view.id),
-    getNpcListQueryKey()[0],
-  );
   const remove = useDeleteNpc(useLeaveDeleted("/npcs"));
-  const { form, changes, saving } = useViewSettingsForm({
+  const { form, ...edits } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (data, { id }) => update.mutateAsync({ id, data }),
-    ...outcome,
+    queryKey: getNpcGetQueryKey(view.id),
+    listPath: getNpcListQueryKey()[0],
   });
   const look = useStore(form.store, (state) => ({
     title: state.values.settings.title,
@@ -69,47 +62,23 @@ function NpcEditor({ view }: { view: NpcView }) {
   }));
 
   return (
-    <EditorPage>
-      <PageHeader
-        title={
-          <Value>
-            {t("npcs.detail.title", { group: view.settings.groupId })}
-          </Value>
-        }
-        actions={
-          <MoreMenu
-            groups={[
-              canWrite
-                ? [
-                    {
-                      label: t("npcs.delete.action"),
-                      icon: Trash2,
-                      danger: true,
-                      onSelect: () => remove.ask(view.id),
-                    },
-                  ]
-                : [],
-            ]}
-          />
-        }
-      />
-      <EditorForm
-        form={form}
-        canWrite={canWrite}
-        changes={changes}
-        saving={saving}
-        aside={
-          <>
-            <Card title={t("permissions.look.title")}>
-              <NpcLook title={look.title} subtitle={look.subtitle} />
-            </Card>
-            <IdentityCard label={t("npcs.detail.id")} id={view.id} />
-          </>
-        }
-      >
-        <NpcFields form={form} fields="settings" groupIds={groupIds} />
-      </EditorForm>
-      {remove.dialog}
-    </EditorPage>
+    <RecordEditor
+      title={t("npcs.detail.title", { group: view.settings.groupId })}
+      record={view}
+      remove={remove}
+      {...edits}
+      form={form}
+      canWrite={canWrite}
+      aside={
+        <>
+          <LookCard>
+            <NpcLook title={look.title} subtitle={look.subtitle} />
+          </LookCard>
+          <IdentityCard label={t("npcs.detail.id")} id={view.id} />
+        </>
+      }
+    >
+      <NpcFields form={form} fields="settings" groupIds={groupIds} />
+    </RecordEditor>
   );
 }

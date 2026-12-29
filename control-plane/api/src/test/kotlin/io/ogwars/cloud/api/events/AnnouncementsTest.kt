@@ -2,7 +2,6 @@ package io.ogwars.cloud.api.events
 
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
-import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
 import io.ogwars.cloud.messaging.PublishException
@@ -37,7 +36,7 @@ class AnnouncementsTest {
         every { publisher.publish(any(), any(), any()) } returns CompletableFuture()
 
         assertTimeoutPreemptively(Announcements.PATIENCE.multipliedBy(5)) {
-            announcements.playerRanks(admin, List(1_000) { PlayerRank(UUID.randomUUID(), "default", null) })
+            announcements.playerProfiles(admin, List(1_000) { UUID.randomUUID() })
         }
     }
 

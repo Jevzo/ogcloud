@@ -29,12 +29,24 @@ const (
 	NpcChange = "ogcloud.npc.change"
 	// NpcChangeDLT carries ogcloud.internal.v1.NpcChangeRequested.
 	NpcChangeDLT = "ogcloud.npc.change.dlt"
+	// PortalChange carries ogcloud.internal.v1.PortalChangeRequested.
+	PortalChange = "ogcloud.portal.change"
+	// PortalChangeDLT carries ogcloud.internal.v1.PortalChangeRequested.
+	PortalChangeDLT = "ogcloud.portal.change.dlt"
 	// AdminChange carries ogcloud.internal.v1.AdminChangeRequested.
 	AdminChange = "ogcloud.admin.change"
 	// AdminChangeDLT carries ogcloud.internal.v1.AdminChangeRequested.
 	AdminChangeDLT = "ogcloud.admin.change.dlt"
+	// AdminOutcome carries ogcloud.events.v1.AdminOutcome.
+	AdminOutcome = "ogcloud.admin.outcome"
 	// PlayerTransfer carries ogcloud.events.v1.TransferRequested.
 	PlayerTransfer = "ogcloud.player.transfer"
+	// ChatSaid carries ogcloud.events.v1.ChatSaid.
+	ChatSaid = "ogcloud.chat.said"
+	// ChatHeld carries ogcloud.events.v1.ChatHeld.
+	ChatHeld = "ogcloud.chat.held"
+	// CaseChanged carries ogcloud.events.v1.CaseChanged.
+	CaseChanged = "ogcloud.case.changed"
 	// AccountLink carries ogcloud.events.v1.LinkCodeIssued.
 	AccountLink = "ogcloud.account.link"
 	// ConfigChanged carries ogcloud.events.v1.ConfigChanged.
@@ -58,7 +70,7 @@ const (
 // HasDeadLetter reports whether failed records of topic go to its dead-letter topic.
 func HasDeadLetter(topic string) bool {
 	switch topic {
-	case ServerCommand, ServerGamestate, PlayerActivity, NpcChange, AdminChange, ConfigChanged, JobRequested:
+	case ServerCommand, ServerGamestate, PlayerActivity, NpcChange, PortalChange, AdminChange, ConfigChanged, JobRequested:
 		return true
 	}
 	return false

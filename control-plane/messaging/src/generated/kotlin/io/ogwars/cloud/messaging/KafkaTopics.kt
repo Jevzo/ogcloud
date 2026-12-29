@@ -28,12 +28,24 @@ object KafkaTopics {
     const val NPC_CHANGE = "ogcloud.npc.change"
     /** Carries ogcloud.internal.v1.NpcChangeRequested. */
     const val NPC_CHANGE_DLT = "ogcloud.npc.change.dlt"
+    /** Carries ogcloud.internal.v1.PortalChangeRequested. */
+    const val PORTAL_CHANGE = "ogcloud.portal.change"
+    /** Carries ogcloud.internal.v1.PortalChangeRequested. */
+    const val PORTAL_CHANGE_DLT = "ogcloud.portal.change.dlt"
     /** Carries ogcloud.internal.v1.AdminChangeRequested. */
     const val ADMIN_CHANGE = "ogcloud.admin.change"
     /** Carries ogcloud.internal.v1.AdminChangeRequested. */
     const val ADMIN_CHANGE_DLT = "ogcloud.admin.change.dlt"
+    /** Carries ogcloud.events.v1.AdminOutcome. */
+    const val ADMIN_OUTCOME = "ogcloud.admin.outcome"
     /** Carries ogcloud.events.v1.TransferRequested. */
     const val PLAYER_TRANSFER = "ogcloud.player.transfer"
+    /** Carries ogcloud.events.v1.ChatSaid. */
+    const val CHAT_SAID = "ogcloud.chat.said"
+    /** Carries ogcloud.events.v1.ChatHeld. */
+    const val CHAT_HELD = "ogcloud.chat.held"
+    /** Carries ogcloud.events.v1.CaseChanged. */
+    const val CASE_CHANGED = "ogcloud.case.changed"
     /** Carries ogcloud.events.v1.LinkCodeIssued. */
     const val ACCOUNT_LINK = "ogcloud.account.link"
     /** Carries ogcloud.events.v1.ConfigChanged. */
@@ -54,5 +66,5 @@ object KafkaTopics {
     const val LIVE_CHANNEL = "ogcloud.live.channel"
 
     /** Topics whose failed records go to `<topic>.dlt`. */
-    val DEAD_LETTERED: Set<String> = setOf(SERVER_COMMAND, SERVER_GAMESTATE, PLAYER_ACTIVITY, NPC_CHANGE, ADMIN_CHANGE, CONFIG_CHANGED, JOB_REQUESTED)
+    val DEAD_LETTERED: Set<String> = setOf(SERVER_COMMAND, SERVER_GAMESTATE, PLAYER_ACTIVITY, NPC_CHANGE, PORTAL_CHANGE, ADMIN_CHANGE, CONFIG_CHANGED, JOB_REQUESTED)
 }

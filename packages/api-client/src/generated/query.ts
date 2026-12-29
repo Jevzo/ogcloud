@@ -25,11 +25,29 @@ import type {
 
 import type {
   AlertEvent,
+  AssignCaseRequest,
+  AssigneeView,
+  CaseAddFileParams,
+  CaseCommentView,
+  CaseCounts,
+  CaseCountsParams,
+  CaseDetailsView,
+  CaseEvent,
+  CaseFileGetParams,
+  CaseFileView,
+  CaseListParams,
+  CaseView,
   ChangePasswordRequest,
+  ChatRuleView,
+  CloseCaseRequest,
   ConsoleCommandRequest,
+  CreateCaseCommentRequest,
+  CreateChatRuleRequest,
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
+  CreatePlayerNoteRequest,
+  CreatePunishmentTemplateRequest,
   CreateRoleRequest,
   CreateUserRequest,
   CurrentPasswordRequest,
@@ -39,6 +57,7 @@ import type {
   JobEvent,
   JobListParams,
   JobView,
+  LiftRequest,
   LoadHistoryView,
   LogAuditParams,
   LogScalingParams,
@@ -48,6 +67,7 @@ import type {
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
+  ModerationSettingsView,
   ModrinthImportRequest,
   NetworkSettingsView,
   NpcListParams,
@@ -58,9 +78,11 @@ import type {
   OverviewHistoryParams,
   OverviewView,
   PageAuditEntryView,
+  PageCaseView,
   PageJobView,
   PageOnlinePlayerView,
   PagePlayerView,
+  PagePunishmentView,
   PageScalingLogView,
   PageUserView,
   PasskeyRename,
@@ -69,9 +91,17 @@ import type {
   PermissionGroupView,
   PlayerExport,
   PlayerKnownParams,
+  PlayerNoteView,
   PlayerOnlineParams,
   PlayerView,
+  PortalListParams,
+  PortalView,
   PromoteRequest,
+  PunishRequest,
+  PunishmentChoiceView,
+  PunishmentListParams,
+  PunishmentTemplateView,
+  PunishmentView,
   RankView,
   RequestServerRequest,
   RequestedServer,
@@ -81,12 +111,14 @@ import type {
   ScalingEvent,
   SearchFindParams,
   SearchResult,
+  SecondAccountView,
   ServerEvent,
   ServerListParams,
   ServerView,
   SetRankRequest,
   SetupRequest,
   SetupStatus,
+  ShortenRequest,
   SignInRulesView,
   TemplateDownloadGetParams,
   TemplateVersionView,
@@ -96,12 +128,19 @@ import type {
   TotpCodeRequest,
   TotpEnrollment,
   TotpSetup,
+  TransferAllRequest,
   TransferRequest,
+  TryChatRuleRequest,
+  TryChatRuleView,
+  UpdateChatRuleRequest,
   UpdateGroupRequest,
+  UpdateModerationSettingsRequest,
   UpdateNetworkSettingsRequest,
   UpdateNpcRequest,
   UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
+  UpdatePortalRequest,
+  UpdatePunishmentTemplateRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
   UserExport,
@@ -1350,6 +1389,711 @@ export const useRoleDelete = <TError = unknown,
       return useMutation(useRoleDeleteMutationOptions(options), queryClient);
     }
 
+export type punishmentShortenResponse200 = {
+  data: PunishmentView
+  status: 200
+}
+
+export type punishmentShortenResponseSuccess = (punishmentShortenResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentShortenResponse = (punishmentShortenResponseSuccess)
+
+export const getPunishmentShortenUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishments/${id}/end`
+}
+
+/**
+ * To end it at once, lift it.
+ * @summary Shorten a punishment
+ */
+export const usePunishmentShortenHook = (): (id: string,
+    shortenRequest: ShortenRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentShortenResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    shortenRequest: ShortenRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentShortenUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shortenRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentShortenMutationKey = () => ['punishmentShorten'] as const;
+
+export const usePunishmentShortenMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>, TError,PunishmentShortenMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>, TError,PunishmentShortenMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentShortenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentShorten =  usePunishmentShortenHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>, PunishmentShortenMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  punishmentShorten(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentShortenMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>>
+    export type PunishmentShortenMutationBody = ShortenRequest
+    export type PunishmentShortenMutationError = unknown
+    export type PunishmentShortenMutationVariables = {id: string;data: ShortenRequest}
+
+    /**
+ * To end it at once, lift it.
+ * @summary Shorten a punishment
+ */
+export const usePunishmentShorten = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>, TError,PunishmentShortenMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>,
+        TError,
+        PunishmentShortenMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentShortenMutationOptions(options), queryClient);
+    }
+
+export type punishmentTemplateGetResponse200 = {
+  data: PunishmentTemplateView
+  status: 200
+}
+
+export type punishmentTemplateGetResponseSuccess = (punishmentTemplateGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateGetResponse = (punishmentTemplateGetResponseSuccess)
+
+export const getPunishmentTemplateGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * @summary Get a punishment template
+ */
+export const usePunishmentTemplateGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentTemplateGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentTemplateGetQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/punishment-templates/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, unknown>;
+    }
+
+
+export const usePunishmentTemplateGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPunishmentTemplateGetQueryKey(id);
+
+  const punishmentTemplateGet =  usePunishmentTemplateGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>> = ({ signal }) => punishmentTemplateGet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> }
+}
+
+export type PunishmentTemplateGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>>
+export type PunishmentTemplateGetQueryError = unknown
+
+
+/** @summary Get a punishment template */
+export function usePunishmentTemplateGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> }
+/** @summary Get a punishment template */
+export function usePunishmentTemplateGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> }
+/** @summary Get a punishment template */
+export function usePunishmentTemplateGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> }
+/** @summary Get a punishment template */
+export function usePunishmentTemplateGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> } {
+
+  const queryOptions = usePunishmentTemplateGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type punishmentTemplateUpdateResponse200 = {
+  data: PunishmentTemplateView
+  status: 200
+}
+
+export type punishmentTemplateUpdateResponseSuccess = (punishmentTemplateUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateUpdateResponse = (punishmentTemplateUpdateResponseSuccess)
+
+export const getPunishmentTemplateUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a punishment template
+ */
+export const usePunishmentTemplateUpdateHook = (): (id: string,
+    updatePunishmentTemplateRequest: UpdatePunishmentTemplateRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateUpdateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    updatePunishmentTemplateRequest: UpdatePunishmentTemplateRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentTemplateUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updatePunishmentTemplateRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentTemplateUpdateMutationKey = () => ['punishmentTemplateUpdate'] as const;
+
+export const usePunishmentTemplateUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>, TError,PunishmentTemplateUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>, TError,PunishmentTemplateUpdateMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentTemplateUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentTemplateUpdate =  usePunishmentTemplateUpdateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>, PunishmentTemplateUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  punishmentTemplateUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentTemplateUpdateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>>
+    export type PunishmentTemplateUpdateMutationBody = UpdatePunishmentTemplateRequest
+    export type PunishmentTemplateUpdateMutationError = unknown
+    export type PunishmentTemplateUpdateMutationVariables = {id: string;data: UpdatePunishmentTemplateRequest}
+
+    /**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a punishment template
+ */
+export const usePunishmentTemplateUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>, TError,PunishmentTemplateUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>,
+        TError,
+        PunishmentTemplateUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentTemplateUpdateMutationOptions(options), queryClient);
+    }
+
+export type punishmentTemplateDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type punishmentTemplateDeleteResponseSuccess = (punishmentTemplateDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateDeleteResponse = (punishmentTemplateDeleteResponseSuccess)
+
+export const getPunishmentTemplateDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * What it was used for stays, with the text of its kind. Chat rules that punished by it only hold back.
+ * @summary Delete a punishment template
+ */
+export const usePunishmentTemplateDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateDeleteResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentTemplateDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentTemplateDeleteMutationKey = () => ['punishmentTemplateDelete'] as const;
+
+export const usePunishmentTemplateDeleteMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>, TError,PunishmentTemplateDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>, TError,PunishmentTemplateDeleteMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentTemplateDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentTemplateDelete =  usePunishmentTemplateDeleteHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>, PunishmentTemplateDeleteMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  punishmentTemplateDelete(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentTemplateDeleteMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>>
+
+    export type PunishmentTemplateDeleteMutationError = unknown
+    export type PunishmentTemplateDeleteMutationVariables = {id: string}
+
+    /**
+ * What it was used for stays, with the text of its kind. Chat rules that punished by it only hold back.
+ * @summary Delete a punishment template
+ */
+export const usePunishmentTemplateDelete = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>, TError,PunishmentTemplateDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>,
+        TError,
+        PunishmentTemplateDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentTemplateDeleteMutationOptions(options), queryClient);
+    }
+
+export type portalGetResponse200 = {
+  data: PortalView
+  status: 200
+}
+
+export type portalGetResponseSuccess = (portalGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalGetResponse = (portalGetResponseSuccess)
+
+export const getPortalGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * @summary Get a portal
+ */
+export const usePortalGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<portalGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPortalGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPortalGetQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/portals/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, unknown>;
+    }
+
+
+export const usePortalGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPortalGetQueryKey(id);
+
+  const portalGet =  usePortalGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>> = ({ signal }) => portalGet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> }
+}
+
+export type PortalGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>>
+export type PortalGetQueryError = unknown
+
+
+/** @summary Get a portal */
+export function usePortalGet<TData = Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> }
+/** @summary Get a portal */
+export function usePortalGet<TData = Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> }
+/** @summary Get a portal */
+export function usePortalGet<TData = Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> }
+/** @summary Get a portal */
+export function usePortalGet<TData = Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> } {
+
+  const queryOptions = usePortalGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type portalUpdateResponse200 = {
+  data: PortalView
+  status: 200
+}
+
+export type portalUpdateResponseSuccess = (portalUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalUpdateResponse = (portalUpdateResponseSuccess)
+
+export const getPortalUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * Its place and shape change in game only, where it is made too. It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a portal
+ */
+export const usePortalUpdateHook = (): (id: string,
+    updatePortalRequest: UpdatePortalRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<portalUpdateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    updatePortalRequest: UpdatePortalRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPortalUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updatePortalRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPortalUpdateMutationKey = () => ['portalUpdate'] as const;
+
+export const usePortalUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>, TError,PortalUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>, TError,PortalUpdateMutationVariables, TContext> => {
+
+const mutationKey = getPortalUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const portalUpdate =  usePortalUpdateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>, PortalUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  portalUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PortalUpdateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>>
+    export type PortalUpdateMutationBody = UpdatePortalRequest
+    export type PortalUpdateMutationError = unknown
+    export type PortalUpdateMutationVariables = {id: string;data: UpdatePortalRequest}
+
+    /**
+ * Its place and shape change in game only, where it is made too. It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a portal
+ */
+export const usePortalUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>, TError,PortalUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>,
+        TError,
+        PortalUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePortalUpdateMutationOptions(options), queryClient);
+    }
+
+export type portalDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type portalDeleteResponseSuccess = (portalDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type portalDeleteResponse = (portalDeleteResponseSuccess)
+
+export const getPortalDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * @summary Delete a portal
+ */
+export const usePortalDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<portalDeleteResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPortalDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPortalDeleteMutationKey = () => ['portalDelete'] as const;
+
+export const usePortalDeleteMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>, TError,PortalDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>, TError,PortalDeleteMutationVariables, TContext> => {
+
+const mutationKey = getPortalDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const portalDelete =  usePortalDeleteHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>, PortalDeleteMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  portalDelete(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PortalDeleteMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>>
+
+    export type PortalDeleteMutationError = unknown
+    export type PortalDeleteMutationVariables = {id: string}
+
+    /** @summary Delete a portal */
+export const usePortalDelete = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>, TError,PortalDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>,
+        TError,
+        PortalDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePortalDeleteMutationOptions(options), queryClient);
+    }
+
 export type rankSetResponse200 = {
   data: RankView
   status: 200
@@ -2536,6 +3280,218 @@ export const useNetworkSetMaintenance = <TError = unknown,
       return useMutation(useNetworkSetMaintenanceMutationOptions(options), queryClient);
     }
 
+export type moderationSettingGetResponse200 = {
+  data: ModerationSettingsView
+  status: 200
+}
+
+export type moderationSettingGetResponseSuccess = (moderationSettingGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type moderationSettingGetResponse = (moderationSettingGetResponseSuccess)
+
+export const getModerationSettingGetUrl = () => {
+
+
+
+
+  return `/api/v1/moderation-settings`
+}
+
+/**
+ * @summary Get the moderation settings
+ */
+export const useModerationSettingGetHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<moderationSettingGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getModerationSettingGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getModerationSettingGetQueryKey = () => {
+    const queryKey = [
+    `/api/v1/moderation-settings`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, unknown>;
+    }
+
+
+export const useModerationSettingGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getModerationSettingGetQueryKey();
+
+  const moderationSettingGet =  useModerationSettingGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>> = ({ signal }) => moderationSettingGet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> }
+}
+
+export type ModerationSettingGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>>
+export type ModerationSettingGetQueryError = unknown
+
+
+/** @summary Get the moderation settings */
+export function useModerationSettingGet<TData = Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> }
+/** @summary Get the moderation settings */
+export function useModerationSettingGet<TData = Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> }
+/** @summary Get the moderation settings */
+export function useModerationSettingGet<TData = Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> }
+/** @summary Get the moderation settings */
+export function useModerationSettingGet<TData = Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> } {
+
+  const queryOptions = useModerationSettingGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type moderationSettingUpdateResponse200 = {
+  data: ModerationSettingsView
+  status: 200
+}
+
+export type moderationSettingUpdateResponseSuccess = (moderationSettingUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type moderationSettingUpdateResponse = (moderationSettingUpdateResponseSuccess)
+
+export const getModerationSettingUpdateUrl = () => {
+
+
+
+
+  return `/api/v1/moderation-settings`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the moderation settings
+ */
+export const useModerationSettingUpdateHook = (): (updateModerationSettingsRequest: UpdateModerationSettingsRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<moderationSettingUpdateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (updateModerationSettingsRequest: UpdateModerationSettingsRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getModerationSettingUpdateUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateModerationSettingsRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getModerationSettingUpdateMutationKey = () => ['moderationSettingUpdate'] as const;
+
+export const useModerationSettingUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>, TError,ModerationSettingUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>, TError,ModerationSettingUpdateMutationVariables, TContext> => {
+
+const mutationKey = getModerationSettingUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const moderationSettingUpdate =  useModerationSettingUpdateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>, ModerationSettingUpdateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  moderationSettingUpdate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ModerationSettingUpdateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>>
+    export type ModerationSettingUpdateMutationBody = UpdateModerationSettingsRequest
+    export type ModerationSettingUpdateMutationError = unknown
+    export type ModerationSettingUpdateMutationVariables = {data: UpdateModerationSettingsRequest}
+
+    /**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the moderation settings
+ */
+export const useModerationSettingUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>, TError,ModerationSettingUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>,
+        TError,
+        ModerationSettingUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(useModerationSettingUpdateMutationOptions(options), queryClient);
+    }
+
 export type meChangePasswordResponse204 = {
   data: void
   status: 204
@@ -3298,6 +4254,313 @@ export const useTemplatePromote = <TError = unknown,
         TContext
       > => {
       return useMutation(useTemplatePromoteMutationOptions(options), queryClient);
+    }
+
+export type chatRuleGetResponse200 = {
+  data: ChatRuleView
+  status: 200
+}
+
+export type chatRuleGetResponseSuccess = (chatRuleGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleGetResponse = (chatRuleGetResponseSuccess)
+
+export const getChatRuleGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * @summary Get a chat rule
+ */
+export const useChatRuleGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleGetQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/chat-rules/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, unknown>;
+    }
+
+
+export const useChatRuleGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getChatRuleGetQueryKey(id);
+
+  const chatRuleGet =  useChatRuleGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>> = ({ signal }) => chatRuleGet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> }
+}
+
+export type ChatRuleGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>>
+export type ChatRuleGetQueryError = unknown
+
+
+/** @summary Get a chat rule */
+export function useChatRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> }
+/** @summary Get a chat rule */
+export function useChatRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> }
+/** @summary Get a chat rule */
+export function useChatRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> }
+/** @summary Get a chat rule */
+export function useChatRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> } {
+
+  const queryOptions = useChatRuleGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type chatRuleUpdateResponse200 = {
+  data: ChatRuleView
+  status: 200
+}
+
+export type chatRuleUpdateResponseSuccess = (chatRuleUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleUpdateResponse = (chatRuleUpdateResponseSuccess)
+
+export const getChatRuleUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a chat rule
+ */
+export const useChatRuleUpdateHook = (): (id: string,
+    updateChatRuleRequest: UpdateChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleUpdateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    updateChatRuleRequest: UpdateChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateChatRuleRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleUpdateMutationKey = () => ['chatRuleUpdate'] as const;
+
+export const useChatRuleUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>, TError,ChatRuleUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>, TError,ChatRuleUpdateMutationVariables, TContext> => {
+
+const mutationKey = getChatRuleUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const chatRuleUpdate =  useChatRuleUpdateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>, ChatRuleUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  chatRuleUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChatRuleUpdateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>>
+    export type ChatRuleUpdateMutationBody = UpdateChatRuleRequest
+    export type ChatRuleUpdateMutationError = unknown
+    export type ChatRuleUpdateMutationVariables = {id: string;data: UpdateChatRuleRequest}
+
+    /**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a chat rule
+ */
+export const useChatRuleUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>, TError,ChatRuleUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>,
+        TError,
+        ChatRuleUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(useChatRuleUpdateMutationOptions(options), queryClient);
+    }
+
+export type chatRuleDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type chatRuleDeleteResponseSuccess = (chatRuleDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleDeleteResponse = (chatRuleDeleteResponseSuccess)
+
+export const getChatRuleDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * Its cases and punishments stay.
+ * @summary Delete a chat rule
+ */
+export const useChatRuleDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleDeleteResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleDeleteMutationKey = () => ['chatRuleDelete'] as const;
+
+export const useChatRuleDeleteMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>, TError,ChatRuleDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>, TError,ChatRuleDeleteMutationVariables, TContext> => {
+
+const mutationKey = getChatRuleDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const chatRuleDelete =  useChatRuleDeleteHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>, ChatRuleDeleteMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  chatRuleDelete(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChatRuleDeleteMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>>
+
+    export type ChatRuleDeleteMutationError = unknown
+    export type ChatRuleDeleteMutationVariables = {id: string}
+
+    /**
+ * Its cases and punishments stay.
+ * @summary Delete a chat rule
+ */
+export const useChatRuleDelete = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>, TError,ChatRuleDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>,
+        TError,
+        ChatRuleDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(useChatRuleDeleteMutationOptions(options), queryClient);
     }
 
 export type userListResponse200 = {
@@ -4068,18 +5331,18 @@ export const getServerTransferAllUrl = (id: string,) => {
  * @summary Move or kick everybody on a server
  */
 export const useServerTransferAllHook = (): (id: string,
-    transferRequest: TransferRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverTransferAllResponse> => {
+    transferAllRequest: TransferAllRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverTransferAllResponse> => {
 
       const customFetcher = useApiRequest();
       return (id: string,
-    transferRequest: TransferRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+    transferAllRequest: TransferAllRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
 
         return customFetcher(getServerTransferAllUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(transferRequest)
+    body: JSON.stringify(transferAllRequest)
   }
 );
       }
@@ -4119,9 +5382,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ServerTransferAllMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useServerTransferAllHook>>>>
-    export type ServerTransferAllMutationBody = TransferRequest
+    export type ServerTransferAllMutationBody = TransferAllRequest
     export type ServerTransferAllMutationError = unknown
-    export type ServerTransferAllMutationVariables = {id: string;data: TransferRequest}
+    export type ServerTransferAllMutationVariables = {id: string;data: TransferAllRequest}
 
     /** @summary Move or kick everybody on a server */
 export const useServerTransferAll = <TError = unknown,
@@ -4713,6 +5976,214 @@ export const useRoleCreate = <TError = unknown,
       return useMutation(useRoleCreateMutationOptions(options), queryClient);
     }
 
+export type punishmentTemplateListResponse200 = {
+  data: PunishmentTemplateView[]
+  status: 200
+}
+
+export type punishmentTemplateListResponseSuccess = (punishmentTemplateListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateListResponse = (punishmentTemplateListResponseSuccess)
+
+export const getPunishmentTemplateListUrl = () => {
+
+
+
+
+  return `/api/v1/punishment-templates`
+}
+
+/**
+ * @summary List the punishment templates
+ */
+export const usePunishmentTemplateListHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentTemplateListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentTemplateListQueryKey = () => {
+    const queryKey = [
+    `/api/v1/punishment-templates`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, unknown>;
+    }
+
+
+export const usePunishmentTemplateListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPunishmentTemplateListQueryKey();
+
+  const punishmentTemplateList =  usePunishmentTemplateListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>> = ({ signal }) => punishmentTemplateList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> }
+}
+
+export type PunishmentTemplateListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>>
+export type PunishmentTemplateListQueryError = unknown
+
+
+/** @summary List the punishment templates */
+export function usePunishmentTemplateList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> }
+/** @summary List the punishment templates */
+export function usePunishmentTemplateList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> }
+/** @summary List the punishment templates */
+export function usePunishmentTemplateList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> }
+/** @summary List the punishment templates */
+export function usePunishmentTemplateList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> } {
+
+  const queryOptions = usePunishmentTemplateListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type punishmentTemplateCreateResponse201 = {
+  data: PunishmentTemplateView
+  status: 201
+}
+
+export type punishmentTemplateCreateResponseSuccess = (punishmentTemplateCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateCreateResponse = (punishmentTemplateCreateResponseSuccess)
+
+export const getPunishmentTemplateCreateUrl = () => {
+
+
+
+
+  return `/api/v1/punishment-templates`
+}
+
+/**
+ * @summary Create a punishment template
+ */
+export const usePunishmentTemplateCreateHook = (): (createPunishmentTemplateRequest: CreatePunishmentTemplateRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateCreateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (createPunishmentTemplateRequest: CreatePunishmentTemplateRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentTemplateCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createPunishmentTemplateRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentTemplateCreateMutationKey = () => ['punishmentTemplateCreate'] as const;
+
+export const usePunishmentTemplateCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>, TError,PunishmentTemplateCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>, TError,PunishmentTemplateCreateMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentTemplateCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentTemplateCreate =  usePunishmentTemplateCreateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>, PunishmentTemplateCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  punishmentTemplateCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentTemplateCreateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>>
+    export type PunishmentTemplateCreateMutationBody = CreatePunishmentTemplateRequest
+    export type PunishmentTemplateCreateMutationError = unknown
+    export type PunishmentTemplateCreateMutationVariables = {data: CreatePunishmentTemplateRequest}
+
+    /** @summary Create a punishment template */
+export const usePunishmentTemplateCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>, TError,PunishmentTemplateCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>,
+        TError,
+        PunishmentTemplateCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentTemplateCreateMutationOptions(options), queryClient);
+    }
+
 export type privacyEraseUserResponse204 = {
   data: void
   status: 204
@@ -4920,7 +6391,7 @@ export const getPlayerTransferUrl = (uuid: string,) => {
 }
 
 /**
- * @summary Move or kick a player
+ * @summary Move a player
  */
 export const usePlayerTransferHook = (): (uuid: string,
     transferRequest: TransferRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<playerTransferResponse> => {
@@ -4978,7 +6449,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PlayerTransferMutationError = unknown
     export type PlayerTransferMutationVariables = {uuid: string;data: TransferRequest}
 
-    /** @summary Move or kick a player */
+    /** @summary Move a player */
 export const usePlayerTransfer = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePlayerTransferHook>>>, TError,PlayerTransferMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -4988,6 +6459,415 @@ export const usePlayerTransfer = <TError = unknown,
         TContext
       > => {
       return useMutation(usePlayerTransferMutationOptions(options), queryClient);
+    }
+
+export type punishmentCreateResponse201 = {
+  data: PunishmentView
+  status: 201
+}
+
+export type punishmentCreateResponseSuccess = (punishmentCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type punishmentCreateResponse = (punishmentCreateResponseSuccess)
+
+export const getPunishmentCreateUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments`
+}
+
+/**
+ * It needs the permission for its kind. A reason of your own needs `punishments:custom` too, and a player whose rank protects them `punishments:override`. Only somebody online can be kicked.
+ * @summary Mute, kick or ban a player
+ */
+export const usePunishmentCreateHook = (): (uuid: string,
+    punishRequest: PunishRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentCreateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string,
+    punishRequest: PunishRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentCreateUrl(uuid),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(punishRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentCreateMutationKey = () => ['punishmentCreate'] as const;
+
+export const usePunishmentCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>, TError,PunishmentCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>, TError,PunishmentCreateMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentCreate =  usePunishmentCreateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>, PunishmentCreateMutationVariables> = (props) => {
+          const {uuid,data} = props ?? {};
+
+          return  punishmentCreate(uuid,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentCreateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>>
+    export type PunishmentCreateMutationBody = PunishRequest
+    export type PunishmentCreateMutationError = unknown
+    export type PunishmentCreateMutationVariables = {uuid: string;data: PunishRequest}
+
+    /**
+ * It needs the permission for its kind. A reason of your own needs `punishments:custom` too, and a player whose rank protects them `punishments:override`. Only somebody online can be kicked.
+ * @summary Mute, kick or ban a player
+ */
+export const usePunishmentCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>, TError,PunishmentCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>,
+        TError,
+        PunishmentCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentCreateMutationOptions(options), queryClient);
+    }
+
+export type punishmentLiftResponse204 = {
+  data: void
+  status: 204
+}
+
+export type punishmentLiftResponseSuccess = (punishmentLiftResponse204) & {
+  headers: Headers;
+};
+;
+
+export type punishmentLiftResponse = (punishmentLiftResponseSuccess)
+
+export const getPunishmentLiftUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments/lift`
+}
+
+/**
+ * @summary End a player's mutes or bans
+ */
+export const usePunishmentLiftHook = (): (uuid: string,
+    liftRequest: LiftRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentLiftResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string,
+    liftRequest: LiftRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentLiftUrl(uuid),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(liftRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentLiftMutationKey = () => ['punishmentLift'] as const;
+
+export const usePunishmentLiftMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>, TError,PunishmentLiftMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>, TError,PunishmentLiftMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentLiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentLift =  usePunishmentLiftHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>, PunishmentLiftMutationVariables> = (props) => {
+          const {uuid,data} = props ?? {};
+
+          return  punishmentLift(uuid,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentLiftMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>>
+    export type PunishmentLiftMutationBody = LiftRequest
+    export type PunishmentLiftMutationError = unknown
+    export type PunishmentLiftMutationVariables = {uuid: string;data: LiftRequest}
+
+    /** @summary End a player's mutes or bans */
+export const usePunishmentLift = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>, TError,PunishmentLiftMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>,
+        TError,
+        PunishmentLiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentLiftMutationOptions(options), queryClient);
+    }
+
+export type noteListResponse200 = {
+  data: PlayerNoteView[]
+  status: 200
+}
+
+export type noteListResponseSuccess = (noteListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type noteListResponse = (noteListResponseSuccess)
+
+export const getNoteListUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes`
+}
+
+/**
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
+ * @summary List the notes about a player
+ */
+export const useNoteListHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<noteListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getNoteListUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getNoteListQueryKey = (uuid: string,) => {
+    const queryKey = [
+    `/api/v1/players/${uuid}/notes`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, unknown>;
+    }
+
+
+export const useNoteListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNoteListQueryKey(uuid);
+
+  const noteList =  useNoteListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>> = ({ signal }) => noteList(uuid, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uuid !== null && uuid !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
+}
+
+export type NoteListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>>
+export type NoteListQueryError = unknown
+
+
+/**
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
+ * @summary List the notes about a player
+ */
+export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
+ uuid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
+/**
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
+ * @summary List the notes about a player
+ */
+export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
+/**
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
+ * @summary List the notes about a player
+ */
+export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
+/**
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
+ * @summary List the notes about a player
+ */
+export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> } {
+
+  const queryOptions = useNoteListQueryOptions(uuid,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type noteCreateResponse201 = {
+  data: PlayerNoteView
+  status: 201
+}
+
+export type noteCreateResponseSuccess = (noteCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type noteCreateResponse = (noteCreateResponseSuccess)
+
+export const getNoteCreateUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes`
+}
+
+/**
+ * @summary Write a note about a player
+ */
+export const useNoteCreateHook = (): (uuid: string,
+    createPlayerNoteRequest: CreatePlayerNoteRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<noteCreateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string,
+    createPlayerNoteRequest: CreatePlayerNoteRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getNoteCreateUrl(uuid),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createPlayerNoteRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getNoteCreateMutationKey = () => ['noteCreate'] as const;
+
+export const useNoteCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>, TError,NoteCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>, TError,NoteCreateMutationVariables, TContext> => {
+
+const mutationKey = getNoteCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const noteCreate =  useNoteCreateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>, NoteCreateMutationVariables> = (props) => {
+          const {uuid,data} = props ?? {};
+
+          return  noteCreate(uuid,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NoteCreateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>>
+    export type NoteCreateMutationBody = CreatePlayerNoteRequest
+    export type NoteCreateMutationError = unknown
+    export type NoteCreateMutationVariables = {uuid: string;data: CreatePlayerNoteRequest}
+
+    /** @summary Write a note about a player */
+export const useNoteCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>, TError,NoteCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>,
+        TError,
+        NoteCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(useNoteCreateMutationOptions(options), queryClient);
     }
 
 export type permissionGroupListResponse200 = {
@@ -7801,6 +9681,1082 @@ export const useCommandRun = <TError = unknown,
       return useMutation(useCommandRunMutationOptions(options), queryClient);
     }
 
+export type chatRuleListResponse200 = {
+  data: ChatRuleView[]
+  status: 200
+}
+
+export type chatRuleListResponseSuccess = (chatRuleListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleListResponse = (chatRuleListResponseSuccess)
+
+export const getChatRuleListUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules`
+}
+
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export const useChatRuleListHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleListQueryKey = () => {
+    const queryKey = [
+    `/api/v1/chat-rules`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, unknown>;
+    }
+
+
+export const useChatRuleListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getChatRuleListQueryKey();
+
+  const chatRuleList =  useChatRuleListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>> = ({ signal }) => chatRuleList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> }
+}
+
+export type ChatRuleListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>>
+export type ChatRuleListQueryError = unknown
+
+
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export function useChatRuleList<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> }
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export function useChatRuleList<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> }
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export function useChatRuleList<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> }
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export function useChatRuleList<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> } {
+
+  const queryOptions = useChatRuleListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type chatRuleCreateResponse201 = {
+  data: ChatRuleView
+  status: 201
+}
+
+export type chatRuleCreateResponseSuccess = (chatRuleCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleCreateResponse = (chatRuleCreateResponseSuccess)
+
+export const getChatRuleCreateUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules`
+}
+
+/**
+ * @summary Create a chat rule
+ */
+export const useChatRuleCreateHook = (): (createChatRuleRequest: CreateChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleCreateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (createChatRuleRequest: CreateChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createChatRuleRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleCreateMutationKey = () => ['chatRuleCreate'] as const;
+
+export const useChatRuleCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>, TError,ChatRuleCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>, TError,ChatRuleCreateMutationVariables, TContext> => {
+
+const mutationKey = getChatRuleCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const chatRuleCreate =  useChatRuleCreateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>, ChatRuleCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  chatRuleCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChatRuleCreateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>>
+    export type ChatRuleCreateMutationBody = CreateChatRuleRequest
+    export type ChatRuleCreateMutationError = unknown
+    export type ChatRuleCreateMutationVariables = {data: CreateChatRuleRequest}
+
+    /** @summary Create a chat rule */
+export const useChatRuleCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>, TError,ChatRuleCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>,
+        TError,
+        ChatRuleCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(useChatRuleCreateMutationOptions(options), queryClient);
+    }
+
+export type chatRuleAttemptResponse200 = {
+  data: TryChatRuleView
+  status: 200
+}
+
+export type chatRuleAttemptResponseSuccess = (chatRuleAttemptResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleAttemptResponse = (chatRuleAttemptResponseSuccess)
+
+export const getChatRuleAttemptUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules/try`
+}
+
+/**
+ * The rule need not be saved, and its name and punishment do not matter.
+ * @summary Try a message on a chat rule
+ */
+export const useChatRuleAttemptHook = (): (tryChatRuleRequest: TryChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleAttemptResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (tryChatRuleRequest: TryChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleAttemptUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(tryChatRuleRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleAttemptMutationKey = () => ['chatRuleAttempt'] as const;
+
+export const useChatRuleAttemptMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>, TError,ChatRuleAttemptMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>, TError,ChatRuleAttemptMutationVariables, TContext> => {
+
+const mutationKey = getChatRuleAttemptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const chatRuleAttempt =  useChatRuleAttemptHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>, ChatRuleAttemptMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  chatRuleAttempt(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChatRuleAttemptMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>>
+    export type ChatRuleAttemptMutationBody = TryChatRuleRequest
+    export type ChatRuleAttemptMutationError = unknown
+    export type ChatRuleAttemptMutationVariables = {data: TryChatRuleRequest}
+
+    /**
+ * The rule need not be saved, and its name and punishment do not matter.
+ * @summary Try a message on a chat rule
+ */
+export const useChatRuleAttempt = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>, TError,ChatRuleAttemptMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>,
+        TError,
+        ChatRuleAttemptMutationVariables,
+        TContext
+      > => {
+      return useMutation(useChatRuleAttemptMutationOptions(options), queryClient);
+    }
+
+export type caseTakeResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseTakeResponseSuccess = (caseTakeResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseTakeResponse = (caseTakeResponseSuccess)
+
+export const getCaseTakeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/take`
+}
+
+/**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Take a case
+ */
+export const useCaseTakeHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseTakeResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseTakeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseTakeMutationKey = () => ['caseTake'] as const;
+
+export const useCaseTakeMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseTakeHook>>>, TError,CaseTakeMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseTakeHook>>>, TError,CaseTakeMutationVariables, TContext> => {
+
+const mutationKey = getCaseTakeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseTake =  useCaseTakeHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseTakeHook>>>, CaseTakeMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  caseTake(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseTakeMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseTakeHook>>>>
+
+    export type CaseTakeMutationError = unknown
+    export type CaseTakeMutationVariables = {id: string}
+
+    /**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Take a case
+ */
+export const useCaseTake = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseTakeHook>>>, TError,CaseTakeMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseTakeHook>>>,
+        TError,
+        CaseTakeMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseTakeMutationOptions(options), queryClient);
+    }
+
+export type caseReleaseResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseReleaseResponseSuccess = (caseReleaseResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseReleaseResponse = (caseReleaseResponseSuccess)
+
+export const getCaseReleaseUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/release`
+}
+
+/**
+ * Somebody else can take it then. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Give a case back
+ */
+export const useCaseReleaseHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseReleaseResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseReleaseUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseReleaseMutationKey = () => ['caseRelease'] as const;
+
+export const useCaseReleaseMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseReleaseHook>>>, TError,CaseReleaseMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseReleaseHook>>>, TError,CaseReleaseMutationVariables, TContext> => {
+
+const mutationKey = getCaseReleaseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseRelease =  useCaseReleaseHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseReleaseHook>>>, CaseReleaseMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  caseRelease(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseReleaseMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseReleaseHook>>>>
+
+    export type CaseReleaseMutationError = unknown
+    export type CaseReleaseMutationVariables = {id: string}
+
+    /**
+ * Somebody else can take it then. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Give a case back
+ */
+export const useCaseRelease = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseReleaseHook>>>, TError,CaseReleaseMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseReleaseHook>>>,
+        TError,
+        CaseReleaseMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseReleaseMutationOptions(options), queryClient);
+    }
+
+export type caseJoinResponse202 = {
+  data: void
+  status: 202
+}
+
+export type caseJoinResponseSuccess = (caseJoinResponse202) & {
+  headers: Headers;
+};
+;
+
+export type caseJoinResponse = (caseJoinResponseSuccess)
+
+export const getCaseJoinUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/join`
+}
+
+/**
+ * Takes the caller's linked Minecraft account, which has to be on the network and needs the rank permission `ogcloud.mod.vanish`, to the player's server and beside them. Only the team sees it from then on, until it shows itself again with `/ogcloud vanish`.
+ * @summary Join the player a case is about
+ */
+export const useCaseJoinHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseJoinResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseJoinUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseJoinMutationKey = () => ['caseJoin'] as const;
+
+export const useCaseJoinMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>, TError,CaseJoinMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>, TError,CaseJoinMutationVariables, TContext> => {
+
+const mutationKey = getCaseJoinMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseJoin =  useCaseJoinHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>, CaseJoinMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  caseJoin(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseJoinMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>>
+
+    export type CaseJoinMutationError = unknown
+    export type CaseJoinMutationVariables = {id: string}
+
+    /**
+ * Takes the caller's linked Minecraft account, which has to be on the network and needs the rank permission `ogcloud.mod.vanish`, to the player's server and beside them. Only the team sees it from then on, until it shows itself again with `/ogcloud vanish`.
+ * @summary Join the player a case is about
+ */
+export const useCaseJoin = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>, TError,CaseJoinMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>,
+        TError,
+        CaseJoinMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseJoinMutationOptions(options), queryClient);
+    }
+
+export type caseAddFileResponse201 = {
+  data: CaseFileView
+  status: 201
+}
+
+export type caseAddFileResponseSuccess = (caseAddFileResponse201) & {
+  headers: Headers;
+};
+;
+
+export type caseAddFileResponse = (caseAddFileResponseSuccess)
+
+export const getCaseAddFileUrl = (id: string,
+    params: CaseAddFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cases/${id}/files?${stringifiedParams}` : `/api/v1/cases/${id}/files`
+}
+
+/**
+ * The body is the file itself: PNG, JPEG, WebP, MP4 or WebM, whatever its name says.
+ * @summary Add a picture or a video to a case
+ */
+export const useCaseAddFileHook = (): (id: string,
+    params: CaseAddFileParams,
+    caseAddFileBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseAddFileResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    params: CaseAddFileParams,
+    caseAddFileBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseAddFileUrl(id,params),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/octet-stream' }, options?.headers),
+    body: caseAddFileBody
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseAddFileMutationKey = () => ['caseAddFile'] as const;
+
+export const useCaseAddFileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>, TError,CaseAddFileMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>, TError,CaseAddFileMutationVariables, TContext> => {
+
+const mutationKey = getCaseAddFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseAddFile =  useCaseAddFileHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>, CaseAddFileMutationVariables> = (props) => {
+          const {id,params,data} = props ?? {};
+
+          return  caseAddFile(id,params,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseAddFileMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>>
+    export type CaseAddFileMutationBody = Blob | undefined
+    export type CaseAddFileMutationError = unknown
+    export type CaseAddFileMutationVariables = {id: string;params: CaseAddFileParams;data?: Blob}
+
+    /**
+ * The body is the file itself: PNG, JPEG, WebP, MP4 or WebM, whatever its name says.
+ * @summary Add a picture or a video to a case
+ */
+export const useCaseAddFile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>, TError,CaseAddFileMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>,
+        TError,
+        CaseAddFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseAddFileMutationOptions(options), queryClient);
+    }
+
+export type caseFileTicketResponse200 = {
+  data: Ticket
+  status: 200
+}
+
+export type caseFileTicketResponseSuccess = (caseFileTicketResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseFileTicketResponse = (caseFileTicketResponseSuccess)
+
+export const getCaseFileTicketUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/files/view-ticket`
+}
+
+/**
+ * It opens each of them at `/api/v1/case-files/{id}`, for an hour.
+ * @summary Get a ticket for a case's files
+ */
+export const useCaseFileTicketHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseFileTicketResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseFileTicketUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseFileTicketMutationKey = () => ['caseFileTicket'] as const;
+
+export const useCaseFileTicketMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>, TError,CaseFileTicketMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>, TError,CaseFileTicketMutationVariables, TContext> => {
+
+const mutationKey = getCaseFileTicketMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseFileTicket =  useCaseFileTicketHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>, CaseFileTicketMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  caseFileTicket(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseFileTicketMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>>
+
+    export type CaseFileTicketMutationError = unknown
+    export type CaseFileTicketMutationVariables = {id: string}
+
+    /**
+ * It opens each of them at `/api/v1/case-files/{id}`, for an hour.
+ * @summary Get a ticket for a case's files
+ */
+export const useCaseFileTicket = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>, TError,CaseFileTicketMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>,
+        TError,
+        CaseFileTicketMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseFileTicketMutationOptions(options), queryClient);
+    }
+
+export type caseCommentResponse201 = {
+  data: CaseCommentView
+  status: 201
+}
+
+export type caseCommentResponseSuccess = (caseCommentResponse201) & {
+  headers: Headers;
+};
+;
+
+export type caseCommentResponse = (caseCommentResponseSuccess)
+
+export const getCaseCommentUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/comments`
+}
+
+/**
+ * Only the team reads it.
+ * @summary Write a comment on a case
+ */
+export const useCaseCommentHook = (): (id: string,
+    createCaseCommentRequest: CreateCaseCommentRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseCommentResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    createCaseCommentRequest: CreateCaseCommentRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseCommentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createCaseCommentRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseCommentMutationKey = () => ['caseComment'] as const;
+
+export const useCaseCommentMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseCommentHook>>>, TError,CaseCommentMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseCommentHook>>>, TError,CaseCommentMutationVariables, TContext> => {
+
+const mutationKey = getCaseCommentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseComment =  useCaseCommentHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseCommentHook>>>, CaseCommentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  caseComment(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseCommentMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseCommentHook>>>>
+    export type CaseCommentMutationBody = CreateCaseCommentRequest
+    export type CaseCommentMutationError = unknown
+    export type CaseCommentMutationVariables = {id: string;data: CreateCaseCommentRequest}
+
+    /**
+ * Only the team reads it.
+ * @summary Write a comment on a case
+ */
+export const useCaseComment = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseCommentHook>>>, TError,CaseCommentMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseCommentHook>>>,
+        TError,
+        CaseCommentMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseCommentMutationOptions(options), queryClient);
+    }
+
+export type caseCloseResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseCloseResponseSuccess = (caseCloseResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseCloseResponse = (caseCloseResponseSuccess)
+
+export const getCaseCloseUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/close`
+}
+
+/**
+ * Whoever reported the player hears that it was dealt with, or that nothing was found. A later report opens a new case. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Close a case
+ */
+export const useCaseCloseHook = (): (id: string,
+    closeCaseRequest: CloseCaseRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseCloseResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    closeCaseRequest: CloseCaseRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseCloseUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(closeCaseRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseCloseMutationKey = () => ['caseClose'] as const;
+
+export const useCaseCloseMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseCloseHook>>>, TError,CaseCloseMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseCloseHook>>>, TError,CaseCloseMutationVariables, TContext> => {
+
+const mutationKey = getCaseCloseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseClose =  useCaseCloseHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseCloseHook>>>, CaseCloseMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  caseClose(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseCloseMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseCloseHook>>>>
+    export type CaseCloseMutationBody = CloseCaseRequest
+    export type CaseCloseMutationError = unknown
+    export type CaseCloseMutationVariables = {id: string;data: CloseCaseRequest}
+
+    /**
+ * Whoever reported the player hears that it was dealt with, or that nothing was found. A later report opens a new case. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Close a case
+ */
+export const useCaseClose = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseCloseHook>>>, TError,CaseCloseMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseCloseHook>>>,
+        TError,
+        CaseCloseMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseCloseMutationOptions(options), queryClient);
+    }
+
+export type caseAssignResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseAssignResponseSuccess = (caseAssignResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseAssignResponse = (caseAssignResponseSuccess)
+
+export const getCaseAssignUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/assign`
+}
+
+/**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Hand a case to somebody else
+ */
+export const useCaseAssignHook = (): (id: string,
+    assignCaseRequest: AssignCaseRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseAssignResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    assignCaseRequest: AssignCaseRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseAssignUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(assignCaseRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseAssignMutationKey = () => ['caseAssign'] as const;
+
+export const useCaseAssignMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseAssignHook>>>, TError,CaseAssignMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseAssignHook>>>, TError,CaseAssignMutationVariables, TContext> => {
+
+const mutationKey = getCaseAssignMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseAssign =  useCaseAssignHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseAssignHook>>>, CaseAssignMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  caseAssign(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseAssignMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseAssignHook>>>>
+    export type CaseAssignMutationBody = AssignCaseRequest
+    export type CaseAssignMutationError = unknown
+    export type CaseAssignMutationVariables = {id: string;data: AssignCaseRequest}
+
+    /**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Hand a case to somebody else
+ */
+export const useCaseAssign = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseAssignHook>>>, TError,CaseAssignMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseAssignHook>>>,
+        TError,
+        CaseAssignMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseAssignMutationOptions(options), queryClient);
+    }
+
 export type loginStateResponse200 = {
   data: LoginState
   status: 200
@@ -8674,6 +11630,264 @@ export function useRolePermissions<TData = Awaited<ReturnType<ReturnType<typeof 
 
 
 
+export type punishmentListResponse200 = {
+  data: PagePunishmentView
+  status: 200
+}
+
+export type punishmentListResponseSuccess = (punishmentListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentListResponse = (punishmentListResponseSuccess)
+
+export const getPunishmentListUrl = (params?: PunishmentListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/punishments?${stringifiedParams}` : `/api/v1/punishments`
+}
+
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export const usePunishmentListHook = (): (params?: PunishmentListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (params?: PunishmentListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentListQueryKey = (params?: PunishmentListParams,) => {
+    const queryKey = [
+    `/api/v1/punishments`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, unknown>;
+    }
+
+
+export const usePunishmentListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError = unknown>(params?: PunishmentListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPunishmentListQueryKey(params);
+
+  const punishmentList =  usePunishmentListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>> = ({ signal }) => punishmentList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> }
+}
+
+export type PunishmentListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>>
+export type PunishmentListQueryError = unknown
+
+
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export function usePunishmentList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError = unknown>(
+ params: undefined |  PunishmentListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> }
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export function usePunishmentList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError = unknown>(
+ params?: PunishmentListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> }
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export function usePunishmentList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError = unknown>(
+ params?: PunishmentListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> }
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export function usePunishmentList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError = unknown>(
+ params?: PunishmentListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> } {
+
+  const queryOptions = usePunishmentListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type punishmentGetResponse200 = {
+  data: PunishmentView
+  status: 200
+}
+
+export type punishmentGetResponseSuccess = (punishmentGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentGetResponse = (punishmentGetResponseSuccess)
+
+export const getPunishmentGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishments/${id}`
+}
+
+/**
+ * @summary Get a punishment
+ */
+export const usePunishmentGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentGetQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/punishments/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, unknown>;
+    }
+
+
+export const usePunishmentGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPunishmentGetQueryKey(id);
+
+  const punishmentGet =  usePunishmentGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>> = ({ signal }) => punishmentGet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
+}
+
+export type PunishmentGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>>
+export type PunishmentGetQueryError = unknown
+
+
+/** @summary Get a punishment */
+export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
+/** @summary Get a punishment */
+export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
+/** @summary Get a punishment */
+export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
+/** @summary Get a punishment */
+export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> } {
+
+  const queryOptions = usePunishmentGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type privacyExportUserResponse200 = {
   data: UserExport
   status: 200
@@ -8902,6 +12116,132 @@ export function usePrivacyExportPlayer<TData = Awaited<ReturnType<ReturnType<typ
   const queryOptions = usePrivacyExportPlayerQueryOptions(uuid,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type portalListResponse200 = {
+  data: PortalView[]
+  status: 200
+}
+
+export type portalListResponseSuccess = (portalListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalListResponse = (portalListResponseSuccess)
+
+export const getPortalListUrl = (params?: PortalListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/portals?${stringifiedParams}` : `/api/v1/portals`
+}
+
+/**
+ * @summary List the portals
+ */
+export const usePortalListHook = (): (params?: PortalListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<portalListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (params?: PortalListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPortalListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPortalListQueryKey = (params?: PortalListParams,) => {
+    const queryKey = [
+    `/api/v1/portals`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, unknown>;
+    }
+
+
+export const usePortalListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError = unknown>(params?: PortalListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPortalListQueryKey(params);
+
+  const portalList =  usePortalListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>> = ({ signal }) => portalList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> }
+}
+
+export type PortalListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>>
+export type PortalListQueryError = unknown
+
+
+/** @summary List the portals */
+export function usePortalList<TData = Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError = unknown>(
+ params: undefined |  PortalListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> }
+/** @summary List the portals */
+export function usePortalList<TData = Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError = unknown>(
+ params?: PortalListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> }
+/** @summary List the portals */
+export function usePortalList<TData = Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError = unknown>(
+ params?: PortalListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> }
+/** @summary List the portals */
+export function usePortalList<TData = Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError = unknown>(
+ params?: PortalListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> } {
+
+  const queryOptions = usePortalListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -9147,6 +12487,270 @@ export function usePlayerGet<TData = Awaited<ReturnType<ReturnType<typeof usePla
   const queryOptions = usePlayerGetQueryOptions(uuid,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type secondAccountListResponse200 = {
+  data: SecondAccountView[]
+  status: 200
+}
+
+export type secondAccountListResponseSuccess = (secondAccountListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type secondAccountListResponse = (secondAccountListResponseSuccess)
+
+export const getSecondAccountListUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/second-accounts`
+}
+
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
+ * @summary List who joined from the same address as a player
+ */
+export const useSecondAccountListHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<secondAccountListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getSecondAccountListUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getSecondAccountListQueryKey = (uuid: string,) => {
+    const queryKey = [
+    `/api/v1/players/${uuid}/second-accounts`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, unknown>;
+    }
+
+
+export const useSecondAccountListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSecondAccountListQueryKey(uuid);
+
+  const secondAccountList =  useSecondAccountListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>> = ({ signal }) => secondAccountList(uuid, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uuid !== null && uuid !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
+}
+
+export type SecondAccountListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>>
+export type SecondAccountListQueryError = unknown
+
+
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
+ * @summary List who joined from the same address as a player
+ */
+export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
+ uuid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
+ * @summary List who joined from the same address as a player
+ */
+export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
+ * @summary List who joined from the same address as a player
+ */
+export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
+ * @summary List who joined from the same address as a player
+ */
+export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> } {
+
+  const queryOptions = useSecondAccountListQueryOptions(uuid,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type punishmentChoicesResponse200 = {
+  data: PunishmentChoiceView[]
+  status: 200
+}
+
+export type punishmentChoicesResponseSuccess = (punishmentChoicesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentChoicesResponse = (punishmentChoicesResponseSuccess)
+
+export const getPunishmentChoicesUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments/choices`
+}
+
+/**
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export const usePunishmentChoicesHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentChoicesResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentChoicesUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentChoicesQueryKey = (uuid: string,) => {
+    const queryKey = [
+    `/api/v1/players/${uuid}/punishments/choices`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, unknown>;
+    }
+
+
+export const usePunishmentChoicesQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPunishmentChoicesQueryKey(uuid);
+
+  const punishmentChoices =  usePunishmentChoicesHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>> = ({ signal }) => punishmentChoices(uuid, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uuid !== null && uuid !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
+}
+
+export type PunishmentChoicesQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>>
+export type PunishmentChoicesQueryError = unknown
+
+
+/**
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
+ uuid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
+/**
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
+/**
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
+/**
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> } {
+
+  const queryOptions = usePunishmentChoicesQueryOptions(uuid,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -10052,6 +13656,7 @@ export const getLogAuditUrl = (params?: LogAuditParams,) => {
 }
 
 /**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
  * @summary List who changed what
  */
 export const useLogAuditHook = (): (params?: LogAuditParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<logAuditResponse> => {
@@ -10104,7 +13709,10 @@ export type LogAuditQueryResult = NonNullable<Awaited<ReturnType<ReturnType<type
 export type LogAuditQueryError = unknown
 
 
-/** @summary List who changed what */
+/**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
+ * @summary List who changed what
+ */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params: undefined |  LogAuditParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -10115,7 +13723,10 @@ export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogA
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError> }
-/** @summary List who changed what */
+/**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
+ * @summary List who changed what
+ */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params?: LogAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -10126,12 +13737,18 @@ export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogA
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError> }
-/** @summary List who changed what */
+/**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
+ * @summary List who changed what
+ */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params?: LogAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError> }
-/** @summary List who changed what */
+/**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
+ * @summary List who changed what
+ */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params?: LogAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -10550,7 +14167,7 @@ export function useGroupDeleted<TData = Awaited<ReturnType<ReturnType<typeof use
 
 
 export type eventStreamResponse200 = {
-  stream: AsyncIterable<ServerEvent | JobEvent | ScalingEvent | AlertEvent>
+  stream: AsyncIterable<ServerEvent | JobEvent | ScalingEvent | AlertEvent | CaseEvent>
   status: 200
 }
 
@@ -10577,7 +14194,7 @@ export const getEventStreamUrl = (params: EventStreamParams,) => {
 }
 
 /**
- * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
+ * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling`, `alert` or `case`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
  * @summary Listen to what happens
  */
 export const useEventStreamHook = (): (params: EventStreamParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1] & { retryDelay?: number; maxRetryDelay?: number; reconnect?: boolean }) => Promise<eventStreamResponse> => {
@@ -10626,10 +14243,775 @@ export const useEventStreamHook = (): (params: EventStreamParams, options?: Para
     }
     return { data: errorData, status: res.status, headers: res.headers } as unknown as eventStreamResponse;
   }
-  const _sseStream = createEventStream<ServerEvent | JobEvent | ScalingEvent | AlertEvent>(res, _sseFetch, _sseUrl, _sseInit, { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect });
+  const _sseStream = createEventStream<ServerEvent | JobEvent | ScalingEvent | AlertEvent | CaseEvent>(res, _sseFetch, _sseUrl, _sseInit, { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect });
   return { status: res.status, stream: _sseStream, headers: res.headers } as eventStreamResponse;
 }
   }
+
+
+
+
+export type caseListResponse200 = {
+  data: PageCaseView
+  status: 200
+}
+
+export type caseListResponseSuccess = (caseListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseListResponse = (caseListResponseSuccess)
+
+export const getCaseListUrl = (params?: CaseListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["state"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cases?${stringifiedParams}` : `/api/v1/cases`
+}
+
+/**
+ * What players reported, the newest first. One about the caller's own player is left out.
+ * @summary List the cases
+ */
+export const useCaseListHook = (): (params?: CaseListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (params?: CaseListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseListQueryKey = (params?: CaseListParams,) => {
+    const queryKey = [
+    `/api/v1/cases`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, unknown>;
+    }
+
+
+export const useCaseListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError = unknown>(params?: CaseListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCaseListQueryKey(params);
+
+  const caseList =  useCaseListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>> = ({ signal }) => caseList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError> }
+}
+
+export type CaseListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>>
+export type CaseListQueryError = unknown
+
+
+/**
+ * What players reported, the newest first. One about the caller's own player is left out.
+ * @summary List the cases
+ */
+export function useCaseList<TData = Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError = unknown>(
+ params: undefined |  CaseListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError> }
+/**
+ * What players reported, the newest first. One about the caller's own player is left out.
+ * @summary List the cases
+ */
+export function useCaseList<TData = Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError = unknown>(
+ params?: CaseListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError> }
+/**
+ * What players reported, the newest first. One about the caller's own player is left out.
+ * @summary List the cases
+ */
+export function useCaseList<TData = Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError = unknown>(
+ params?: CaseListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError> }
+/**
+ * What players reported, the newest first. One about the caller's own player is left out.
+ * @summary List the cases
+ */
+export function useCaseList<TData = Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError = unknown>(
+ params?: CaseListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError> } {
+
+  const queryOptions = useCaseListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseListHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type caseGetResponse200 = {
+  data: CaseDetailsView
+  status: 200
+}
+
+export type caseGetResponseSuccess = (caseGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseGetResponse = (caseGetResponseSuccess)
+
+export const getCaseGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}`
+}
+
+/**
+ * @summary Get a case with its reports, chat, comments and files
+ */
+export const useCaseGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseGetQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/cases/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, unknown>;
+    }
+
+
+export const useCaseGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCaseGetQueryKey(id);
+
+  const caseGet =  useCaseGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>> = ({ signal }) => caseGet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError> }
+}
+
+export type CaseGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>>
+export type CaseGetQueryError = unknown
+
+
+/** @summary Get a case with its reports, chat, comments and files */
+export function useCaseGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError> }
+/** @summary Get a case with its reports, chat, comments and files */
+export function useCaseGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError> }
+/** @summary Get a case with its reports, chat, comments and files */
+export function useCaseGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError> }
+/** @summary Get a case with its reports, chat, comments and files */
+export function useCaseGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError> } {
+
+  const queryOptions = useCaseGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type caseDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type caseDeleteResponseSuccess = (caseDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type caseDeleteResponse = (caseDeleteResponseSuccess)
+
+export const getCaseDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}`
+}
+
+/**
+ * Its reports, chat, comments and files go with it; what the player got for it stays.
+ * @summary Delete a case
+ */
+export const useCaseDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseDeleteResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseDeleteMutationKey = () => ['caseDelete'] as const;
+
+export const useCaseDeleteMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteHook>>>, TError,CaseDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteHook>>>, TError,CaseDeleteMutationVariables, TContext> => {
+
+const mutationKey = getCaseDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseDelete =  useCaseDeleteHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseDeleteHook>>>, CaseDeleteMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  caseDelete(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseDeleteMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseDeleteHook>>>>
+
+    export type CaseDeleteMutationError = unknown
+    export type CaseDeleteMutationVariables = {id: string}
+
+    /**
+ * Its reports, chat, comments and files go with it; what the player got for it stays.
+ * @summary Delete a case
+ */
+export const useCaseDelete = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteHook>>>, TError,CaseDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseDeleteHook>>>,
+        TError,
+        CaseDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseDeleteMutationOptions(options), queryClient);
+    }
+
+export type caseAssigneesResponse200 = {
+  data: AssigneeView[]
+  status: 200
+}
+
+export type caseAssigneesResponseSuccess = (caseAssigneesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseAssigneesResponse = (caseAssigneesResponseSuccess)
+
+export const getCaseAssigneesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/assignees`
+}
+
+/**
+ * Dashboard users with `moderation:write`, and players online with `ogcloud.mod.reports`.
+ * @summary List who can be given a case
+ */
+export const useCaseAssigneesHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseAssigneesResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseAssigneesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseAssigneesQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/cases/${id}/assignees`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, unknown>;
+    }
+
+
+export const useCaseAssigneesQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCaseAssigneesQueryKey(id);
+
+  const caseAssignees =  useCaseAssigneesHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>> = ({ signal }) => caseAssignees(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError> }
+}
+
+export type CaseAssigneesQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>>
+export type CaseAssigneesQueryError = unknown
+
+
+/**
+ * Dashboard users with `moderation:write`, and players online with `ogcloud.mod.reports`.
+ * @summary List who can be given a case
+ */
+export function useCaseAssignees<TData = Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError> }
+/**
+ * Dashboard users with `moderation:write`, and players online with `ogcloud.mod.reports`.
+ * @summary List who can be given a case
+ */
+export function useCaseAssignees<TData = Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError> }
+/**
+ * Dashboard users with `moderation:write`, and players online with `ogcloud.mod.reports`.
+ * @summary List who can be given a case
+ */
+export function useCaseAssignees<TData = Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError> }
+/**
+ * Dashboard users with `moderation:write`, and players online with `ogcloud.mod.reports`.
+ * @summary List who can be given a case
+ */
+export function useCaseAssignees<TData = Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError> } {
+
+  const queryOptions = useCaseAssigneesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseAssigneesHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type caseCountsResponse200 = {
+  data: CaseCounts
+  status: 200
+}
+
+export type caseCountsResponseSuccess = (caseCountsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseCountsResponse = (caseCountsResponseSuccess)
+
+export const getCaseCountsUrl = (params?: CaseCountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cases/counts?${stringifiedParams}` : `/api/v1/cases/counts`
+}
+
+/**
+ * @summary Count the cases that wait
+ */
+export const useCaseCountsHook = (): (params?: CaseCountsParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseCountsResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (params?: CaseCountsParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseCountsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseCountsQueryKey = (params?: CaseCountsParams,) => {
+    const queryKey = [
+    `/api/v1/cases/counts`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, unknown>;
+    }
+
+
+export const useCaseCountsQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCaseCountsQueryKey(params);
+
+  const caseCounts =  useCaseCountsHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>> = ({ signal }) => caseCounts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> }
+}
+
+export type CaseCountsQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>>
+export type CaseCountsQueryError = unknown
+
+
+/** @summary Count the cases that wait */
+export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
+ params: undefined |  CaseCountsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> }
+/** @summary Count the cases that wait */
+export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
+ params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> }
+/** @summary Count the cases that wait */
+export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
+ params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> }
+/** @summary Count the cases that wait */
+export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
+ params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> } {
+
+  const queryOptions = useCaseCountsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type caseFileGetResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type caseFileGetResponseSuccess = (caseFileGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseFileGetResponse = (caseFileGetResponseSuccess)
+
+export const getCaseFileGetUrl = (id: string,
+    params: CaseFileGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/case-files/${id}?${stringifiedParams}` : `/api/v1/case-files/${id}`
+}
+
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export const useCaseFileGetHook = (): (id: string,
+    params: CaseFileGetParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseFileGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    params: CaseFileGetParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseFileGetUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseFileGetQueryKey = (id: string,
+    params?: CaseFileGetParams,) => {
+    const queryKey = [
+    `/api/v1/case-files/${id}`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, unknown>;
+    }
+
+
+export const useCaseFileGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError = unknown>(id: string,
+    params: CaseFileGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCaseFileGetQueryKey(id,params);
+
+  const caseFileGet =  useCaseFileGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>> = ({ signal }) => caseFileGet(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> }
+}
+
+export type CaseFileGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>>
+export type CaseFileGetQueryError = unknown
+
+
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export function useCaseFileGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError = unknown>(
+ id: string,
+    params: CaseFileGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> }
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export function useCaseFileGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError = unknown>(
+ id: string,
+    params: CaseFileGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> }
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export function useCaseFileGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError = unknown>(
+ id: string,
+    params: CaseFileGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> }
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export function useCaseFileGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError = unknown>(
+ id: string,
+    params: CaseFileGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> } {
+
+  const queryOptions = useCaseFileGetQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
 
 
 
@@ -10820,6 +15202,102 @@ export const useUserRevokeLogins = <TError = unknown,
       return useMutation(useUserRevokeLoginsMutationOptions(options), queryClient);
     }
 
+export type noteDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type noteDeleteResponseSuccess = (noteDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type noteDeleteResponse = (noteDeleteResponseSuccess)
+
+export const getNoteDeleteUrl = (uuid: string,
+    id: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes/${id}`
+}
+
+/**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a note about a player
+ */
+export const useNoteDeleteHook = (): (uuid: string,
+    id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<noteDeleteResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string,
+    id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getNoteDeleteUrl(uuid,id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getNoteDeleteMutationKey = () => ['noteDelete'] as const;
+
+export const useNoteDeleteMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>, TError,NoteDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>, TError,NoteDeleteMutationVariables, TContext> => {
+
+const mutationKey = getNoteDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const noteDelete =  useNoteDeleteHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>, NoteDeleteMutationVariables> = (props) => {
+          const {uuid,id} = props ?? {};
+
+          return  noteDelete(uuid,id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NoteDeleteMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>>
+
+    export type NoteDeleteMutationError = unknown
+    export type NoteDeleteMutationVariables = {uuid: string;id: string}
+
+    /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a note about a player
+ */
+export const useNoteDelete = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>, TError,NoteDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>,
+        TError,
+        NoteDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(useNoteDeleteMutationOptions(options), queryClient);
+    }
+
 export type meRevokeLoginResponse204 = {
   data: void
   status: 204
@@ -11003,5 +15481,197 @@ export const useTemplateDelete = <TError = unknown,
         TContext
       > => {
       return useMutation(useTemplateDeleteMutationOptions(options), queryClient);
+    }
+
+export type caseDeleteFileResponse204 = {
+  data: void
+  status: 204
+}
+
+export type caseDeleteFileResponseSuccess = (caseDeleteFileResponse204) & {
+  headers: Headers;
+};
+;
+
+export type caseDeleteFileResponse = (caseDeleteFileResponseSuccess)
+
+export const getCaseDeleteFileUrl = (id: string,
+    file: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/files/${file}`
+}
+
+/**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a file of a case
+ */
+export const useCaseDeleteFileHook = (): (id: string,
+    file: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseDeleteFileResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    file: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseDeleteFileUrl(id,file),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseDeleteFileMutationKey = () => ['caseDeleteFile'] as const;
+
+export const useCaseDeleteFileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>, TError,CaseDeleteFileMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>, TError,CaseDeleteFileMutationVariables, TContext> => {
+
+const mutationKey = getCaseDeleteFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseDeleteFile =  useCaseDeleteFileHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>, CaseDeleteFileMutationVariables> = (props) => {
+          const {id,file} = props ?? {};
+
+          return  caseDeleteFile(id,file,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseDeleteFileMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>>
+
+    export type CaseDeleteFileMutationError = unknown
+    export type CaseDeleteFileMutationVariables = {id: string;file: string}
+
+    /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a file of a case
+ */
+export const useCaseDeleteFile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>, TError,CaseDeleteFileMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>,
+        TError,
+        CaseDeleteFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseDeleteFileMutationOptions(options), queryClient);
+    }
+
+export type caseDeleteCommentResponse204 = {
+  data: void
+  status: 204
+}
+
+export type caseDeleteCommentResponseSuccess = (caseDeleteCommentResponse204) & {
+  headers: Headers;
+};
+;
+
+export type caseDeleteCommentResponse = (caseDeleteCommentResponseSuccess)
+
+export const getCaseDeleteCommentUrl = (id: string,
+    comment: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/comments/${comment}`
+}
+
+/**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a comment on a case
+ */
+export const useCaseDeleteCommentHook = (): (id: string,
+    comment: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseDeleteCommentResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    comment: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseDeleteCommentUrl(id,comment),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseDeleteCommentMutationKey = () => ['caseDeleteComment'] as const;
+
+export const useCaseDeleteCommentMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteCommentHook>>>, TError,CaseDeleteCommentMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteCommentHook>>>, TError,CaseDeleteCommentMutationVariables, TContext> => {
+
+const mutationKey = getCaseDeleteCommentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseDeleteComment =  useCaseDeleteCommentHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseDeleteCommentHook>>>, CaseDeleteCommentMutationVariables> = (props) => {
+          const {id,comment} = props ?? {};
+
+          return  caseDeleteComment(id,comment,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseDeleteCommentMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseDeleteCommentHook>>>>
+
+    export type CaseDeleteCommentMutationError = unknown
+    export type CaseDeleteCommentMutationVariables = {id: string;comment: string}
+
+    /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a comment on a case
+ */
+export const useCaseDeleteComment = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteCommentHook>>>, TError,CaseDeleteCommentMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseDeleteCommentHook>>>,
+        TError,
+        CaseDeleteCommentMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseDeleteCommentMutationOptions(options), queryClient);
     }
 

@@ -38,7 +38,7 @@ class PermissionCatalogTest(
     fun `no change is guarded by a read permission`() {
         endpoints
             .filter { it.method != "GET" && it.access.endsWith(":read") }
-            .filterNot { it.path.endsWith("/download-ticket") } // It changes nothing: the ticket reads once.
+            .filterNot { it.path.endsWith("-ticket") } // They change nothing: a ticket only reads.
             .shouldBeEmpty()
     }
 
@@ -55,7 +55,7 @@ class PermissionCatalogTest(
         handler: HandlerMethod,
     ): List<Endpoint> {
         val access =
-            handler.getMethodAnnotation(Requires::class.java)?.permission?.scope
+            handler.getMethodAnnotation(Requires::class.java)?.scopes()?.joinToString(" or ")
                 ?: when {
                     handler.hasMethodAnnotation(AnyCaller::class.java) -> "any-caller"
                     handler.hasMethodAnnotation(Anonymous::class.java) -> "anonymous"

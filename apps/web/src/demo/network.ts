@@ -17,12 +17,17 @@ import type {
   PermissionGroupSettings,
   PermissionGroupView,
   PlayerView,
+  PortalSettings,
+  PortalView,
+  PunishmentView,
+  PunishRequest,
   RankView,
   ScalingLogView,
   SearchResult,
   ServerView,
   SetRankRequest,
   TemplateVersionView,
+  TransferAllRequest,
   TransferRequest,
   UserView,
 } from "@ogcloud/api-client";
@@ -30,9 +35,11 @@ import { HttpStatus } from "../http.ts";
 import * as first from "../mocks/fixtures.ts";
 import { settingsWithIcon } from "../mocks/icon.ts";
 import { packNameOf } from "../mocks/modrinth.ts";
-import { DAY_MS, MINUTE_MS } from "../timing.ts";
+import { DAY_MS, iso, MINUTE_MS } from "../timing.ts";
+import { Cases } from "./cases.ts";
 import type { Person } from "./crowd.ts";
-import { Refusal } from "./refusal.ts";
+import { Moderation } from "./moderation.ts";
+import { gone, Refusal, taken } from "./refusal.ts";
 import { isComing, isRunning, type Machine, viewAt } from "./servers.ts";
 import { World } from "./world.ts";
 
@@ -55,8 +62,6 @@ const SECONDS: Readonly<Record<string, number>> = {
   s: 1,
 };
 
-const iso = (at: number) => new Date(at).toISOString();
-
 const activeOnly = (version: TemplateVersionView, activeId: string) => ({
   ...version,
   active: version.id === activeId,
@@ -70,14 +75,6 @@ function grants(node: string, wanted: string): boolean {
     own === wanted ||
     (own.endsWith(".*") && wanted.startsWith(own.slice(0, -1)))
   );
-}
-
-function gone(what: string): never {
-  throw new Refusal(HttpStatus.NOT_FOUND, `There is no such ${what}`);
-}
-
-function taken(what: string, id: string): never {
-  throw new Refusal(HttpStatus.CONFLICT, `${what} ${id} already exists`);
 }
 
 /** Puts the new one in the old one's place. */
@@ -104,6 +101,7 @@ export class DemoNetwork {
   readonly #groups = structuredClone(first.groups);
   readonly #deleted = structuredClone(first.deletedGroups);
   readonly #npcs = structuredClone(first.npcs);
+  readonly #portals = structuredClone(first.portals);
   readonly #ranks = structuredClone(first.permissionGroups);
   readonly #audit = structuredClone(first.auditEntries);
   readonly #scaling = structuredClone(first.overview.recentScaling);
@@ -118,6 +116,8 @@ export class DemoNetwork {
   readonly #running = new Map<string, Progress>();
   readonly #replacing = new Map<string, readonly string[]>();
   readonly #world: World;
+  readonly moderation: Moderation;
+  readonly cases: Cases;
   readonly #start: OverviewView;
   readonly #samples: { at: number; overview: OverviewView }[] = [];
   #settings = settingsWithIcon;
@@ -125,12 +125,15 @@ export class DemoNetwork {
 
   constructor(now: () => number) {
     this.#now = now;
+    this.moderation = new Moderation(now, () => this.#id("f"));
+    this.cases = new Cases(now, () => this.#id("5"));
     this.#world = new World(
       {
         groups: () => this.#groups,
         defaultGroupId: () => this.#settings.settings.defaultGroupId,
         closed: () => this.#settings.settings.maintenance,
         mayPass: ({ rankId }) => this.#mayPass(rankId),
+        banned: ({ uuid }) => this.moderation.isBanned(uuid),
         paused: (groupId) => this.#paused.has(groupId),
         rolling: (groupId) =>
           [...this.#replacing.values()].some((ids) => ids.includes(groupId)),
@@ -261,6 +264,8 @@ export class DemoNetwork {
     this.#npcs.filter(
       ({ settings }) => !groupId || settings.groupId === groupId,
     );
+  portals = (groupId?: string | null): PortalView[] =>
+    this.#portals.filter((portal) => !groupId || portal.groupId === groupId);
   ranks = (): PermissionGroupView[] => this.#ranks;
   settings = (): NetworkSettingsView => this.#settings;
   scaling = (groupId?: string | null): ScalingLogView[] =>
@@ -273,6 +278,10 @@ export class DemoNetwork {
 
   npc(id: string): NpcView {
     return this.#npcs.find((npc) => npc.id === id) ?? gone("NPC");
+  }
+
+  portal(id: string): PortalView {
+    return this.#portals.find((portal) => portal.id === id) ?? gone("portal");
   }
 
   rank(id: string): PermissionGroupView {
@@ -328,18 +337,36 @@ export class DemoNetwork {
   }
 
   /** Moves everybody on a server or behind a proxy, or disconnects them when no target is named. */
-  transferAll(id: string, target: TransferRequest): void {
+  transferAll(id: string, target: TransferAllRequest): void {
     const now = this.#settle();
     for (const person of [...this.#world.peopleOn(this.#machine(id))])
-      this.#transfer(person, target, now);
+      if (target.kickMessage == null) this.#move(person, target);
+      else this.#world.kick(person, now);
   }
 
   transfer(uuid: string, target: TransferRequest): void {
+    this.#settle();
+    this.#move(this.#online(uuid), target);
+  }
+
+  /** A kick or ban also ends their session; the world keeps whoever is banned away. */
+  punish(uuid: string, request: PunishRequest): PunishmentView {
     const now = this.#settle();
-    const found = this.#world
-      .online()
-      .find(({ person }) => person.uuid === uuid);
-    this.#transfer(found?.person ?? gone("player"), target, now);
+    const { name, session } = this.player(uuid);
+    const online = session != null;
+    const punishment = this.moderation.punish(
+      { uuid, name, online },
+      request,
+      this.cases.mineAbout(uuid),
+    );
+    if (online && punishment.kind !== "MUTE")
+      this.#world.kick(this.#online(uuid), now);
+    return punishment;
+  }
+
+  deleteCase(id: string): void {
+    this.cases.delete(id);
+    this.moderation.forgetCase(id);
   }
 
   setRank(
@@ -460,6 +487,19 @@ export class DemoNetwork {
 
   deleteNpc(id: string): void {
     without(this.#npcs, this.npc(id).id);
+  }
+
+  updatePortal(id: string, settings: PortalSettings): PortalView {
+    const portal = this.portal(id);
+    return replace(this.#portals, {
+      ...portal,
+      settings,
+      version: portal.version + 1,
+    });
+  }
+
+  deletePortal(id: string): void {
+    without(this.#portals, this.portal(id).id);
   }
 
   createRank(
@@ -653,11 +693,16 @@ export class DemoNetwork {
     );
   }
 
-  #transfer(person: Person, target: TransferRequest, now: number): void {
-    const { serverId, groupId } = target;
+  #online(uuid: string): Person {
+    const found = this.#world
+      .online()
+      .find(({ person }) => person.uuid === uuid);
+    return found?.person ?? gone("player");
+  }
+
+  #move(person: Person, { serverId, groupId }: TransferRequest): void {
     if (serverId) this.#world.move(person, { serverId });
     else if (groupId) this.#world.move(person, { groupId });
-    else this.#world.kick(person, now);
   }
 
   #mayPass(rankId: string): boolean {

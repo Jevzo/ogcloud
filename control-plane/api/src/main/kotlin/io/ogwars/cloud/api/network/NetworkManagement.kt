@@ -26,21 +26,13 @@ class NetworkManagement(
 ) {
     fun get(): Revisioned<NetworkSettings> = network.load()
 
-    /**
-     * The EULA acceptance and the link requirement are kept as stored: only [recordEula] sets the one, for an owner or
-     * the chart (D-0100), and only [requireMinecraftLink] the other, for an owner (D-0229).
-     */
+    /** Saves [edit] of what is stored, if that still has [expectedVersion]. What it does not name stays (D-0229). */
     fun update(
         actor: Actor,
         expectedVersion: Long,
-        settings: NetworkSettings,
+        edit: (NetworkSettings) -> NetworkSettings,
     ): Revisioned<NetworkSettings> {
-        settings.requireValid()
-        val stored = network.load().value
-        network.save(
-            expectedVersion,
-            settings.copy(eulaAcceptedAt = stored.eulaAcceptedAt, requireMinecraftLink = stored.requireMinecraftLink),
-        )
+        network.save(expectedVersion, edit(network.load().value).also(NetworkSettings::requireValid))
         announcements.networkSettings(actor)
         return get()
     }

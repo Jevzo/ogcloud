@@ -308,11 +308,14 @@ type TransferRequested struct {
 	//	*TransferRequested_ServerId
 	//	*TransferRequested_GroupId
 	//	*TransferRequested_KickMessage
+	//	*TransferRequested_Punishment
 	Destination isTransferRequested_Destination `protobuf_oneof:"destination"`
 	// Unset uses the network's routing strategy.
 	RoutingStrategy RoutingStrategy `protobuf:"varint,7,opt,name=routing_strategy,json=routingStrategy,proto3,enum=ogcloud.events.v1.RoutingStrategy" json:"routing_strategy,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// A moderator joins the player a case is about (D-0363); only the API says so.
+	HiddenArrival *HiddenArrival `protobuf:"bytes,11,opt,name=hidden_arrival,json=hiddenArrival,proto3" json:"hidden_arrival,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TransferRequested) Reset() {
@@ -420,11 +423,27 @@ func (x *TransferRequested) GetKickMessage() string {
 	return ""
 }
 
+func (x *TransferRequested) GetPunishment() *Punishment {
+	if x != nil {
+		if x, ok := x.Destination.(*TransferRequested_Punishment); ok {
+			return x.Punishment
+		}
+	}
+	return nil
+}
+
 func (x *TransferRequested) GetRoutingStrategy() RoutingStrategy {
 	if x != nil {
 		return x.RoutingStrategy
 	}
 	return RoutingStrategy_ROUTING_STRATEGY_UNSPECIFIED
+}
+
+func (x *TransferRequested) GetHiddenArrival() *HiddenArrival {
+	if x != nil {
+		return x.HiddenArrival
+	}
+	return nil
 }
 
 type isTransferRequested_Subject interface {
@@ -468,11 +487,73 @@ type TransferRequested_KickMessage struct {
 	KickMessage string `protobuf:"bytes,6,opt,name=kick_message,json=kickMessage,proto3,oneof"`
 }
 
+type TransferRequested_Punishment struct {
+	// Disconnect one player for this kick (D-0364).
+	Punishment *Punishment `protobuf:"bytes,10,opt,name=punishment,proto3,oneof"`
+}
+
 func (*TransferRequested_ServerId) isTransferRequested_Destination() {}
 
 func (*TransferRequested_GroupId) isTransferRequested_Destination() {}
 
 func (*TransferRequested_KickMessage) isTransferRequested_Destination() {}
+
+func (*TransferRequested_Punishment) isTransferRequested_Destination() {}
+
+// Somebody comes to a server whom only the team sees there.
+type HiddenArrival struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whom they stand beside.
+	BesidePlayerUuid string `protobuf:"bytes,1,opt,name=beside_player_uuid,json=besidePlayerUuid,proto3" json:"beside_player_uuid,omitempty"`
+	// The version of their profile that hid them, since it may reach the nodes later than this.
+	ProfileVersion uint64 `protobuf:"varint,2,opt,name=profile_version,json=profileVersion,proto3" json:"profile_version,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *HiddenArrival) Reset() {
+	*x = HiddenArrival{}
+	mi := &file_ogcloud_events_v1_player_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HiddenArrival) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HiddenArrival) ProtoMessage() {}
+
+func (x *HiddenArrival) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_events_v1_player_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HiddenArrival.ProtoReflect.Descriptor instead.
+func (*HiddenArrival) Descriptor() ([]byte, []int) {
+	return file_ogcloud_events_v1_player_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *HiddenArrival) GetBesidePlayerUuid() string {
+	if x != nil {
+		return x.BesidePlayerUuid
+	}
+	return ""
+}
+
+func (x *HiddenArrival) GetProfileVersion() uint64 {
+	if x != nil {
+		return x.ProfileVersion
+	}
+	return 0
+}
 
 // The older connection of a player who logged in again on another proxy (D-0325). Their session names the new proxy, so
 // this names the old one.
@@ -486,7 +567,7 @@ type ReplacedLogin struct {
 
 func (x *ReplacedLogin) Reset() {
 	*x = ReplacedLogin{}
-	mi := &file_ogcloud_events_v1_player_proto_msgTypes[5]
+	mi := &file_ogcloud_events_v1_player_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -498,7 +579,7 @@ func (x *ReplacedLogin) String() string {
 func (*ReplacedLogin) ProtoMessage() {}
 
 func (x *ReplacedLogin) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_player_proto_msgTypes[5]
+	mi := &file_ogcloud_events_v1_player_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -511,7 +592,7 @@ func (x *ReplacedLogin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplacedLogin.ProtoReflect.Descriptor instead.
 func (*ReplacedLogin) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_player_proto_rawDescGZIP(), []int{5}
+	return file_ogcloud_events_v1_player_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ReplacedLogin) GetPlayerUuid() string {
@@ -540,7 +621,7 @@ type LinkCodeIssued struct {
 
 func (x *LinkCodeIssued) Reset() {
 	*x = LinkCodeIssued{}
-	mi := &file_ogcloud_events_v1_player_proto_msgTypes[6]
+	mi := &file_ogcloud_events_v1_player_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -552,7 +633,7 @@ func (x *LinkCodeIssued) String() string {
 func (*LinkCodeIssued) ProtoMessage() {}
 
 func (x *LinkCodeIssued) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_player_proto_msgTypes[6]
+	mi := &file_ogcloud_events_v1_player_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -565,7 +646,7 @@ func (x *LinkCodeIssued) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkCodeIssued.ProtoReflect.Descriptor instead.
 func (*LinkCodeIssued) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_player_proto_rawDescGZIP(), []int{6}
+	return file_ogcloud_events_v1_player_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *LinkCodeIssued) GetMetadata() *EventMetadata {
@@ -602,7 +683,7 @@ type ProxyPlayersSnapshot struct {
 
 func (x *ProxyPlayersSnapshot) Reset() {
 	*x = ProxyPlayersSnapshot{}
-	mi := &file_ogcloud_events_v1_player_proto_msgTypes[7]
+	mi := &file_ogcloud_events_v1_player_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -614,7 +695,7 @@ func (x *ProxyPlayersSnapshot) String() string {
 func (*ProxyPlayersSnapshot) ProtoMessage() {}
 
 func (x *ProxyPlayersSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_player_proto_msgTypes[7]
+	mi := &file_ogcloud_events_v1_player_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -627,7 +708,7 @@ func (x *ProxyPlayersSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProxyPlayersSnapshot.ProtoReflect.Descriptor instead.
 func (*ProxyPlayersSnapshot) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_player_proto_rawDescGZIP(), []int{7}
+	return file_ogcloud_events_v1_player_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ProxyPlayersSnapshot) GetMetadata() *EventMetadata {
@@ -663,7 +744,7 @@ type SnapshotPlayer struct {
 
 func (x *SnapshotPlayer) Reset() {
 	*x = SnapshotPlayer{}
-	mi := &file_ogcloud_events_v1_player_proto_msgTypes[8]
+	mi := &file_ogcloud_events_v1_player_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -675,7 +756,7 @@ func (x *SnapshotPlayer) String() string {
 func (*SnapshotPlayer) ProtoMessage() {}
 
 func (x *SnapshotPlayer) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_player_proto_msgTypes[8]
+	mi := &file_ogcloud_events_v1_player_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -688,7 +769,7 @@ func (x *SnapshotPlayer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotPlayer.ProtoReflect.Descriptor instead.
 func (*SnapshotPlayer) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_player_proto_rawDescGZIP(), []int{8}
+	return file_ogcloud_events_v1_player_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SnapshotPlayer) GetPlayerUuid() string {
@@ -716,7 +797,7 @@ var File_ogcloud_events_v1_player_proto protoreflect.FileDescriptor
 
 const file_ogcloud_events_v1_player_proto_rawDesc = "" +
 	"\n" +
-	"\x1eogcloud/events/v1/player.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\xcd\x02\n" +
+	"\x1eogcloud/events/v1/player.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\x1a\"ogcloud/events/v1/punishment.proto\"\xcd\x02\n" +
 	"\x0ePlayerActivity\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1f\n" +
 	"\vplayer_uuid\x18\x02 \x01(\tR\n" +
@@ -736,7 +817,7 @@ const file_ogcloud_events_v1_player_proto_rawDesc = "" +
 	"toServerId\x12\x19\n" +
 	"\bproxy_id\x18\x03 \x01(\tR\aproxyId\"/\n" +
 	"\x12PlayerDisconnected\x12\x19\n" +
-	"\bproxy_id\x18\x01 \x01(\tR\aproxyId\"\xbf\x03\n" +
+	"\bproxy_id\x18\x01 \x01(\tR\aproxyId\"\xc9\x04\n" +
 	"\x11TransferRequested\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12!\n" +
 	"\vplayer_uuid\x18\x02 \x01(\tH\x00R\n" +
@@ -745,10 +826,18 @@ const file_ogcloud_events_v1_player_proto_rawDesc = "" +
 	"\x0ereplaced_login\x18\t \x01(\v2 .ogcloud.events.v1.ReplacedLoginH\x00R\rreplacedLogin\x12\x1d\n" +
 	"\tserver_id\x18\x04 \x01(\tH\x01R\bserverId\x12\x1b\n" +
 	"\bgroup_id\x18\x05 \x01(\tH\x01R\agroupId\x12#\n" +
-	"\fkick_message\x18\x06 \x01(\tH\x01R\vkickMessage\x12M\n" +
-	"\x10routing_strategy\x18\a \x01(\x0e2\".ogcloud.events.v1.RoutingStrategyR\x0froutingStrategyB\t\n" +
+	"\fkick_message\x18\x06 \x01(\tH\x01R\vkickMessage\x12?\n" +
+	"\n" +
+	"punishment\x18\n" +
+	" \x01(\v2\x1d.ogcloud.events.v1.PunishmentH\x01R\n" +
+	"punishment\x12M\n" +
+	"\x10routing_strategy\x18\a \x01(\x0e2\".ogcloud.events.v1.RoutingStrategyR\x0froutingStrategy\x12G\n" +
+	"\x0ehidden_arrival\x18\v \x01(\v2 .ogcloud.events.v1.HiddenArrivalR\rhiddenArrivalB\t\n" +
 	"\asubjectB\r\n" +
-	"\vdestinationJ\x04\b\b\x10\tR\x06reason\"K\n" +
+	"\vdestinationJ\x04\b\b\x10\tR\x06reason\"f\n" +
+	"\rHiddenArrival\x12,\n" +
+	"\x12beside_player_uuid\x18\x01 \x01(\tR\x10besidePlayerUuid\x12'\n" +
+	"\x0fprofile_version\x18\x02 \x01(\x04R\x0eprofileVersion\"K\n" +
 	"\rReplacedLogin\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x19\n" +
@@ -782,36 +871,40 @@ func file_ogcloud_events_v1_player_proto_rawDescGZIP() []byte {
 	return file_ogcloud_events_v1_player_proto_rawDescData
 }
 
-var file_ogcloud_events_v1_player_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_ogcloud_events_v1_player_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_ogcloud_events_v1_player_proto_goTypes = []any{
 	(*PlayerActivity)(nil),       // 0: ogcloud.events.v1.PlayerActivity
 	(*PlayerConnected)(nil),      // 1: ogcloud.events.v1.PlayerConnected
 	(*PlayerSwitched)(nil),       // 2: ogcloud.events.v1.PlayerSwitched
 	(*PlayerDisconnected)(nil),   // 3: ogcloud.events.v1.PlayerDisconnected
 	(*TransferRequested)(nil),    // 4: ogcloud.events.v1.TransferRequested
-	(*ReplacedLogin)(nil),        // 5: ogcloud.events.v1.ReplacedLogin
-	(*LinkCodeIssued)(nil),       // 6: ogcloud.events.v1.LinkCodeIssued
-	(*ProxyPlayersSnapshot)(nil), // 7: ogcloud.events.v1.ProxyPlayersSnapshot
-	(*SnapshotPlayer)(nil),       // 8: ogcloud.events.v1.SnapshotPlayer
-	(*EventMetadata)(nil),        // 9: ogcloud.events.v1.EventMetadata
-	(RoutingStrategy)(0),         // 10: ogcloud.events.v1.RoutingStrategy
+	(*HiddenArrival)(nil),        // 5: ogcloud.events.v1.HiddenArrival
+	(*ReplacedLogin)(nil),        // 6: ogcloud.events.v1.ReplacedLogin
+	(*LinkCodeIssued)(nil),       // 7: ogcloud.events.v1.LinkCodeIssued
+	(*ProxyPlayersSnapshot)(nil), // 8: ogcloud.events.v1.ProxyPlayersSnapshot
+	(*SnapshotPlayer)(nil),       // 9: ogcloud.events.v1.SnapshotPlayer
+	(*EventMetadata)(nil),        // 10: ogcloud.events.v1.EventMetadata
+	(*Punishment)(nil),           // 11: ogcloud.events.v1.Punishment
+	(RoutingStrategy)(0),         // 12: ogcloud.events.v1.RoutingStrategy
 }
 var file_ogcloud_events_v1_player_proto_depIdxs = []int32{
-	9,  // 0: ogcloud.events.v1.PlayerActivity.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	10, // 0: ogcloud.events.v1.PlayerActivity.metadata:type_name -> ogcloud.events.v1.EventMetadata
 	1,  // 1: ogcloud.events.v1.PlayerActivity.connected:type_name -> ogcloud.events.v1.PlayerConnected
 	2,  // 2: ogcloud.events.v1.PlayerActivity.switched:type_name -> ogcloud.events.v1.PlayerSwitched
 	3,  // 3: ogcloud.events.v1.PlayerActivity.disconnected:type_name -> ogcloud.events.v1.PlayerDisconnected
-	9,  // 4: ogcloud.events.v1.TransferRequested.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	5,  // 5: ogcloud.events.v1.TransferRequested.replaced_login:type_name -> ogcloud.events.v1.ReplacedLogin
-	10, // 6: ogcloud.events.v1.TransferRequested.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
-	9,  // 7: ogcloud.events.v1.LinkCodeIssued.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	9,  // 8: ogcloud.events.v1.ProxyPlayersSnapshot.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	8,  // 9: ogcloud.events.v1.ProxyPlayersSnapshot.players:type_name -> ogcloud.events.v1.SnapshotPlayer
-	10, // [10:10] is the sub-list for method output_type
-	10, // [10:10] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	10, // 4: ogcloud.events.v1.TransferRequested.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	6,  // 5: ogcloud.events.v1.TransferRequested.replaced_login:type_name -> ogcloud.events.v1.ReplacedLogin
+	11, // 6: ogcloud.events.v1.TransferRequested.punishment:type_name -> ogcloud.events.v1.Punishment
+	12, // 7: ogcloud.events.v1.TransferRequested.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
+	5,  // 8: ogcloud.events.v1.TransferRequested.hidden_arrival:type_name -> ogcloud.events.v1.HiddenArrival
+	10, // 9: ogcloud.events.v1.LinkCodeIssued.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	10, // 10: ogcloud.events.v1.ProxyPlayersSnapshot.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	9,  // 11: ogcloud.events.v1.ProxyPlayersSnapshot.players:type_name -> ogcloud.events.v1.SnapshotPlayer
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_player_proto_init() }
@@ -820,6 +913,7 @@ func file_ogcloud_events_v1_player_proto_init() {
 		return
 	}
 	file_ogcloud_events_v1_common_proto_init()
+	file_ogcloud_events_v1_punishment_proto_init()
 	file_ogcloud_events_v1_player_proto_msgTypes[0].OneofWrappers = []any{
 		(*PlayerActivity_Connected)(nil),
 		(*PlayerActivity_Switched)(nil),
@@ -832,6 +926,7 @@ func file_ogcloud_events_v1_player_proto_init() {
 		(*TransferRequested_ServerId)(nil),
 		(*TransferRequested_GroupId)(nil),
 		(*TransferRequested_KickMessage)(nil),
+		(*TransferRequested_Punishment)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -839,7 +934,7 @@ func file_ogcloud_events_v1_player_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_events_v1_player_proto_rawDesc), len(file_ogcloud_events_v1_player_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

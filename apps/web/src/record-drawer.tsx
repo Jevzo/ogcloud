@@ -14,6 +14,8 @@ interface RecordDrawerProps {
   onOpenPage: () => void;
   /** Everyday actions before "Open page", which comes last as the primary one. */
   actions?: ReactNode;
+  /** What the record looks like, above its facts. */
+  picture?: ReactNode;
   /** Detail rows: the record's key facts. */
   children: ReactNode;
 }
@@ -26,6 +28,7 @@ export function RecordDrawer({
   onClose,
   onOpenPage,
   actions,
+  picture,
   children,
 }: RecordDrawerProps) {
   const { t } = useTranslation("web");
@@ -44,6 +47,7 @@ export function RecordDrawer({
         </>
       }
     >
+      {picture}
       <Details>{children}</Details>
     </Drawer>
   );

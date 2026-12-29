@@ -32,6 +32,9 @@ recursive source per project serves every target. The forwarding tokens have a p
 - {path: /, name: FLOODGATE_KEY, generate: base64, bytes: 16}
 - {path: /, name: GEYSER_IDENTITY, generate: ec-p384}
 {{- end }}
+{{- if .Values.moderation.secondAccounts.enabled }}
+- {path: /, name: CONTROLLER_ADDRESS_KEY, generate: base64, bytes: 32}
+{{- end }}
 - {project: {{ .Values.infisical.forwardingProject }}, path: /, name: TOKENS, generate: alnum, length: 48}
 {{- end -}}
 
@@ -78,6 +81,9 @@ ogcloud-api-signing:
 ogcloud-controller-config:
   namespace: {{ .Release.Namespace }}
   keys:
+    {{- if .Values.moderation.secondAccounts.enabled }}
+    ogcloud.controller.addresses.key: CONTROLLER_ADDRESS_KEY
+    {{- end }}
     spring.datasource.password: POSTGRES_CONTROLLER_PASSWORD
     ogcloud.valkey.password: VALKEY_CONTROLLER_PASSWORD
     ogcloud.kafka.scram.password: KAFKA_CONTROLLER_PASSWORD

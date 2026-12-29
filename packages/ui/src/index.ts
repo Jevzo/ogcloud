@@ -41,6 +41,7 @@ export {
 } from "./components/colour-picker.tsx";
 export { CopyField } from "./components/copy-field.tsx";
 export {
+  type Columns,
   columnsFor,
   DataTable,
   type RowAction,
@@ -83,6 +84,7 @@ export { SaveBar } from "./components/save-bar.tsx";
 export { Segmented } from "./components/segmented.tsx";
 export { Select, type SelectOption } from "./components/select.tsx";
 export { type Tab, Tabs } from "./components/tabs.tsx";
+export { Textarea } from "./components/textarea.tsx";
 export {
   type ToastOptions,
   type ToastTone,
@@ -95,8 +97,10 @@ export {
   type MinecraftColour,
   minecraftColours,
 } from "./game/minecraft.ts";
+export { PortalShape } from "./game/portal-shape.tsx";
 export {
   ChatPreview,
+  DisconnectPreview,
   NametagPreview,
   PreviewFrame,
   ServerListPreview,

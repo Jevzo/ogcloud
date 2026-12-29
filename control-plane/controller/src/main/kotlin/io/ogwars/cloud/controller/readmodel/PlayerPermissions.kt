@@ -1,36 +1,41 @@
 package io.ogwars.cloud.controller.readmodel
 
+import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
+import io.ogwars.cloud.domain.store.PunishmentStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.SessionStore
 import org.springframework.stereotype.Component
+import java.time.Clock
 import java.time.Instant
 import java.util.UUID
 
-/** One path for every rank change (admin change, expiry, re-enable sync): read model, session, then broadcast. */
+/**
+ * One path for whatever changes what a player may do (a rank by an admin, its expiry, the re-enable sync, a mute or a ban):
+ * read model, session, then broadcast.
+ */
 @Component
 class PlayerPermissions(
     private val players: PlayerStore,
     private val permissionGroups: PermissionGroupStore,
+    private val punishments: PunishmentStore,
     private val sessions: SessionStore,
     private val readModels: ReadModelStore,
     private val broadcasts: NodeBroadcasts,
+    private val clock: Clock,
 ) {
     fun publish(playerUuid: UUID) {
         players.find(playerUuid)?.let(::publish)
     }
 
     fun publish(player: Player) {
-        readModels.writeProfile(ReadModelMessages.playerProfile(player))
-        if (updateSession(
-                player,
-            )
-        ) {
+        readModels.writeProfile(profileOf(player))
+        if (updateSession(player)) {
             broadcasts.playerPermissions(player.uuid.toString(), player.rank.groupId, player.rankVersion)
         }
     }
@@ -41,7 +46,7 @@ class PlayerPermissions(
         val stored = readModels.get(ReadModelKind.PLAYER_PROFILE, id)
         val player = players.find(session.playerUuid) ?: return
         // Written also when it is the same, which keeps an online player's profile from expiring.
-        val current = ReadModelMessages.playerProfile(player).toByteArray()
+        val current = profileOf(player).toByteArray()
         readModels.replace(ReadModelKind.PLAYER_PROFILE, id, stored, current)
         if (session.rankVersion < player.rankVersion && updateSession(player)) {
             broadcasts.playerPermissions(id, player.rank.groupId, player.rankVersion)
@@ -56,6 +61,11 @@ class PlayerPermissions(
         val defaultGroup = permissionGroups.findDefault().value.id
         val version = players.resetExpiredRank(player.uuid, defaultGroup, now) ?: return publish(player.uuid)
         publish(player.copy(rank = PlayerRank(player.uuid, defaultGroup, null), rankVersion = version))
+    }
+
+    private fun profileOf(player: Player): PlayerProfile {
+        val now = clock.instant()
+        return ReadModelMessages.playerProfile(player, punishments.running(player.uuid, now), now)
     }
 
     /** Online players only; true when the session now carries this rank, so their proxy must hear about it. */

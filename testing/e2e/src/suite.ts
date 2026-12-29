@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { after, before, type TestContext } from "node:test";
 import {
   type Call,
+  commandRun,
   type JobView,
   jobList,
   type NetworkSettingsFields,
@@ -19,8 +20,15 @@ import {
   serverList,
 } from "@ogcloud/api-client";
 import { asClient, expectStatus } from "./api.ts";
-import { leave, type Player } from "./bots.ts";
+import {
+  join,
+  LEGACY_VERSION,
+  leave,
+  type Player,
+  STEADY_VERSION,
+} from "./bots.ts";
 import { trustInternalCa } from "./cluster.ts";
+import { GROUPS } from "./seed.ts";
 import { loadState, type SeedState } from "./state.ts";
 import { type Target, targetFromEnv } from "./target.ts";
 import { eventually } from "./wait.ts";
@@ -237,8 +245,31 @@ export async function moveTo(
     202,
     `Moving ${name} to ${groupId}`,
   );
+  await arrival(api, name, groupId);
+}
+
+/** Waits until the named player is on a server of [groupId]. */
+export async function arrival(
+  api: Call,
+  name: string,
+  groupId: string,
+): Promise<void> {
   await eventually(`${name} to reach ${groupId}`, async () =>
     (await groupOf(api, name)) === groupId ? groupId : undefined,
+  );
+}
+
+/** Runs [command] on the console of the server the named player is on. */
+export async function runBeside(
+  api: Call,
+  name: string,
+  command: string,
+): Promise<void> {
+  const id = (await onlinePlayer(api, name))?.session.serverId ?? null;
+  expectStatus(
+    await commandRun({ target: "SERVER", id, command }, api),
+    202,
+    `Running ${command}`,
   );
 }
 
@@ -290,4 +321,49 @@ export async function withNetworkSettings<T>(
   }
   await undo();
   return result;
+}
+
+export interface Someone extends Player {
+  readonly uuid: string;
+}
+
+/** A bot on [group], until [t] ends, and its uuid. */
+export async function playerOn(
+  t: TestContext,
+  { target, api }: Suite,
+  prefix: string,
+  group: string = GROUPS.lobby,
+): Promise<Someone> {
+  const version = group === GROUPS.legacy ? LEGACY_VERSION : STEADY_VERSION;
+  const player = await join(target, playerName(prefix), version);
+  playersOf(t).push(player);
+  if (group !== GROUPS.lobby) await moveTo(api, player.name, group);
+  const { uuid } = await eventually(`${player.name} to be online`, () =>
+    onlinePlayer(api, player.name),
+  );
+  return { ...player, uuid };
+}
+
+/** Brings [player] to the server [other] is on, as their group may have several, and after them when that server stops. */
+export async function meet(
+  api: Call,
+  player: Someone,
+  other: Player,
+): Promise<void> {
+  const serverOf = async ({ name }: Player) =>
+    (await onlinePlayer(api, name))?.session.serverId ?? undefined;
+  let asked: string | undefined;
+  await eventually(`${player.name} to be beside ${other.name}`, async () => {
+    const serverId = await serverOf(other);
+    if (serverId === undefined) return undefined;
+    if ((await serverOf(player)) === serverId) return true;
+    if (serverId === asked) return undefined;
+    expectStatus(
+      await playerTransfer(player.uuid, { serverId }, api),
+      202,
+      `Moving ${player.name} to ${other.name}`,
+    );
+    asked = serverId;
+    return undefined;
+  });
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs N-1 (OGCLOUD_UPGRADE_FROM, by default the newest v2 tag before this commit) on k3d from a git worktree, seeds
+# Installs N-1 (OGCLOUD_UPGRADE_FROM, by default the newest release before this commit) on k3d from a git worktree, seeds
 # it with its own suite, upgrades it to this checkout and runs the suite (T-0608, D-0172). An N-1 that is this checkout
 # needs OGCLOUD_UPGRADE_ALLOW_SAME=true (D-0191).
 set -euo pipefail
@@ -13,8 +13,8 @@ old="$PWD/build/upgrade/n-1"
 old_tag=n-1
 state="$PWD/$work/e2e"
 
-# Searched from the parent, so a release's own tag, which a push to v2 may create before this runs, is not its N-1.
-from=${OGCLOUD_UPGRADE_FROM:-$(git describe --tags --abbrev=0 --match 'v2.*' HEAD^ 2>/dev/null || echo origin/v2)}
+# Searched from the parent, so a release's own tag, which a push may create before this runs, is not its N-1.
+from=${OGCLOUD_UPGRADE_FROM:-$(git describe --tags --abbrev=0 --match 'v2.*' HEAD^)}
 # A test from HEAD to HEAD crosses no version and would pass on nothing (D-0191).
 if [ "$(git rev-parse "$from^{commit}")" = "$(git rev-parse HEAD)" ] && [ "${OGCLOUD_UPGRADE_ALLOW_SAME:-}" != true ]; then
   echo "N-1 ($from) is this checkout, so the upgrade would change nothing; name another ref in OGCLOUD_UPGRADE_FROM," \
@@ -39,9 +39,10 @@ finish() {
 }
 trap finish EXIT
 
+# install <tag> [values]
 install() {
   OGCLOUD_TAG=$1 OGCLOUD_PUBLIC_ORIGIN=https://ogcloud.localhost:8443 OGCLOUD_PROXY_ONLINE_MODE=false \
-    OGCLOUD_VALUES=$k3d_values deploy/k3s/install.sh
+    OGCLOUD_VALUES="$k3d_values ${2:-}" deploy/k3s/install.sh
 }
 
 echo "== N-1: $from ($(git rev-parse --short "$from^{commit}"))"
@@ -61,7 +62,7 @@ echo "== Upgrade to $(git rev-parse --short HEAD)"
 k3d_images "$cluster"
 # The same Terraform inputs: the seed N-1 was installed with.
 cp "$old/$work/seed.yaml" "$work/seed.yaml"
-install "$tag"
+install "$tag" "$k3d_bots"
 # The upgrade may have replaced Traefik's pod.
 await_origin
 mise x -- pnpm --filter @ogcloud/e2e run restore verify

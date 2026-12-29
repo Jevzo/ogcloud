@@ -231,10 +231,10 @@ plugins:
 bedrock:
   - id: geyser
     version: "2.13.0"
-    build: 1354
-    url: https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1354/downloads/standalone
-    sha256: 4bf5b58ff1b56508c1df0059f2954d31611305d7f7ca622cbb28bc578206c2be
-    source: https://github.com/GeyserMC/Geyser/commit/c1372cfba503766264a34f7a87c8576973e93f49
+    build: 1358
+    url: https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1358/downloads/standalone
+    sha256: a1204ad80cec054f1d7f0f11ce82a6850119529d914c9566c1dc5aa8d0cc7f09
+    source: https://github.com/GeyserMC/Geyser/commit/d34130ba123c4a6e9a3b7bde2c8180faf1b56f7e
   - id: floodgate
     version: "2.2.5"
     build: 143

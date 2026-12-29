@@ -1,3 +1,4 @@
+import { thirdParty } from "@ogcloud/ui/third-party";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -6,7 +7,7 @@ import { defineConfig } from "vite";
 const DEV_PORT = 5183;
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), thirdParty()],
   publicDir: false,
   server: { port: DEV_PORT, strictPort: true },
   // Cargo's output below src-tauri changes all the time and is no page.

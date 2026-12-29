@@ -4,7 +4,9 @@
     "servers-and-players",
     "game-state",
     "live-channels",
+    "moderation",
     "npcs",
-    "texts"
+    "texts",
+    "external:[Every class and method](/sdk/)"
   ]
 }

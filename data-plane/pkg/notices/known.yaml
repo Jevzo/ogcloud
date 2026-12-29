@@ -1,0 +1,387 @@
+# What licences software in OgCloud's images, packages and websites may have, and what its makers forgot to put into it
+# (D-0360). A build fails on anything that neither the software nor this file answers.
+
+# The best liked first: where a maker leaves the choice, the first one counts whose text is there. `marks` tell a licence's
+# text from others. `text` is for those that read the same for everybody; the others name their makers, so software that
+# brings none needs an entry with its text below.
+licenses:
+  - id: Apache-2.0
+    names:
+      - apache 2.0
+      - apache license 2.0
+      - apache license version 2.0
+      - apache license, version 2.0
+      - asf 2.0
+      - the apache license, version 2.0
+      - the apache software license, version 2.0
+    marks: ["apache license version 2.0, january 2004"]
+    text: Apache-2.0.txt
+  - id: MIT
+    names: [mit license, the mit license, the mit license (mit)]
+    marks: ["permission is hereby granted, free of charge, to any person obtaining a copy", "the above copyright notice"]
+  - id: MIT-0
+    marks: ["permission is hereby granted, free of charge, to any person obtaining a copy"]
+    without: ["the above copyright notice"]
+  - id: BSD-3-Clause
+    names: [the bsd 3-clause licence, the bsd license, edl 1.0, eclipse distribution license - v 1.0]
+    marks: ["redistribution and use in source and binary forms", "prior written permission"]
+    without: ["all advertising materials", "commercial software hosting services"]
+  - id: BSD-2-Clause
+    names: [bsd 2-clause license]
+    marks: ["redistribution and use in source and binary forms"]
+    without: ["prior written permission"]
+  - id: ISC
+    marks: ["distribute this software for any purpose with or without fee", "appear in all copies"]
+  - id: 0BSD
+    marks: ["distribute this software for any purpose with or without fee is hereby granted."]
+    without: ["appear in all copies"]
+    text: 0BSD.txt
+  - id: Zlib
+    marks: ["this software is provided 'as-is', without any express or implied warranty", "altered source versions must be plainly marked"]
+  - id: Unicode-3.0
+    marks: ["unicode license v3"]
+  - id: CC0-1.0
+    names: ["public domain, per creative commons cc0"]
+    marks: ["cc0 1.0 universal"]
+    text: CC0-1.0.txt
+  - id: Unlicense
+    marks: ["this is free and unencumbered software released into the public domain"]
+  - id: Public-Domain
+    names: [public domain]
+    marks: ["is public domain"]
+  - id: CDLA-Permissive-2.0
+    marks: ["community data license agreement", "permissive - version 2.0"]
+    text: CDLA-Permissive-2.0.txt
+  - id: OFL-1.1
+    marks: ["sil open font license version 1.1"]
+  - id: MPL-2.0
+    marks: ["mozilla public license version 2.0"]
+    text: MPL-2.0.txt
+    copyleft: true
+  - id: EPL-2.0
+    names: [epl 2.0, eclipse public license - v 2.0]
+    marks: ["eclipse public license - v 2.0"]
+    text: EPL-2.0.txt
+    copyleft: true
+  - id: EPL-1.0
+    names: [eclipse public license - v 1.0, "eclipse public license, version 1.0"]
+    marks: ["eclipse public license - v 1.0"]
+    text: EPL-1.0.txt
+    copyleft: true
+  # Only for software that stands beside OgCloud's own, as game servers do.
+  - id: CDDL-1.1
+    names: [dual license consisting of the cddl v1.1 and gpl v2]
+    marks: ["common development and distribution license", "version 1.1"]
+    text: CDDL-1.1.txt
+    copyleft: true
+    separate: true
+  - id: CDDL-1.0
+    marks: ["common development and distribution license", "version 1.0"]
+    text: CDDL-1.0.txt
+    copyleft: true
+    separate: true
+  - id: LGPL-2.1
+    names: [lgpl-2.1-only, lgpl-2.1-or-later, lgpl version 2.1 or later]
+    marks: ["gnu lesser general public license version 2.1, february 1999"]
+    text: LGPL-2.1.txt
+    copyleft: true
+    separate: true
+  - id: LGPL-3.0
+    marks: ["gnu lesser general public license version 3, 29 june 2007"]
+    text: LGPL-3.0.txt
+    copyleft: true
+    separate: true
+  - id: GPL-3.0
+    names: [gnu general public license version 3]
+    marks: ["gnu general public license version 3, 29 june 2007"]
+    without: ["gnu lesser general public license version 3, 29 june 2007"]
+    text: GPL-3.0.txt
+    copyleft: true
+    separate: true
+  - id: GPL-2.0
+    marks: ["gnu general public license version 2, june 1991"]
+    text: GPL-2.0.txt
+    copyleft: true
+    separate: true
+  - id: BungeeCord
+    marks: ["you may not use the software for commercial software hosting services"]
+    separate: true
+  - id: Minecraft-EULA
+    marks: ["minecraft end user license agreement"]
+    text: Minecraft.txt
+    separate: true
+
+# `match` is a Go module, a Java library as group:artifact, a Rust crate or an npm package; "*" stands for any rest, and the
+# longest match counts. `license` says what the software does not say itself; where it says something else, `instead` repeats
+# that, so a maker's new licence never goes unseen. `source` is where its source is; `texts` join its own. MIT.txt is for makers
+# who name nobody.
+components:
+  # Go
+  - {match: "go.yaml.in/yaml/v3", license: MIT AND Apache-2.0}
+  - {match: "gopkg.in/yaml.v3", license: MIT AND Apache-2.0}
+  - match: github.com/miekg/dns
+    license: BSD-3-Clause
+  - match: github.com/zeebo/blake3
+    license: CC0-1.0
+
+  # Java, wherever it is
+  - {match: "at.yawk.lz4:lz4-java", texts: [lz4.txt]}
+  - {match: "com.github.luben:zstd-jni", texts: [zstd-jni.txt, zstd.txt]}
+  - {match: "com.google.protobuf:*", license: BSD-3-Clause, texts: [protobuf.txt]}
+  - {match: "commons-*", license: Apache-2.0}
+  - {match: "io.netty:*", license: Apache-2.0}
+  - {match: "net.kyori:*", license: MIT, texts: [adventure.txt]}
+  - {match: "net.kyori:ansi", license: MIT, texts: [ansi.txt]}
+  - {match: "net.kyori:option", license: MIT, texts: [option.txt]}
+  - {match: "org.codehaus.mojo:animal-sniffer-annotations", license: MIT, texts: [animal-sniffer.txt]}
+  - {match: "org.reactivestreams:reactive-streams", texts: [reactive-streams.txt]}
+  - {match: "org.xerial.snappy:snappy-java", texts: [snappy.txt]}
+  - {match: "redis.clients.authentication:*", texts: [redis-authx.txt]}
+
+  # Java in the game servers, whose libraries often lack their makers' project files
+  - {match: Alternate Current, license: MIT, texts: [alternate-current.txt]}
+  - {match: "aopalliance:aopalliance", license: Public-Domain, texts: [aopalliance.txt]}
+  - {match: "ca.spottedleaf.leafpile:*", license: GPL-3.0, source: "https://github.com/Tuinity/LeafPile"}
+  - {match: "cglib:cglib", license: Apache-2.0}
+  - {match: "com.amihaiemil.web:eo-yaml", texts: [eo-yaml.txt]}
+  - {match: "com.azure:*", texts: [azure-sdk-for-java.txt]}
+  - {match: "com.electronwill.night-config:*", license: LGPL-3.0, source: "https://github.com/TheElectronWill/night-config"}
+  - {match: "com.github.ben-manes.caffeine:caffeine", license: Apache-2.0}
+  - {match: "com.github.oshi:*", license: MIT, texts: [oshi.txt]}
+  - {match: "com.google.*", license: Apache-2.0}
+  - {match: "com.guardsquare:proguard-base", license: GPL-2.0, source: "https://github.com/Guardsquare/proguard"}
+  - {match: "com.hpfxd.configurate:*", license: MIT, texts: [configurate-eo-yaml.txt]}
+  - {match: "com.hpfxd.pandaspigot:*", license: GPL-3.0, source: "https://github.com/hpfxd/PandaSpigot"}
+  - {match: "com.lmax:disruptor", license: Apache-2.0}
+  - {match: "com.microsoft.azure:msal4j", texts: [msal4j.txt]}
+  - {match: "com.moandjiezana.toml:toml4j", texts: [toml4j.txt]}
+  - {match: "com.mojang:*", license: Minecraft-EULA}
+  - {match: "com.mojang:brigadier", license: MIT, texts: [brigadier.txt]}
+  - {match: "com.mojang:datafixerupper", license: MIT, texts: [datafixerupper.txt]}
+  - {match: "com.mysql:mysql-connector-j", license: GPL-2.0, source: "https://github.com/mysql/mysql-connector-j"}
+  - {match: "com.nothome:javaxdelta", license: MIT, texts: [MIT.txt]}
+  - {match: "com.nukkitx*", license: Apache-2.0}
+  - {match: "com.velocitypowered:*", license: GPL-3.0, source: "https://github.com/PaperMC/Velocity"}
+  - {match: "de.siegmar:fastcsv", license: MIT, texts: [fastcsv.txt]}
+  - {match: "dev.folia:folia-api", license: GPL-3.0, source: "https://github.com/PaperMC/Folia"}
+  - {match: "io.leangen.geantyref:*", license: Apache-2.0}
+  - {match: "io.papermc:pearl", license: MIT, texts: [pearl.txt]}
+  - {match: "io.papermc.paper:paper-api", license: GPL-3.0, source: "https://github.com/PaperMC/Paper"}
+  - {match: "io.sigpipe:jbsdiff", texts: [jbsdiff.txt]}
+  - {match: "it.unimi.dsi:fastutil", license: Apache-2.0}
+  - {match: "javax.inject:javax.inject", license: Apache-2.0}
+  - {match: "javax.json:javax.json-api", license: CDDL-1.1, source: "https://github.com/javaee/jsonp"}
+  - {match: "javax.persistence:persistence-api", license: CDDL-1.0, source: "https://repo1.maven.org/maven2/javax/persistence/persistence-api/1.0/"}
+  - {match: libdatachannel, license: MPL-2.0 AND BSD-3-Clause AND MIT AND Apache-2.0, source: "https://github.com/pschichtel/libdatachannel-java", texts: [usrsctp.txt, libsrtp.txt, plog.txt]}
+  - {match: libdeflate, license: MIT, texts: [libdeflate.txt]}
+  - {match: "me.lucko:bytesocks-java-client", license: MIT, texts: [lucko.txt]}
+  - {match: "me.lucko:spark-api", license: MIT, texts: [lucko.txt]}
+  - {match: "me.lucko:spark-*", license: GPL-3.0, source: "https://github.com/lucko/spark"}
+  - {match: Minecraft, license: Minecraft-EULA}
+  - {match: "mysql:mysql-connector-java", license: GPL-2.0, source: "https://github.com/mysql/mysql-connector-j"}
+  - {match: "net.fabricmc:class-tweaker", license: Apache-2.0}
+  - {match: "net.fabricmc:mapping-io", license: Apache-2.0}
+  - {match: "net.fabricmc:tiny-remapper", license: LGPL-3.0, source: "https://github.com/FabricMC/tiny-remapper"}
+  - {match: "net.java.dev.jna:*", license: Apache-2.0}
+  - {match: "net.java.dev.jna:jna", license: Apache-2.0, texts: [libffi.txt]}
+  - {match: "net.lenni0451.commons:*", license: MIT, texts: [lenni0451-commons.txt]}
+  - {match: "net.md-5:bungeecord-chat", license: BungeeCord, texts: [bungeecord.txt]}
+  - {match: "net.minecraft:*", license: Minecraft-EULA}
+  - {match: "net.minecrell:terminalconsoleappender", license: MIT, texts: [terminalconsoleappender.txt]}
+  - {match: "net.neoforged:bus", license: LGPL-2.1, source: "https://github.com/neoforged/Bus"}
+  - {match: "net.neoforged:JarJar*", license: LGPL-2.1, source: "https://github.com/neoforged/JarJar"}
+  - {match: "net.neoforged:mergetool", license: LGPL-2.1, source: "https://github.com/neoforged/MergeTool"}
+  - {match: "net.neoforged:srgutils", license: LGPL-2.1, source: "https://github.com/neoforged/SrgUtils"}
+  - {match: "net.neoforged.fancymodloader:*", license: LGPL-2.1, source: "https://github.com/neoforged/FancyModLoader"}
+  - {match: "net.neoforged.installertools:*", license: LGPL-2.1, source: "https://github.com/neoforged/InstallerTools"}
+  - {match: "net.neoforged:accesstransformers", license: MIT, texts: [accesstransformers.txt]}
+  - {match: "net.neoforged.accesstransformers:*", license: MIT, texts: [accesstransformers.txt]}
+  - {match: "net.neoforged.neoforge-coremods", license: LGPL-2.1, source: "https://github.com/neoforged/NeoForge"}
+  - {match: "net.neoforged:minecraft-server-patched", license: Minecraft-EULA AND LGPL-2.1, source: "https://github.com/neoforged/NeoForge"}
+  - {match: "net.raphimc:MinecraftAuth", license: LGPL-3.0, source: "https://github.com/RaphiMC/MinecraftAuth"}
+  - {match: "net.sf.trove4j:trove4j", license: LGPL-2.1, source: "https://sourceforge.net/projects/trove4j/"}
+  - {match: "net.sf.jopt-simple:jopt-simple", license: MIT, texts: [jopt-simple.txt]}
+  - {match: "org.apache.*", license: Apache-2.0}
+  - {match: "org.bouncycastle:*", license: MIT, texts: [bouncycastle.txt]}
+  - {match: "org.bstats:*", license: MIT, texts: [bstats.txt]}
+  - {match: "org.checkerframework:checker-qual", license: MIT, texts: [checker-qual.txt]}
+  - {match: "org.cloudburstmc*", license: Apache-2.0}
+  - {match: "org.cloudburstmc.math:*", license: MIT, texts: [MIT.txt]}
+  - {match: "org.codehaus.plexus:plexus-interpolation", license: Apache-2.0}
+  - {match: "org.eclipse.sisu:*", license: EPL-1.0, source: "https://github.com/eclipse-sisu/sisu-project"}
+  - {match: "org.geysermc.mcprotocollib:*", license: MIT, texts: [mcprotocollib.txt]}
+  - {match: "org.incendo:*", license: MIT, texts: [cloud.txt]}
+  - {match: "org.java-websocket:Java-WebSocket", texts: [java-websocket.txt]}
+  - {match: "org.jline:*", license: BSD-3-Clause, texts: [jline.txt]}
+  - {match: "org.joml:joml", license: MIT, texts: [joml.txt]}
+  - {match: "org.jspecify:jspecify", license: Apache-2.0}
+  - {match: "org.lanternpowered:lmbda", license: MIT, texts: [MIT.txt]}
+  - {match: "org.lwjgl:*", license: BSD-3-Clause, texts: [lwjgl.txt]}
+  - {match: "org.ow2.sat4j:*", license: EPL-1.0, source: "https://gitlab.ow2.org/sat4j/sat4j"}
+  - {match: "org.ow2.asm:*", license: BSD-3-Clause, texts: [asm.txt]}
+  - {match: "org.slf4j:*", license: MIT, texts: [slf4j.txt]}
+  - {match: "org.slf4j:jcl-over-slf4j", license: Apache-2.0}
+  - {match: "org.spongepowered:configurate-*", license: Apache-2.0}
+  - {match: "org.tukaani:xz", license: 0BSD}
+  - {match: "org.xerial:sqlite-jdbc", license: Apache-2.0}
+  - {match: "org.yaml:snakeyaml", license: Apache-2.0}
+  - {match: "space.vectrix.flare:*", license: MIT, texts: [MIT.txt]}
+  - {match: "tel.schich:libdatachannel-java", license: MPL-2.0, source: "https://github.com/pschichtel/libdatachannel-java"}
+  - {match: "tools.profiler:async-profiler", license: Apache-2.0}
+
+  # What starts the desktop app's AppImage
+  - {match: AppImage runtime, texts: [appimage-runtime.txt, mimalloc.txt, musl.txt, squashfuse.txt, zlib.txt, zstd.txt]}
+
+  # Rust
+  - {match: "alloc-stdlib", texts: [rust-alloc-no-stdlib.txt]}
+  - {match: "block2", texts: [objc2.txt]}
+  - {match: "dlopen2", texts: [dlopen2.txt]}
+  - {match: "jsonschema-*", texts: [jsonschema.txt]}
+  - {match: "objc2*", texts: [objc2.txt]}
+  - {match: "uuid-simd", texts: [simd.txt]}
+  - {match: "vsimd", texts: [simd.txt]}
+  - {match: "webview2-com*", texts: [webview2.txt]}
+  - {match: "webview2-com-sys", texts: [webview2.txt, webview2-sdk.txt]}
+
+  # npm
+  - {match: "fumadocs-*", texts: [fumadocs.txt, lucide.txt]}
+  - {match: "is-node-process", texts: [MIT.txt]}
+  - {match: "react-remove-scroll-bar", texts: [react-remove-scroll-bar.txt]}
+
+# Whose the classes and native files below a path in a jar are, for jars into which others' libraries were unpacked without a
+# trace of who they are. The longest path counts; one without `of` is the jar's own. A program's jar, and a library's in which
+# one of these turns up, has to be named as a whole.
+packages:
+  - {path: alternate/current, of: "Alternate Current"}
+  - {path: ca/spottedleaf}
+  - {path: co/aikar}
+  - {path: com/avaje, of: "org.avaje:ebean"}
+  - {path: com/destroystokyo}
+  - {path: com/electronwill/nightconfig, of: "com.electronwill.night-config:*"}
+  - {path: com/github/benmanes/caffeine, of: "com.github.ben-manes.caffeine:caffeine"}
+  - {path: com/google/common, of: "com.google.guava:guava"}
+  - {path: com/google/errorprone, of: "com.google.errorprone:error_prone_annotations"}
+  - {path: com/google/gson, of: "com.google.code.gson:gson"}
+  - {path: com/google/inject, of: "com.google.inject:guice"}
+  - {path: com/google/j2objc, of: "com.google.j2objc:j2objc-annotations"}
+  - {path: com/google/thirdparty, of: "com.google.guava:guava"}
+  - {path: com/hpfxd/configurate, of: "com.hpfxd.configurate:configurate-eo-yaml"}
+  - {path: com/hpfxd/pandaspigot}
+  - {path: com/lmax/disruptor, of: "com.lmax:disruptor"}
+  - {path: com/moandjiezana/toml, of: "com.moandjiezana.toml:toml4j"}
+  - {path: com/mojang, of: "Minecraft"}
+  - {path: com/mojang/authlib, of: "com.mojang:authlib"}
+  - {path: com/mojang/brigadier, of: "com.mojang:brigadier"}
+  - {path: com/mojang/datafixers, of: "com.mojang:datafixerupper"}
+  - {path: com/mojang/logging, of: "com.mojang:logging"}
+  - {path: com/mojang/serialization, of: "com.mojang:datafixerupper"}
+  - {path: com/mojang/util, of: "com.mojang:authlib"}
+  - {path: com/mysql, of: "mysql:mysql-connector-java"}
+  - {path: com/nothome/delta, of: "com.nothome:javaxdelta"}
+  - {path: com/nukkitx/natives, of: "com.nukkitx:natives"}
+  - {path: com/spotify/futures, of: "com.spotify:completable-futures"}
+  - {path: com/sun/jna, of: "net.java.dev.jna:jna"}
+  - {path: com/velocitypowered}
+  - {path: de/siegmar/fastcsv, of: "de.siegmar:fastcsv"}
+  - {path: gnu/trove, of: "net.sf.trove4j:trove4j"}
+  - {path: io/airlift/compress, of: "io.airlift:aircompressor"}
+  - {path: io/grpc}
+  - {path: io/grpc/netty/shaded/io/netty, of: "io.netty:*"}
+  - {path: io/leangen/geantyref, of: "io.leangen.geantyref:geantyref"}
+  - {path: io/netty, of: "io.netty:*"}
+  - {path: io/papermc}
+  - {path: io/papermc/pearl, of: "io.papermc:pearl"}
+  - {path: it/unimi/dsi/fastutil, of: "it.unimi.dsi:fastutil"}
+  - {path: jakarta/inject, of: "jakarta.inject:jakarta.inject-api"}
+  - {path: javax/annotation, of: "com.google.code.findbugs:jsr305"}
+  - {path: javax/inject, of: "javax.inject:javax.inject"}
+  - {path: javax/json, of: "javax.json:javax.json-api"}
+  - {path: javax/persistence, of: "javax.persistence:persistence-api"}
+  - {path: joptsimple, of: "net.sf.jopt-simple:jopt-simple"}
+  - {path: libnukkit-natives.so, of: "com.nukkitx:natives"}
+  - {path: linux_aarch64}
+  - {path: linux_aarch64/velocity-compress-musl.so, of: "libdeflate"}
+  - {path: linux_aarch64/velocity-compress.so, of: "libdeflate"}
+  - {path: linux_x86_64}
+  - {path: linux_x86_64/velocity-compress-musl.so, of: "libdeflate"}
+  - {path: linux_x86_64/velocity-compress.so, of: "libdeflate"}
+  - {path: linux-glibc-aarch64/native, of: "libdatachannel"}
+  - {path: linux-glibc-x86_64/native, of: "libdatachannel"}
+  - {path: linux-musl-aarch64/native, of: "libdatachannel"}
+  - {path: linux-musl-x86_64/native, of: "libdatachannel"}
+  - {path: macos_arm64}
+  - {path: macos_arm64/velocity-compress.dylib, of: "libdeflate"}
+  - {path: macos-arm64/native, of: "libdatachannel"}
+  - {path: macos-x86_64/native, of: "libdatachannel"}
+  - {path: me/lucko/spark}
+  - {path: me/lucko/spark/api, of: "me.lucko:spark-api"}
+  - {path: me/lucko/spark/paper/lib/adventure, of: "net.kyori:adventure-text-feature-pagination"}
+  - {path: me/lucko/spark/paper/lib/asm, of: "org.ow2.asm:asm"}
+  - {path: me/lucko/spark/paper/lib/asyncprofiler, of: "tools.profiler:async-profiler"}
+  - {path: me/lucko/spark/paper/lib/bytesocks, of: "me.lucko:bytesocks-java-client"}
+  - {path: me/lucko/spark/paper/lib/protobuf, of: "com.google.protobuf:protobuf-java"}
+  - {path: META-INF/native, of: "io.netty:*"}
+  - {path: native, of: "org.xerial:sqlite-jdbc"}
+  - {path: net/fabricmc}
+  - {path: net/fabricmc/loader/impl/lib/classtweaker, of: "net.fabricmc:class-tweaker"}
+  - {path: net/fabricmc/loader/impl/lib/gson, of: "com.google.code.gson:gson"}
+  - {path: net/fabricmc/loader/impl/lib/mappingio, of: "net.fabricmc:mapping-io"}
+  - {path: net/fabricmc/loader/impl/lib/sat4j, of: "org.ow2.sat4j:*"}
+  - {path: net/fabricmc/loader/impl/lib/tinyremapper, of: "net.fabricmc:tiny-remapper"}
+  - {path: net/jodah/expiringmap, of: "net.jodah:expiringmap"}
+  - {path: net/kyori/adventure, of: "net.kyori:adventure-*"}
+  - {path: net/kyori/ansi, of: "net.kyori:ansi"}
+  - {path: net/kyori/examination, of: "net.kyori:examination-*"}
+  - {path: net/kyori/option, of: "net.kyori:option"}
+  - {path: net/lenni0451/commons, of: "net.lenni0451.commons:*"}
+  - {path: net/md_5/bungee, of: "net.md-5:bungeecord-chat"}
+  - {path: net/minecraft, of: "Minecraft"}
+  - {path: net/minecrell/terminalconsole, of: "net.minecrell:terminalconsoleappender"}
+  - {path: net/neoforged}
+  - {path: net/neoforged/accesstransformer, of: "net.neoforged:accesstransformers"}
+  - {path: net/neoforged/srgutils, of: "net.neoforged:srgutils"}
+  - {path: net/raphimc/minecraftauth, of: "net.raphimc:MinecraftAuth"}
+  - {path: net/techcable}
+  - {path: ninja/leaping/configurate, of: "org.spongepowered:configurate-*"}
+  - {path: org/aopalliance, of: "aopalliance:aopalliance"}
+  - {path: org/apache/commons/codec, of: "commons-codec:commons-codec"}
+  - {path: org/apache/commons/io, of: "commons-io:commons-io"}
+  - {path: org/apache/commons/lang, of: "commons-lang:commons-lang"}
+  - {path: org/apache/commons/lang3, of: "org.apache.commons:commons-lang3"}
+  - {path: org/apache/logging, of: "org.apache.logging.log4j:*"}
+  - {path: org/bouncycastle, of: "org.bouncycastle:*"}
+  - {path: org/bstats, of: "org.bstats:*"}
+  - {path: org/bukkit}
+  - {path: org/checkerframework, of: "org.checkerframework:checker-qual"}
+  - {path: org/cloudburstmc/math, of: "org.cloudburstmc.math:*"}
+  - {path: org/cloudburstmc/nbt, of: "org.cloudburstmc:nbt"}
+  - {path: org/cloudburstmc/netty, of: "org.cloudburstmc.netty:*"}
+  - {path: org/cloudburstmc/protocol, of: "org.cloudburstmc.protocol:*"}
+  - {path: org/codehaus/mojo, of: "org.codehaus.mojo:animal-sniffer-annotations"}
+  - {path: org/geysermc}
+  - {path: org/geysermc/mcprotocollib, of: "org.geysermc.mcprotocollib:protocol"}
+  - {path: org/github/paperspigot}
+  - {path: org/incendo/cloud, of: "org.incendo:cloud-*"}
+  - {path: org/java_websocket, of: "org.java-websocket:Java-WebSocket"}
+  - {path: org/jline, of: "org.jline:*"}
+  - {path: org/jose4j, of: "org.bitbucket.b_c:jose4j"}
+  - {path: org/json/simple, of: "com.googlecode.json-simple:json-simple"}
+  - {path: org/jspecify, of: "org.jspecify:jspecify"}
+  - {path: org/lanternpowered/lmbda, of: "org.lanternpowered:lmbda"}
+  - {path: org/objectweb/asm, of: "org.ow2.asm:asm"}
+  - {path: org/slf4j, of: "org.slf4j:slf4j-api"}
+  - {path: org/spigotmc}
+  - {path: org/spongepowered/configurate, of: "org.spongepowered:configurate-*"}
+  - {path: org/springframework}
+  - {path: org/sqlite, of: "org.xerial:sqlite-jdbc"}
+  - {path: org/tukaani/xz, of: "org.tukaani:xz"}
+  - {path: org/yaml/snakeyaml, of: "org.yaml:snakeyaml"}
+  - {path: paperclip/libs/io/sigpipe, of: "io.sigpipe:jbsdiff"}
+  - {path: paperclip/libs/org/apache/commons/compress, of: "org.apache.commons:commons-compress"}
+  - {path: paperclip/libs/org/tukaani, of: "org.tukaani:xz"}
+  - {path: proguard/optimize, of: "com.guardsquare:proguard-base"}
+  - {path: space/vectrix/flare, of: "space.vectrix.flare:flare"}
+  - {path: spark-paper-native, of: "tools.profiler:async-profiler"}
+  - {path: tel/schich/libdatachannel, of: "tel.schich:libdatachannel-java"}
+  - {path: windows-aarch64/native, of: "libdatachannel"}
+  - {path: windows-x86_64/native, of: "libdatachannel"}

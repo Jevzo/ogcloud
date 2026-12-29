@@ -2,6 +2,7 @@ package io.ogwars.cloud.node.core.format
 
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.Visibility
 import io.ogwars.cloud.text.Color
 import io.ogwars.cloud.text.Placeholders
 import io.ogwars.cloud.text.RichText
@@ -55,12 +56,14 @@ interface TablistPlayers<P> {
 /**
  * Tablist names by rank, as v1: every player has a board of their own with one team per permission group, so the
  * tablist sorts by weight and shows each group's prefix and the colour its name format shows names in (D-0206).
- * Synchronized, as region-threaded servers call it from players' regions and switch it from elsewhere.
+ * Nobody is told of players they cannot see (D-0363). Synchronized, as region-threaded servers call it from players'
+ * regions and switch it from elsewhere.
  */
 class TeamTablist<P>(
     private val players: TablistPlayers<P>,
     private val boards: TeamBoards<P>,
     private val texts: StoredTexts,
+    private val visibility: () -> Visibility,
     private val rankOf: (UUID) -> Rank?,
 ) {
     @Volatile
@@ -83,11 +86,12 @@ class TeamTablist<P>(
         others(player).forEach { place(it, player) }
     }
 
-    /** A player's rank changed: their entry moves to the new team on every board. */
+    /** A player's rank changed: their entry moves to the new team on every board, and they may see others now. */
     @Synchronized
     fun refresh(player: P) {
         if (!enabled) return
         (others(player) + player).forEach { place(it, player) }
+        others(player).filter { visibility().isHidden(players.id(it)) }.forEach { place(player, it) }
     }
 
     /** Gives players back their rank's team once a game took them out of its own; no event tells of it. */
@@ -113,7 +117,7 @@ class TeamTablist<P>(
     ) {
         val name = players.name(player)
         val group = rankOf(players.id(player))?.group
-        if (group == null) {
+        if (group == null || !visibility().sees(players.id(viewer), players.id(player))) {
             boards.leave(viewer, name)
             return
         }

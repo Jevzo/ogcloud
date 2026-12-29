@@ -123,6 +123,23 @@ rect.evening-crashed { fill: none; stroke: var(--og-danger); stroke-width: 2.5; 
 .evening-axis { stroke: var(--og-border-strong); stroke-width: 1.5; }
 .evening-mark { stroke: var(--og-text); stroke-width: 4; }
 
+/* The game's chat, on its own dark in both themes. */
+.chat {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-game);
+  background: #26241f;
+  font: 0.875rem/1.5 var(--font-game);
+  overflow-wrap: anywhere;
+}
+
+/* A piece of the network beside a text, as large as on the first screen. */
+.scene {
+  display: block;
+  width: 100%;
+  max-width: 21rem;
+  margin-block: 0.75rem 1rem;
+}
+
 /*
  * The network's drawing. A block's sides are its --side in two shades, its upper side its --block in three, so a group
  * is one or two of the tokens' colours.
@@ -136,9 +153,13 @@ rect.evening-crashed { fill: none; stroke: var(--og-danger); stroke-width: 2.5; 
     overflow: visible;
   }
 
+  --hop: 150ms;
+}
+
+.diorama,
+.scene {
   --lit: white;
   --wood: #8a6a45;
-  --hop: 150ms;
 }
 
 .block-top-0 { fill: color-mix(in oklab, var(--block) var(--strength, 62%), var(--lit)); }
@@ -184,8 +205,13 @@ rect.evening-crashed { fill: none; stroke: var(--og-danger); stroke-width: 2.5; 
 .look-7 { --shirt: #f1ecdf; --skin: #c68c62; --hair: #6b4a2a; }
 
 .name-tag {
+  & rect { fill: rgb(0 0 0 / 0.7); }
+  & text { fill: white; font: 15px var(--font-game); }
+}
+
+.name-tag-known {
   & rect { fill: var(--og-honey); }
-  & text { fill: var(--og-on-honey); font: 15px var(--font-game); }
+  & text { fill: var(--og-on-honey); }
 }
 
 .walking { animation: hop var(--hop) var(--ease-standard) infinite alternate; }
@@ -335,8 +361,8 @@ button.site:focus-visible .tag { box-shadow: 0 0 0 2px var(--og-page), 0 0 0 5px
   }
 
   .tag { font-size: 11px; line-height: 16px; padding-inline: 5px; }
-  .name-tag text { font-size: 19px; }
-  .name-tag rect { x: -86px; y: -62px; width: 172px; height: 27px; }
+  .diorama .name-tag text { font-size: 19px; }
+  .diorama .name-tag rect { x: -86px; y: -62px; width: 172px; height: 27px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -41,7 +41,13 @@ export const areas: Area[] = [
   {
     name: "Players",
     file: "players",
-    description: "See players, move or kick them, and give them ranks.",
+    description: "See players, move them, and give them ranks.",
+  },
+  {
+    name: "Moderation",
+    file: "moderation",
+    description:
+      "Work on reports, mute, kick and ban players, and change the settings for both.",
   },
   {
     name: "Permission groups",
@@ -52,6 +58,12 @@ export const areas: Area[] = [
     name: "NPCs",
     file: "npcs",
     description: "The figures that send players on to a group.",
+  },
+  {
+    name: "Portals",
+    file: "portals",
+    description:
+      "The portals that send players on to a group. New ones are painted in game.",
   },
   {
     name: "Network",

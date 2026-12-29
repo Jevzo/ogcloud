@@ -1,21 +1,31 @@
 package io.ogwars.cloud.node.core.query
 
+import io.ogwars.cloud.contracts.node.v1.ChatRule
 import io.ogwars.cloud.contracts.node.v1.FindPlayerRequest
 import io.ogwars.cloud.contracts.node.v1.FindPlayerResponse
 import io.ogwars.cloud.contracts.node.v1.GatewayServiceGrpc.GatewayServiceFutureStub
 import io.ogwars.cloud.contracts.node.v1.GetPermissionGroupRequest
 import io.ogwars.cloud.contracts.node.v1.GetPlayerProfileRequest
+import io.ogwars.cloud.contracts.node.v1.GetPunishmentsRequest
+import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.node.v1.GetServerRequest
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
+import io.ogwars.cloud.contracts.node.v1.ListCasesRequest
+import io.ogwars.cloud.contracts.node.v1.ListCasesResponse
+import io.ogwars.cloud.contracts.node.v1.ListChatRulesRequest
 import io.ogwars.cloud.contracts.node.v1.ListGroupsRequest
 import io.ogwars.cloud.contracts.node.v1.ListNpcsRequest
 import io.ogwars.cloud.contracts.node.v1.ListPermissionGroupsRequest
 import io.ogwars.cloud.contracts.node.v1.ListPlayersRequest
+import io.ogwars.cloud.contracts.node.v1.ListPortalsRequest
+import io.ogwars.cloud.contracts.node.v1.ListPunishmentTemplatesRequest
 import io.ogwars.cloud.contracts.node.v1.ListServersRequest
 import io.ogwars.cloud.contracts.node.v1.Npc
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerLocation
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.contracts.node.v1.Portal
+import io.ogwars.cloud.contracts.node.v1.PunishmentTemplate
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginRequest
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
 import io.ogwars.cloud.contracts.node.v1.ServerInfo
@@ -53,6 +63,26 @@ interface NodeQueries {
     fun groups(): CompletableFuture<List<GroupInfo>>
 
     fun npcs(groupId: String): CompletableFuture<List<Npc>>
+
+    fun portals(groupId: String): CompletableFuture<List<Portal>>
+
+    /** Backends only: what nobody may write (D-0366). */
+    fun chatRules(): CompletableFuture<List<ChatRule>>
+
+    /** Proxies only, as the next one: what moderators may punish with. */
+    fun punishmentTemplates(): CompletableFuture<List<PunishmentTemplate>>
+
+    /**
+     * A player's newest punishments, cases and notes; null when nobody of that name was ever here. [asking] learns of no
+     * case about themselves.
+     */
+    fun punishments(
+        playerName: String,
+        asking: UUID?,
+    ): CompletableFuture<GetPunishmentsResponse?>
+
+    /** Proxies only: the open cases a moderator may see, their own first. */
+    fun cases(moderator: UUID): CompletableFuture<ListCasesResponse>
 
     /** Proxies only: whether a joining player may log in, with their rank. */
     fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse>
@@ -108,6 +138,29 @@ class GrpcNodeQueries(
 
     override fun npcs(groupId: String) =
         call { listNpcs(ListNpcsRequest.newBuilder().setGroupId(groupId).build()) }.thenApply { it.npcsList }
+
+    override fun portals(groupId: String) =
+        call { listPortals(ListPortalsRequest.newBuilder().setGroupId(groupId).build()) }.thenApply { it.portalsList }
+
+    override fun chatRules() =
+        call { listChatRules(ListChatRulesRequest.getDefaultInstance()) }.thenApply { it.rulesList }
+
+    override fun punishmentTemplates() =
+        call {
+            listPunishmentTemplates(ListPunishmentTemplatesRequest.getDefaultInstance())
+        }.thenApply { it.templatesList }
+
+    override fun punishments(
+        playerName: String,
+        asking: UUID?,
+    ): CompletableFuture<GetPunishmentsResponse?> {
+        val request = GetPunishmentsRequest.newBuilder().setPlayerName(playerName)
+        asking?.let { request.setActingPlayerUuid(it.toString()) }
+        return callOrNull { getPunishments(request.build()) }
+    }
+
+    override fun cases(moderator: UUID) =
+        call { listCases(ListCasesRequest.newBuilder().setActingPlayerUuid(moderator.toString()).build()) }
 
     override fun resolveLogin(request: ResolveLoginRequest) = call { resolveLogin(request) }
 

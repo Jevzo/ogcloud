@@ -23,8 +23,9 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Topic ogcloud.admin.change, key: the group id, "network" or the player uuid. An in-game admin's change for the
-// API to apply like a dashboard edit, with the player as actor (D-0132).
+// Topic ogcloud.admin.change, key: the group id, "network", the player uuid or, for a punishment or report, their name, or
+// the case's number. A change from the game for the API to apply like a dashboard edit, with the player as actor (D-0132),
+// or, with the server as actor, what a plugin asks for (D-0364).
 type AdminChangeRequested struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Metadata *v1.EventMetadata      `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
@@ -33,6 +34,13 @@ type AdminChangeRequested struct {
 	//	*AdminChangeRequested_GroupMaintenance
 	//	*AdminChangeRequested_NetworkMaintenance
 	//	*AdminChangeRequested_Rank
+	//	*AdminChangeRequested_Punish
+	//	*AdminChangeRequested_Lift
+	//	*AdminChangeRequested_Report
+	//	*AdminChangeRequested_CaseCommand
+	//	*AdminChangeRequested_ReportNotices
+	//	*AdminChangeRequested_Hiding
+	//	*AdminChangeRequested_Plugin
 	Change        isAdminChangeRequested_Change `protobuf_oneof:"change"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -109,6 +117,69 @@ func (x *AdminChangeRequested) GetRank() *v11.RankChange {
 	return nil
 }
 
+func (x *AdminChangeRequested) GetPunish() *v11.PunishmentOrder {
+	if x != nil {
+		if x, ok := x.Change.(*AdminChangeRequested_Punish); ok {
+			return x.Punish
+		}
+	}
+	return nil
+}
+
+func (x *AdminChangeRequested) GetLift() *v11.PunishmentLift {
+	if x != nil {
+		if x, ok := x.Change.(*AdminChangeRequested_Lift); ok {
+			return x.Lift
+		}
+	}
+	return nil
+}
+
+func (x *AdminChangeRequested) GetReport() *v11.PlayerReport {
+	if x != nil {
+		if x, ok := x.Change.(*AdminChangeRequested_Report); ok {
+			return x.Report
+		}
+	}
+	return nil
+}
+
+func (x *AdminChangeRequested) GetCaseCommand() *v11.CaseCommand {
+	if x != nil {
+		if x, ok := x.Change.(*AdminChangeRequested_CaseCommand); ok {
+			return x.CaseCommand
+		}
+	}
+	return nil
+}
+
+func (x *AdminChangeRequested) GetReportNotices() *v11.ReportNotices {
+	if x != nil {
+		if x, ok := x.Change.(*AdminChangeRequested_ReportNotices); ok {
+			return x.ReportNotices
+		}
+	}
+	return nil
+}
+
+func (x *AdminChangeRequested) GetHiding() *v11.HidingChange {
+	if x != nil {
+		if x, ok := x.Change.(*AdminChangeRequested_Hiding); ok {
+			return x.Hiding
+		}
+	}
+	return nil
+}
+
+func (x *AdminChangeRequested) GetPlugin() *PluginRequest {
+	if x != nil {
+		if x, ok := x.Change.(*AdminChangeRequested_Plugin); ok {
+			return x.Plugin
+		}
+	}
+	return nil
+}
+
 type isAdminChangeRequested_Change interface {
 	isAdminChangeRequested_Change()
 }
@@ -125,23 +196,141 @@ type AdminChangeRequested_Rank struct {
 	Rank *v11.RankChange `protobuf:"bytes,4,opt,name=rank,proto3,oneof"`
 }
 
+type AdminChangeRequested_Punish struct {
+	Punish *v11.PunishmentOrder `protobuf:"bytes,5,opt,name=punish,proto3,oneof"`
+}
+
+type AdminChangeRequested_Lift struct {
+	Lift *v11.PunishmentLift `protobuf:"bytes,6,opt,name=lift,proto3,oneof"`
+}
+
+type AdminChangeRequested_Report struct {
+	Report *v11.PlayerReport `protobuf:"bytes,7,opt,name=report,proto3,oneof"`
+}
+
+type AdminChangeRequested_CaseCommand struct {
+	CaseCommand *v11.CaseCommand `protobuf:"bytes,8,opt,name=case_command,json=caseCommand,proto3,oneof"`
+}
+
+type AdminChangeRequested_ReportNotices struct {
+	ReportNotices *v11.ReportNotices `protobuf:"bytes,9,opt,name=report_notices,json=reportNotices,proto3,oneof"`
+}
+
+type AdminChangeRequested_Hiding struct {
+	Hiding *v11.HidingChange `protobuf:"bytes,10,opt,name=hiding,proto3,oneof"`
+}
+
+type AdminChangeRequested_Plugin struct {
+	Plugin *PluginRequest `protobuf:"bytes,11,opt,name=plugin,proto3,oneof"`
+}
+
 func (*AdminChangeRequested_GroupMaintenance) isAdminChangeRequested_Change() {}
 
 func (*AdminChangeRequested_NetworkMaintenance) isAdminChangeRequested_Change() {}
 
 func (*AdminChangeRequested_Rank) isAdminChangeRequested_Change() {}
 
+func (*AdminChangeRequested_Punish) isAdminChangeRequested_Change() {}
+
+func (*AdminChangeRequested_Lift) isAdminChangeRequested_Change() {}
+
+func (*AdminChangeRequested_Report) isAdminChangeRequested_Change() {}
+
+func (*AdminChangeRequested_CaseCommand) isAdminChangeRequested_Change() {}
+
+func (*AdminChangeRequested_ReportNotices) isAdminChangeRequested_Change() {}
+
+func (*AdminChangeRequested_Hiding) isAdminChangeRequested_Change() {}
+
+func (*AdminChangeRequested_Plugin) isAdminChangeRequested_Change() {}
+
+type PluginRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose server the plugin runs on.
+	GroupId    string                `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Moderation *v11.PluginModeration `protobuf:"bytes,2,opt,name=moderation,proto3" json:"moderation,omitempty"`
+	// That server's id, which the player is on too; empty for a proxy's plugin, who may ask about anybody.
+	ServerId      string `protobuf:"bytes,3,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PluginRequest) Reset() {
+	*x = PluginRequest{}
+	mi := &file_ogcloud_internal_v1_admin_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PluginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PluginRequest) ProtoMessage() {}
+
+func (x *PluginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_internal_v1_admin_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PluginRequest.ProtoReflect.Descriptor instead.
+func (*PluginRequest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_internal_v1_admin_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PluginRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *PluginRequest) GetModeration() *v11.PluginModeration {
+	if x != nil {
+		return x.Moderation
+	}
+	return nil
+}
+
+func (x *PluginRequest) GetServerId() string {
+	if x != nil {
+		return x.ServerId
+	}
+	return ""
+}
+
 var File_ogcloud_internal_v1_admin_proto protoreflect.FileDescriptor
 
 const file_ogcloud_internal_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"\x1fogcloud/internal/v1/admin.proto\x12\x13ogcloud.internal.v1\x1a\x1eogcloud/events/v1/common.proto\x1a\x1bogcloud/node/v1/admin.proto\"\xc7\x02\n" +
+	"\x1fogcloud/internal/v1/admin.proto\x12\x13ogcloud.internal.v1\x1a\x1eogcloud/events/v1/common.proto\x1a\x1bogcloud/node/v1/admin.proto\"\xf6\x05\n" +
 	"\x14AdminChangeRequested\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12V\n" +
 	"\x11group_maintenance\x18\x02 \x01(\v2'.ogcloud.node.v1.GroupMaintenanceChangeH\x00R\x10groupMaintenance\x12\\\n" +
 	"\x13network_maintenance\x18\x03 \x01(\v2).ogcloud.node.v1.NetworkMaintenanceChangeH\x00R\x12networkMaintenance\x121\n" +
-	"\x04rank\x18\x04 \x01(\v2\x1b.ogcloud.node.v1.RankChangeH\x00R\x04rankB\b\n" +
-	"\x06changeB\xe8\x01\n" +
+	"\x04rank\x18\x04 \x01(\v2\x1b.ogcloud.node.v1.RankChangeH\x00R\x04rank\x12:\n" +
+	"\x06punish\x18\x05 \x01(\v2 .ogcloud.node.v1.PunishmentOrderH\x00R\x06punish\x125\n" +
+	"\x04lift\x18\x06 \x01(\v2\x1f.ogcloud.node.v1.PunishmentLiftH\x00R\x04lift\x127\n" +
+	"\x06report\x18\a \x01(\v2\x1d.ogcloud.node.v1.PlayerReportH\x00R\x06report\x12A\n" +
+	"\fcase_command\x18\b \x01(\v2\x1c.ogcloud.node.v1.CaseCommandH\x00R\vcaseCommand\x12G\n" +
+	"\x0ereport_notices\x18\t \x01(\v2\x1e.ogcloud.node.v1.ReportNoticesH\x00R\rreportNotices\x127\n" +
+	"\x06hiding\x18\n" +
+	" \x01(\v2\x1d.ogcloud.node.v1.HidingChangeH\x00R\x06hiding\x12<\n" +
+	"\x06plugin\x18\v \x01(\v2\".ogcloud.internal.v1.PluginRequestH\x00R\x06pluginB\b\n" +
+	"\x06change\"\x8a\x01\n" +
+	"\rPluginRequest\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12A\n" +
+	"\n" +
+	"moderation\x18\x02 \x01(\v2!.ogcloud.node.v1.PluginModerationR\n" +
+	"moderation\x12\x1b\n" +
+	"\tserver_id\x18\x03 \x01(\tR\bserverIdB\xe8\x01\n" +
 	"\x17com.ogcloud.internal.v1B\n" +
 	"AdminProtoP\x01ZSgithub.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1;internalv1\xa2\x02\x03OIX\xaa\x02\x13Ogcloud.Internal.V1\xca\x02\x13Ogcloud\\Internal\\V1\xe2\x02\x1fOgcloud\\Internal\\V1\\GPBMetadata\xea\x02\x15Ogcloud::Internal::V1b\x06proto3"
 
@@ -157,24 +346,40 @@ func file_ogcloud_internal_v1_admin_proto_rawDescGZIP() []byte {
 	return file_ogcloud_internal_v1_admin_proto_rawDescData
 }
 
-var file_ogcloud_internal_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_ogcloud_internal_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_ogcloud_internal_v1_admin_proto_goTypes = []any{
 	(*AdminChangeRequested)(nil),         // 0: ogcloud.internal.v1.AdminChangeRequested
-	(*v1.EventMetadata)(nil),             // 1: ogcloud.events.v1.EventMetadata
-	(*v11.GroupMaintenanceChange)(nil),   // 2: ogcloud.node.v1.GroupMaintenanceChange
-	(*v11.NetworkMaintenanceChange)(nil), // 3: ogcloud.node.v1.NetworkMaintenanceChange
-	(*v11.RankChange)(nil),               // 4: ogcloud.node.v1.RankChange
+	(*PluginRequest)(nil),                // 1: ogcloud.internal.v1.PluginRequest
+	(*v1.EventMetadata)(nil),             // 2: ogcloud.events.v1.EventMetadata
+	(*v11.GroupMaintenanceChange)(nil),   // 3: ogcloud.node.v1.GroupMaintenanceChange
+	(*v11.NetworkMaintenanceChange)(nil), // 4: ogcloud.node.v1.NetworkMaintenanceChange
+	(*v11.RankChange)(nil),               // 5: ogcloud.node.v1.RankChange
+	(*v11.PunishmentOrder)(nil),          // 6: ogcloud.node.v1.PunishmentOrder
+	(*v11.PunishmentLift)(nil),           // 7: ogcloud.node.v1.PunishmentLift
+	(*v11.PlayerReport)(nil),             // 8: ogcloud.node.v1.PlayerReport
+	(*v11.CaseCommand)(nil),              // 9: ogcloud.node.v1.CaseCommand
+	(*v11.ReportNotices)(nil),            // 10: ogcloud.node.v1.ReportNotices
+	(*v11.HidingChange)(nil),             // 11: ogcloud.node.v1.HidingChange
+	(*v11.PluginModeration)(nil),         // 12: ogcloud.node.v1.PluginModeration
 }
 var file_ogcloud_internal_v1_admin_proto_depIdxs = []int32{
-	1, // 0: ogcloud.internal.v1.AdminChangeRequested.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	2, // 1: ogcloud.internal.v1.AdminChangeRequested.group_maintenance:type_name -> ogcloud.node.v1.GroupMaintenanceChange
-	3, // 2: ogcloud.internal.v1.AdminChangeRequested.network_maintenance:type_name -> ogcloud.node.v1.NetworkMaintenanceChange
-	4, // 3: ogcloud.internal.v1.AdminChangeRequested.rank:type_name -> ogcloud.node.v1.RankChange
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	2,  // 0: ogcloud.internal.v1.AdminChangeRequested.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	3,  // 1: ogcloud.internal.v1.AdminChangeRequested.group_maintenance:type_name -> ogcloud.node.v1.GroupMaintenanceChange
+	4,  // 2: ogcloud.internal.v1.AdminChangeRequested.network_maintenance:type_name -> ogcloud.node.v1.NetworkMaintenanceChange
+	5,  // 3: ogcloud.internal.v1.AdminChangeRequested.rank:type_name -> ogcloud.node.v1.RankChange
+	6,  // 4: ogcloud.internal.v1.AdminChangeRequested.punish:type_name -> ogcloud.node.v1.PunishmentOrder
+	7,  // 5: ogcloud.internal.v1.AdminChangeRequested.lift:type_name -> ogcloud.node.v1.PunishmentLift
+	8,  // 6: ogcloud.internal.v1.AdminChangeRequested.report:type_name -> ogcloud.node.v1.PlayerReport
+	9,  // 7: ogcloud.internal.v1.AdminChangeRequested.case_command:type_name -> ogcloud.node.v1.CaseCommand
+	10, // 8: ogcloud.internal.v1.AdminChangeRequested.report_notices:type_name -> ogcloud.node.v1.ReportNotices
+	11, // 9: ogcloud.internal.v1.AdminChangeRequested.hiding:type_name -> ogcloud.node.v1.HidingChange
+	1,  // 10: ogcloud.internal.v1.AdminChangeRequested.plugin:type_name -> ogcloud.internal.v1.PluginRequest
+	12, // 11: ogcloud.internal.v1.PluginRequest.moderation:type_name -> ogcloud.node.v1.PluginModeration
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_internal_v1_admin_proto_init() }
@@ -186,6 +391,13 @@ func file_ogcloud_internal_v1_admin_proto_init() {
 		(*AdminChangeRequested_GroupMaintenance)(nil),
 		(*AdminChangeRequested_NetworkMaintenance)(nil),
 		(*AdminChangeRequested_Rank)(nil),
+		(*AdminChangeRequested_Punish)(nil),
+		(*AdminChangeRequested_Lift)(nil),
+		(*AdminChangeRequested_Report)(nil),
+		(*AdminChangeRequested_CaseCommand)(nil),
+		(*AdminChangeRequested_ReportNotices)(nil),
+		(*AdminChangeRequested_Hiding)(nil),
+		(*AdminChangeRequested_Plugin)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -193,7 +405,7 @@ func file_ogcloud_internal_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_internal_v1_admin_proto_rawDesc), len(file_ogcloud_internal_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   1,
+			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

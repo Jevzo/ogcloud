@@ -12,6 +12,7 @@ const (
 	bakeVersion    = "VERSION"
 	bakeDefault    = "default"
 	bakeContext    = "images/server"
+	bakeArtifacts  = "build/images"
 	defaultImageNS = "ghcr.io/jevzo/ogcloud"
 	devVersion     = "dev"
 )
@@ -31,10 +32,11 @@ type bakeGroup struct {
 }
 
 type bakeTarget struct {
-	Context string            `json:"context"`
-	Target  string            `json:"target"`
-	Args    map[string]string `json:"args"`
-	Tags    []string          `json:"tags"`
+	Context  string            `json:"context"`
+	Contexts map[string]string `json:"contexts"`
+	Target   string            `json:"target"`
+	Args     map[string]string `json:"args"`
+	Tags     []string          `json:"tags"`
 }
 
 // RenderBake writes a docker buildx bake file with one server image per profile (D-0139): the Dockerfile's stage
@@ -46,6 +48,8 @@ func RenderBake(c Catalog) ([]byte, error) {
 		Group:    map[string]bakeGroup{bakeDefault: {}},
 		Target:   map[string]bakeTarget{},
 	}
+	// What `mise run images:stage` builds for the images to copy.
+	contexts := map[string]string{"artifacts": bakeArtifacts}
 	targets := make([]string, 0, len(c.Profiles))
 	for _, p := range c.Profiles {
 		name := BakeTarget(p.ID)
@@ -56,9 +60,12 @@ func RenderBake(c Catalog) ([]byte, error) {
 			"SERVER_SHA256":  p.Server.SHA256,
 			"SERVER_SOURCE":  p.Server.Source,
 			"SERVER_LICENSE": info.License,
+			"SERVER_NAME":    info.Name,
 			"JVM_FLAGS":      strings.Join(c.JVMFlags[p.Platform], " "),
 		}
-		if info.Installer {
+		if !info.Installer {
+			args["SERVER_VERSION"] = p.Version
+		} else {
 			// The installer's stage installs this loader for this Minecraft version.
 			args["LOADER_VERSION"] = p.Server.Loader
 			args["MINECRAFT_VERSION"] = p.Version
@@ -68,23 +75,27 @@ func RenderBake(c Catalog) ([]byte, error) {
 			args["MINECRAFT_SERVER_SHA256"] = m.SHA256
 		}
 		file.Target[name] = bakeTarget{
-			Context: bakeContext,
-			Target:  info.Stage,
-			Args:    args,
-			Tags:    []string{fmt.Sprintf("${%s}/%s:%s-${%s}", bakeRegistry, p.Platform, p.Version, bakeVersion)},
+			Context:  bakeContext,
+			Contexts: contexts,
+			Target:   info.Stage,
+			Args:     args,
+			Tags:     []string{fmt.Sprintf("${%s}/%s:%s-${%s}", bakeRegistry, p.Platform, p.Version, bakeVersion)},
 		}
 	}
 	// Validate made sure there is one.
 	geyser, _ := c.bedrock(geyserID)
 	targets = append(targets, geyserID)
 	file.Target[geyserID] = bakeTarget{
-		Context: bakeContext,
-		Target:  geyserID,
+		Context:  bakeContext,
+		Contexts: contexts,
+		Target:   geyserID,
 		Args: map[string]string{
 			"SERVER_URL":     geyser.URL,
 			"SERVER_SHA256":  geyser.SHA256,
 			"SERVER_SOURCE":  geyser.Source,
 			"SERVER_LICENSE": geyserLicense,
+			"SERVER_NAME":    geyserName,
+			"SERVER_VERSION": geyser.Version,
 		},
 		Tags: []string{fmt.Sprintf("${%s}/%s:${%s}", bakeRegistry, geyserID, bakeVersion)},
 	}

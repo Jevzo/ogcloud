@@ -1,10 +1,14 @@
 import {
   Button,
   focusFirstInvalid,
+  type MenuItem,
   Note,
+  PageHeader,
   SaveBar,
   useToast,
+  Value,
 } from "@ogcloud/ui";
+import { type StandardSchemaV1, useStore } from "@tanstack/react-form";
 import {
   type QueryClient,
   type QueryKey,
@@ -14,9 +18,17 @@ import { Lock } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFailureToast } from "./errors.ts";
-import type { Versioned } from "./form.tsx";
+import {
+  countChanges,
+  type SettingsFormOptions,
+  useAppForm,
+  useSettingsForm,
+  type Versioned,
+  type VersionedSettings,
+} from "./form.tsx";
 import { HttpStatus, statusOf } from "./http.ts";
 import { LeaveGuard } from "./leave-guard.tsx";
+import { MoreMenu } from "./more-menu.tsx";
 import { invalidatePaths } from "./queries.ts";
 
 interface EditGuardProps {
@@ -27,17 +39,24 @@ interface EditGuardProps {
 
 /** An in-place editor's save bar, and a question before leaving with unsaved changes (D-0210). */
 function EditGuard({ changes, saving, onDiscard }: EditGuardProps) {
-  const { t } = useTranslation("web");
   return (
     <>
       <SaveBar changes={changes} saving={saving} onDiscard={onDiscard} />
-      <LeaveGuard
-        when={() => changes > 0}
-        title={t("editing.leaveTitle")}
-        description={t("editing.leaveDescription", { count: changes })}
-        confirmLabel={t("editing.leave")}
-      />
+      <UnsavedGuard changes={changes} />
     </>
+  );
+}
+
+/** Asks before leaving with changes that nobody saved. */
+export function UnsavedGuard({ changes }: Pick<EditGuardProps, "changes">) {
+  const { t } = useTranslation("web");
+  return (
+    <LeaveGuard
+      when={() => changes > 0}
+      title={t("editing.leaveTitle")}
+      description={t("editing.leaveDescription", { count: changes })}
+      confirmLabel={t("editing.leave")}
+    />
   );
 }
 
@@ -105,7 +124,7 @@ function useSaveOutcome<D, V extends Versioned>(
 /** A detail page's save outcomes: it shows the API's answer at once, and what is read under `listPath` reads again. */
 export function useDetailSave<V extends Versioned>(
   queryKey: QueryKey,
-  listPath?: string,
+  listPath: string,
 ): SaveOutcome<V> {
   return useSaveOutcome<V, V>(
     queryKey,
@@ -114,10 +133,36 @@ export function useDetailSave<V extends Versioned>(
       // An answer still on its way was read before the save, and would bring the old values back.
       void client.cancelQueries({ queryKey }).then(() => {
         client.setQueryData(queryKey, saved);
-        if (listPath !== undefined) void invalidatePaths(client, [listPath]);
+        void invalidatePaths(client, [listPath]);
       });
     },
   );
+}
+
+const settingsField = <S,>(view: { settings: S }): S => view.settings;
+
+interface RecordFormOptions<V extends VersionedSettings<S>, S extends object>
+  extends Pick<SettingsFormOptions<V, S, { data: V }>, "view" | "schema"> {
+  /** Sends the request's body: the settings with the version they are based on. */
+  save: (body: VersionedSettings<S>, base: V) => Promise<{ data: V }>;
+  /** What the page reads the record under. */
+  queryKey: QueryKey;
+  /** What else shows it, which is read again after a save. */
+  listPath: string;
+}
+
+/** The in-place editor of a record's page: {@link useSettingsForm} with the outcomes of {@link useDetailSave}. */
+export function useRecordForm<
+  V extends VersionedSettings<S>,
+  S extends object,
+>({ save, queryKey, listPath, ...options }: RecordFormOptions<V, S>) {
+  const outcome = useDetailSave<V>(queryKey, listPath);
+  return useSettingsForm<V, S, { data: V }>({
+    ...options,
+    ...outcome,
+    settingsOf: settingsField,
+    save: (settings, base) => save({ settings, version: base.version }, base),
+  });
 }
 
 /** The save outcomes of a page that finds its subject in a list: the list reads again either way. */
@@ -137,7 +182,7 @@ export const editorColumns =
   "grid grid-cols-[minmax(0,2fr)_minmax(var(--container-aside-min),1fr)] items-start gap-6";
 
 /** The side panel stays in view below the top bar while the form scrolls. */
-export const editorAside = "sticky top-18 flex min-w-0 flex-col gap-6";
+const editorAside = "sticky top-18 flex min-w-0 flex-col gap-6";
 
 /** An editor or create page: its header over the form and side panel, at the full width (D-0235). */
 export function EditorPage({ children }: { children: ReactNode }) {
@@ -151,7 +196,7 @@ interface PageForm {
 }
 
 /** A page form's submit, once at a time. A field that keeps it from going out gets the focus, so it is seen. */
-export function submitOnce(form: Omit<PageForm, "reset">) {
+function submitOnce(form: Omit<PageForm, "reset">) {
   return (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (form.state.isSubmitting) return;
@@ -226,41 +271,130 @@ export function EditorForm({
   );
 }
 
-/** Asks before a create page's filled form is lost (D-0332); `filled` is asked as somebody is about to leave. */
-export function CreateGuard({ filled }: { filled: () => boolean }) {
-  const { t } = useTranslation("web");
+interface RecordEditorProps<T> extends Omit<EditorFormProps, "readOnlyNote"> {
+  title: string;
+  record: T;
+  /** What deletes the record, in the ⋯ menu for those who may. */
+  remove: { itemFor: (record: T) => MenuItem; dialog: ReactNode };
+}
+
+/** The page of a record that is edited in place: its header and its form with the side panel. */
+export function RecordEditor<T>({
+  title,
+  record,
+  remove,
+  ...form
+}: RecordEditorProps<T>) {
+  const menu = form.canWrite ? [[remove.itemFor(record)]] : undefined;
   return (
-    <LeaveGuard
-      when={filled}
-      title={t("editing.createLeaveTitle")}
-      description={t("editing.createLeaveDescription")}
-      confirmLabel={t("editing.createLeave")}
-    />
+    <EditorPage>
+      <PageHeader
+        title={<Value>{title}</Value>}
+        actions={menu === undefined ? undefined : <MoreMenu groups={menu} />}
+      />
+      <EditorForm {...form} />
+      {remove.dialog}
+    </EditorPage>
   );
 }
 
-/**
- * A create page's actions in a footer that sticks to the bottom like the save bar, so they never sit a screen away:
- * Cancel, then the action itself, last (D-0210, D-0231).
- */
-export function CreateActions({
-  onCancel,
-  submitLabel,
-  submitting,
-}: {
-  onCancel: () => void;
-  submitLabel: string;
+interface CreateFormOptions<S extends object, A> {
+  /** What the page starts with. */
+  empty: S;
+  schema: StandardSchemaV1<{ settings: S }>;
+  create: (settings: S) => Promise<A>;
+  /** The list it goes into, which is read again. */
+  listPath: string;
+  /** The toast once it exists. */
+  done: string;
+  /** Leaves the page, which does not ask about what was just sent. */
+  onCreated: (answer: A) => void;
+}
+
+/** The form of a page that creates a record out of its settings. */
+export function useCreateForm<S extends object, A>({
+  empty,
+  schema,
+  create,
+  listPath,
+  done,
+  onCreated,
+}: CreateFormOptions<S, A>) {
+  const toast = useToast();
+  const failed = useFailureToast();
+  const client = useQueryClient();
+  const form = useAppForm({
+    defaultValues: { settings: empty },
+    validators: { onChange: schema },
+    // As in useSettingsForm: creating waits for a text check that is still running.
+    canSubmitWhenInvalid: true,
+    onSubmit: ({ value }) =>
+      create(value.settings)
+        .finally(() => invalidatePaths(client, [listPath]))
+        .then((answer) => {
+          toast({ message: done });
+          onCreated(answer);
+        }, failed),
+  });
+  const submitting = useStore(form.store, (state) => state.isSubmitting);
+  return {
+    form,
+    submitting,
+    filled: () => countChanges(empty, form.state.values.settings) > 0,
+  };
+}
+
+interface CreatePageProps {
+  title: string;
+  form: Omit<PageForm, "reset">;
+  /** Whether something would be lost, asked as somebody is about to leave. */
+  filled: () => boolean;
   submitting: boolean;
-}) {
+  submitLabel: string;
+  onCancel: () => void;
+  /** Beside the form, such as a preview. */
+  aside: ReactNode;
+  children: ReactNode;
+}
+
+/**
+ * A page that creates something: its form and side panel, a question before what is filled in gets lost (D-0332), and
+ * the actions in a footer that sticks to the bottom like the save bar, the creating one last (D-0210, D-0231).
+ */
+export function CreatePage({
+  title,
+  form,
+  filled,
+  submitting,
+  submitLabel,
+  onCancel,
+  aside,
+  children,
+}: CreatePageProps) {
   const { t } = useTranslation("web");
   return (
-    <div className="sticky bottom-4 z-30 flex h-14 items-center justify-end gap-2 rounded-popover border border-border bg-floating px-3 shadow-popover">
-      <Button kind="secondary" onClick={onCancel}>
-        {t("editing.cancel")}
-      </Button>
-      <Button kind="primary" type="submit" loading={submitting}>
-        {submitLabel}
-      </Button>
-    </div>
+    <EditorPage>
+      <PageHeader title={title} />
+      <LeaveGuard
+        when={filled}
+        title={t("editing.createLeaveTitle")}
+        description={t("editing.createLeaveDescription")}
+        confirmLabel={t("editing.createLeave")}
+      />
+      <form className={editorColumns} noValidate onSubmit={submitOnce(form)}>
+        <div className="flex min-w-0 flex-col gap-6">
+          {children}
+          <div className="sticky bottom-4 z-30 flex h-14 items-center justify-end gap-2 rounded-popover border border-border bg-floating px-3 shadow-popover">
+            <Button kind="secondary" onClick={onCancel}>
+              {t("editing.cancel")}
+            </Button>
+            <Button kind="primary" type="submit" loading={submitting}>
+              {submitLabel}
+            </Button>
+          </div>
+        </div>
+        <div className={editorAside}>{aside}</div>
+      </form>
+    </EditorPage>
   );
 }

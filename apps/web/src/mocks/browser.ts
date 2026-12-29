@@ -1,6 +1,17 @@
 import { faker } from "@faker-js/faker";
-import type { SignInRulesView, TextPreviewRequest } from "@ogcloud/api-client";
+import type {
+  SignInRulesView,
+  TextPreviewRequest,
+  TryChatRuleRequest,
+} from "@ogcloud/api-client";
 import {
+  getCaseAssigneesMockHandler,
+  getCaseCountsMockHandler,
+  getCaseGetMockHandler,
+  getCaseListMockHandler,
+  getChatRuleAttemptMockHandler,
+  getChatRuleGetMockHandler,
+  getChatRuleListMockHandler,
   getGroupDeletedMockHandler,
   getGroupGetMockHandler,
   getGroupListMockHandler,
@@ -11,7 +22,9 @@ import {
   getMeGetMockHandler,
   getMeListLoginsMockHandler,
   getMeListPasskeysMockHandler,
+  getModerationSettingGetMockHandler,
   getNetworkGetMockHandler,
+  getNoteListMockHandler,
   getNpcGetMockHandler,
   getNpcListMockHandler,
   getOauthClientListMockHandler,
@@ -23,9 +36,16 @@ import {
   getPlayerGetMockHandler,
   getPlayerKnownMockHandler,
   getPlayerOnlineMockHandler,
+  getPortalGetMockHandler,
+  getPortalListMockHandler,
+  getPunishmentChoicesMockHandler,
+  getPunishmentListMockHandler,
+  getPunishmentTemplateGetMockHandler,
+  getPunishmentTemplateListMockHandler,
   getRoleListMockHandler,
   getRolePermissionsMockHandler,
   getRuntimeListMockHandler,
+  getSecondAccountListMockHandler,
   getServerGetMockHandler,
   getServerListMockHandler,
   getSetupStatusMockHandler,
@@ -36,7 +56,11 @@ import {
   getUserGetMockHandler,
   getUserListMockHandler,
 } from "@ogcloud/api-client/mocks";
+import { http } from "msw";
 import { setupWorker } from "msw/browser";
+import { drawnScreenshot } from "../demo/screenshots.ts";
+import { caseAssignees, caseById, cases, casesBy, countsOf } from "./cases.ts";
+import { attemptOf } from "./chat-filter.ts";
 import {
   ALL_PERMISSIONS,
   auditEntries,
@@ -59,6 +83,8 @@ import {
   permissionGroupById,
   permissionGroups,
   playerById,
+  portalById,
+  portals,
   problems,
   roles,
   runtimeProfiles,
@@ -69,6 +95,17 @@ import {
   users,
 } from "./fixtures.ts";
 import { settingsWithIcon } from "./icon.ts";
+import {
+  chatRules,
+  choicesFor,
+  moderationSettings,
+  playerNotes,
+  punishments,
+  punishmentsBy,
+  punishmentTemplates,
+  recordById,
+  secondAccountsOf,
+} from "./moderation.ts";
 import { modrinthHandlers } from "./modrinth.ts";
 import { previewOf } from "./text.ts";
 
@@ -77,6 +114,20 @@ const SEED = 20261111;
 
 // Kept for the page's lifetime, so switching a sign-in rule shows on the next read.
 let signInRules: SignInRulesView = { requireMinecraftLink: false };
+
+/** As much of a list as a request asks for. */
+function firstPage<T>(
+  request: Request,
+  find: (query: URLSearchParams) => T[],
+): { items: T[]; nextCursor: string | null } {
+  const query = new URL(request.url).searchParams;
+  const found = find(query);
+  const limit = Number(query.get("limit") ?? found.length);
+  return {
+    items: found.slice(0, limit),
+    nextCursor: limit < found.length ? String(limit) : null,
+  };
+}
 
 export async function startMocks(): Promise<void> {
   faker.seed(SEED);
@@ -107,6 +158,7 @@ export async function startMocks(): Promise<void> {
     ),
     getSetupStatusMockHandler({ pending: true }),
     getNpcListMockHandler(npcs),
+    getPortalListMockHandler(portals),
     getLogAuditMockHandler({ items: auditEntries, nextCursor: null }),
     getLogScalingMockHandler({
       items: overview.recentScaling,
@@ -114,6 +166,7 @@ export async function startMocks(): Promise<void> {
     }),
     getJobListMockHandler({ items: jobs, nextCursor: null }),
     getNpcGetMockHandler(({ params }) => npcById(String(params.id))),
+    getPortalGetMockHandler(({ params }) => portalById(String(params.id))),
     getPlayerOnlineMockHandler({ items: onlinePlayers, nextCursor: null }),
     getPlayerKnownMockHandler(({ request }) => {
       // Players are found by the start of their name, as the API does.
@@ -140,6 +193,39 @@ export async function startMocks(): Promise<void> {
     getMeListPasskeysMockHandler(passkeys),
     getMeListLoginsMockHandler(logins),
     getPlayerGetMockHandler(({ params }) => playerById(String(params.uuid))),
+    getPunishmentTemplateListMockHandler(punishmentTemplates),
+    getPunishmentTemplateGetMockHandler(({ params }) =>
+      recordById(punishmentTemplates, params.id),
+    ),
+    getChatRuleListMockHandler(chatRules),
+    getChatRuleGetMockHandler(({ params }) => recordById(chatRules, params.id)),
+    getChatRuleAttemptMockHandler(async ({ request }) =>
+      attemptOf((await request.json()) as TryChatRuleRequest),
+    ),
+    getPunishmentListMockHandler(({ request }) =>
+      firstPage(request, (query) => punishmentsBy(punishments, query)),
+    ),
+    getCaseListMockHandler(({ request }) =>
+      firstPage(request, (query) => casesBy(cases, query)),
+    ),
+    // Before the case handler, whose /cases/{id} would take "counts" for an id.
+    getCaseCountsMockHandler(countsOf(cases)),
+    getCaseAssigneesMockHandler(caseAssignees),
+    getCaseGetMockHandler(({ params }) => caseById(String(params.id))),
+    // The generated one names no type a browser would show.
+    http.get("*/api/v1/case-files/:id", ({ params }) =>
+      fetch(drawnScreenshot(String(params.id))),
+    ),
+    getPunishmentChoicesMockHandler(({ params }) =>
+      choicesFor(String(params.uuid), punishmentTemplates, punishments),
+    ),
+    getModerationSettingGetMockHandler(moderationSettings),
+    getSecondAccountListMockHandler(({ params }) =>
+      secondAccountsOf(String(params.uuid), punishments),
+    ),
+    getNoteListMockHandler(({ params }) =>
+      playerNotes.filter(({ playerUuid }) => playerUuid === params.uuid),
+    ),
     getPermissionGroupListMockHandler(permissionGroups),
     getPermissionGroupGetMockHandler(({ params }) =>
       permissionGroupById(String(params.id)),

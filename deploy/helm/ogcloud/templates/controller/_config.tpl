@@ -51,6 +51,8 @@ ogcloud:
     imports:
       max-size: {{ .Values.controller.imports.maxSize }}
       max-files: {{ int .Values.controller.imports.maxFiles }}
+    cases:
+      holder-away-after: {{ .Values.moderation.caseFreedAfter }}
     {{- with .Values.controller.lifecycle.timeouts }}
     lifecycle:
       timeouts:
@@ -89,6 +91,9 @@ ogcloud:
           audit-log: {{ .Values.retention.auditLog }}
           scaling-log: {{ .Values.retention.scalingLog }}
           finished-job: {{ .Values.retention.finishedJobs }}
+          address: {{ ternary .Values.retention.addressFingerprints "0s" .Values.moderation.secondAccounts.enabled }}
+  second-accounts:
+    max-accounts: {{ int .Values.moderation.secondAccounts.maxAccounts }}
   {{- include "ogcloud.springDependencies" (dict "root" . "user" "controller") | nindent 2 }}
 {{- include "ogcloud.springMonitoring" . }}
 {{- end -}}

@@ -19,17 +19,22 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	GatewayService_Session_FullMethodName              = "/ogcloud.node.v1.GatewayService/Session"
-	GatewayService_ResolveLogin_FullMethodName         = "/ogcloud.node.v1.GatewayService/ResolveLogin"
-	GatewayService_GetServer_FullMethodName            = "/ogcloud.node.v1.GatewayService/GetServer"
-	GatewayService_ListServers_FullMethodName          = "/ogcloud.node.v1.GatewayService/ListServers"
-	GatewayService_FindPlayer_FullMethodName           = "/ogcloud.node.v1.GatewayService/FindPlayer"
-	GatewayService_GetPlayerProfile_FullMethodName     = "/ogcloud.node.v1.GatewayService/GetPlayerProfile"
-	GatewayService_GetPermissionGroup_FullMethodName   = "/ogcloud.node.v1.GatewayService/GetPermissionGroup"
-	GatewayService_ListNpcs_FullMethodName             = "/ogcloud.node.v1.GatewayService/ListNpcs"
-	GatewayService_ListGroups_FullMethodName           = "/ogcloud.node.v1.GatewayService/ListGroups"
-	GatewayService_ListPermissionGroups_FullMethodName = "/ogcloud.node.v1.GatewayService/ListPermissionGroups"
-	GatewayService_ListPlayers_FullMethodName          = "/ogcloud.node.v1.GatewayService/ListPlayers"
+	GatewayService_Session_FullMethodName                 = "/ogcloud.node.v1.GatewayService/Session"
+	GatewayService_ResolveLogin_FullMethodName            = "/ogcloud.node.v1.GatewayService/ResolveLogin"
+	GatewayService_GetServer_FullMethodName               = "/ogcloud.node.v1.GatewayService/GetServer"
+	GatewayService_ListServers_FullMethodName             = "/ogcloud.node.v1.GatewayService/ListServers"
+	GatewayService_FindPlayer_FullMethodName              = "/ogcloud.node.v1.GatewayService/FindPlayer"
+	GatewayService_GetPlayerProfile_FullMethodName        = "/ogcloud.node.v1.GatewayService/GetPlayerProfile"
+	GatewayService_GetPermissionGroup_FullMethodName      = "/ogcloud.node.v1.GatewayService/GetPermissionGroup"
+	GatewayService_ListNpcs_FullMethodName                = "/ogcloud.node.v1.GatewayService/ListNpcs"
+	GatewayService_ListPortals_FullMethodName             = "/ogcloud.node.v1.GatewayService/ListPortals"
+	GatewayService_ListChatRules_FullMethodName           = "/ogcloud.node.v1.GatewayService/ListChatRules"
+	GatewayService_ListGroups_FullMethodName              = "/ogcloud.node.v1.GatewayService/ListGroups"
+	GatewayService_ListPermissionGroups_FullMethodName    = "/ogcloud.node.v1.GatewayService/ListPermissionGroups"
+	GatewayService_ListPlayers_FullMethodName             = "/ogcloud.node.v1.GatewayService/ListPlayers"
+	GatewayService_ListPunishmentTemplates_FullMethodName = "/ogcloud.node.v1.GatewayService/ListPunishmentTemplates"
+	GatewayService_GetPunishments_FullMethodName          = "/ogcloud.node.v1.GatewayService/GetPunishments"
+	GatewayService_ListCases_FullMethodName               = "/ogcloud.node.v1.GatewayService/ListCases"
 )
 
 // GatewayServiceClient is the client API for GatewayService service.
@@ -48,10 +53,18 @@ type GatewayServiceClient interface {
 	GetPlayerProfile(ctx context.Context, in *GetPlayerProfileRequest, opts ...grpc.CallOption) (*GetPlayerProfileResponse, error)
 	GetPermissionGroup(ctx context.Context, in *GetPermissionGroupRequest, opts ...grpc.CallOption) (*GetPermissionGroupResponse, error)
 	ListNpcs(ctx context.Context, in *ListNpcsRequest, opts ...grpc.CallOption) (*ListNpcsResponse, error)
+	ListPortals(ctx context.Context, in *ListPortalsRequest, opts ...grpc.CallOption) (*ListPortalsResponse, error)
+	ListChatRules(ctx context.Context, in *ListChatRulesRequest, opts ...grpc.CallOption) (*ListChatRulesResponse, error)
 	ListGroups(ctx context.Context, in *ListGroupsRequest, opts ...grpc.CallOption) (*ListGroupsResponse, error)
 	ListPermissionGroups(ctx context.Context, in *ListPermissionGroupsRequest, opts ...grpc.CallOption) (*ListPermissionGroupsResponse, error)
 	// The players on a backend or connected through a proxy.
 	ListPlayers(ctx context.Context, in *ListPlayersRequest, opts ...grpc.CallOption) (*ListPlayersResponse, error)
+	// Proxies only, like the next ones.
+	ListPunishmentTemplates(ctx context.Context, in *ListPunishmentTemplatesRequest, opts ...grpc.CallOption) (*ListPunishmentTemplatesResponse, error)
+	// A player's punishments, the newest first; NOT_FOUND for one who was never here.
+	GetPunishments(ctx context.Context, in *GetPunishmentsRequest, opts ...grpc.CallOption) (*GetPunishmentsResponse, error)
+	// The cases that are not closed yet, but none about the player who asks.
+	ListCases(ctx context.Context, in *ListCasesRequest, opts ...grpc.CallOption) (*ListCasesResponse, error)
 }
 
 type gatewayServiceClient struct {
@@ -145,6 +158,26 @@ func (c *gatewayServiceClient) ListNpcs(ctx context.Context, in *ListNpcsRequest
 	return out, nil
 }
 
+func (c *gatewayServiceClient) ListPortals(ctx context.Context, in *ListPortalsRequest, opts ...grpc.CallOption) (*ListPortalsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPortalsResponse)
+	err := c.cc.Invoke(ctx, GatewayService_ListPortals_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gatewayServiceClient) ListChatRules(ctx context.Context, in *ListChatRulesRequest, opts ...grpc.CallOption) (*ListChatRulesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListChatRulesResponse)
+	err := c.cc.Invoke(ctx, GatewayService_ListChatRules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *gatewayServiceClient) ListGroups(ctx context.Context, in *ListGroupsRequest, opts ...grpc.CallOption) (*ListGroupsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListGroupsResponse)
@@ -175,6 +208,36 @@ func (c *gatewayServiceClient) ListPlayers(ctx context.Context, in *ListPlayersR
 	return out, nil
 }
 
+func (c *gatewayServiceClient) ListPunishmentTemplates(ctx context.Context, in *ListPunishmentTemplatesRequest, opts ...grpc.CallOption) (*ListPunishmentTemplatesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPunishmentTemplatesResponse)
+	err := c.cc.Invoke(ctx, GatewayService_ListPunishmentTemplates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gatewayServiceClient) GetPunishments(ctx context.Context, in *GetPunishmentsRequest, opts ...grpc.CallOption) (*GetPunishmentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPunishmentsResponse)
+	err := c.cc.Invoke(ctx, GatewayService_GetPunishments_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *gatewayServiceClient) ListCases(ctx context.Context, in *ListCasesRequest, opts ...grpc.CallOption) (*ListCasesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCasesResponse)
+	err := c.cc.Invoke(ctx, GatewayService_ListCases_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GatewayServiceServer is the server API for GatewayService service.
 // All implementations must embed UnimplementedGatewayServiceServer
 // for forward compatibility.
@@ -191,10 +254,18 @@ type GatewayServiceServer interface {
 	GetPlayerProfile(context.Context, *GetPlayerProfileRequest) (*GetPlayerProfileResponse, error)
 	GetPermissionGroup(context.Context, *GetPermissionGroupRequest) (*GetPermissionGroupResponse, error)
 	ListNpcs(context.Context, *ListNpcsRequest) (*ListNpcsResponse, error)
+	ListPortals(context.Context, *ListPortalsRequest) (*ListPortalsResponse, error)
+	ListChatRules(context.Context, *ListChatRulesRequest) (*ListChatRulesResponse, error)
 	ListGroups(context.Context, *ListGroupsRequest) (*ListGroupsResponse, error)
 	ListPermissionGroups(context.Context, *ListPermissionGroupsRequest) (*ListPermissionGroupsResponse, error)
 	// The players on a backend or connected through a proxy.
 	ListPlayers(context.Context, *ListPlayersRequest) (*ListPlayersResponse, error)
+	// Proxies only, like the next ones.
+	ListPunishmentTemplates(context.Context, *ListPunishmentTemplatesRequest) (*ListPunishmentTemplatesResponse, error)
+	// A player's punishments, the newest first; NOT_FOUND for one who was never here.
+	GetPunishments(context.Context, *GetPunishmentsRequest) (*GetPunishmentsResponse, error)
+	// The cases that are not closed yet, but none about the player who asks.
+	ListCases(context.Context, *ListCasesRequest) (*ListCasesResponse, error)
 	mustEmbedUnimplementedGatewayServiceServer()
 }
 
@@ -229,6 +300,12 @@ func (UnimplementedGatewayServiceServer) GetPermissionGroup(context.Context, *Ge
 func (UnimplementedGatewayServiceServer) ListNpcs(context.Context, *ListNpcsRequest) (*ListNpcsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListNpcs not implemented")
 }
+func (UnimplementedGatewayServiceServer) ListPortals(context.Context, *ListPortalsRequest) (*ListPortalsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPortals not implemented")
+}
+func (UnimplementedGatewayServiceServer) ListChatRules(context.Context, *ListChatRulesRequest) (*ListChatRulesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListChatRules not implemented")
+}
 func (UnimplementedGatewayServiceServer) ListGroups(context.Context, *ListGroupsRequest) (*ListGroupsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListGroups not implemented")
 }
@@ -237,6 +314,15 @@ func (UnimplementedGatewayServiceServer) ListPermissionGroups(context.Context, *
 }
 func (UnimplementedGatewayServiceServer) ListPlayers(context.Context, *ListPlayersRequest) (*ListPlayersResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPlayers not implemented")
+}
+func (UnimplementedGatewayServiceServer) ListPunishmentTemplates(context.Context, *ListPunishmentTemplatesRequest) (*ListPunishmentTemplatesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPunishmentTemplates not implemented")
+}
+func (UnimplementedGatewayServiceServer) GetPunishments(context.Context, *GetPunishmentsRequest) (*GetPunishmentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPunishments not implemented")
+}
+func (UnimplementedGatewayServiceServer) ListCases(context.Context, *ListCasesRequest) (*ListCasesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCases not implemented")
 }
 func (UnimplementedGatewayServiceServer) mustEmbedUnimplementedGatewayServiceServer() {}
 func (UnimplementedGatewayServiceServer) testEmbeddedByValue()                        {}
@@ -392,6 +478,42 @@ func _GatewayService_ListNpcs_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _GatewayService_ListPortals_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPortalsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).ListPortals(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_ListPortals_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).ListPortals(ctx, req.(*ListPortalsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _GatewayService_ListChatRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListChatRulesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).ListChatRules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_ListChatRules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).ListChatRules(ctx, req.(*ListChatRulesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _GatewayService_ListGroups_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListGroupsRequest)
 	if err := dec(in); err != nil {
@@ -446,6 +568,60 @@ func _GatewayService_ListPlayers_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _GatewayService_ListPunishmentTemplates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPunishmentTemplatesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).ListPunishmentTemplates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_ListPunishmentTemplates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).ListPunishmentTemplates(ctx, req.(*ListPunishmentTemplatesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _GatewayService_GetPunishments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPunishmentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).GetPunishments(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_GetPunishments_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).GetPunishments(ctx, req.(*GetPunishmentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _GatewayService_ListCases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCasesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).ListCases(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_ListCases_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).ListCases(ctx, req.(*ListCasesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // GatewayService_ServiceDesc is the grpc.ServiceDesc for GatewayService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -482,6 +658,14 @@ var GatewayService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _GatewayService_ListNpcs_Handler,
 		},
 		{
+			MethodName: "ListPortals",
+			Handler:    _GatewayService_ListPortals_Handler,
+		},
+		{
+			MethodName: "ListChatRules",
+			Handler:    _GatewayService_ListChatRules_Handler,
+		},
+		{
 			MethodName: "ListGroups",
 			Handler:    _GatewayService_ListGroups_Handler,
 		},
@@ -492,6 +676,18 @@ var GatewayService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPlayers",
 			Handler:    _GatewayService_ListPlayers_Handler,
+		},
+		{
+			MethodName: "ListPunishmentTemplates",
+			Handler:    _GatewayService_ListPunishmentTemplates_Handler,
+		},
+		{
+			MethodName: "GetPunishments",
+			Handler:    _GatewayService_GetPunishments_Handler,
+		},
+		{
+			MethodName: "ListCases",
+			Handler:    _GatewayService_ListCases_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

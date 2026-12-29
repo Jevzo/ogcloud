@@ -1,0 +1,10 @@
+# Where all that Traefik reads and routes to stands (D-0376), enforcing the restricted Pod Security standard; Tilt and the
+# k3s HelmChart module (D-0156) create it before Traefik, whose chart binds its role in it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ogcloud-edge
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

@@ -1,6 +1,7 @@
 package io.ogwars.cloud.domain.store
 
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.moderation.ChatLine
 import io.ogwars.cloud.domain.overview.LoadSample
 import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.problem.StandingProblem
@@ -120,6 +121,23 @@ interface ScalingCooldownStore {
     )
 }
 
+/** How often chat rules held somebody's messages back (D-0366). */
+interface HeldMessageCounter {
+    /** Counts [messageId], once however often it is told, and returns how many there were in the [window] before [at]. */
+    fun count(
+        ruleId: UUID,
+        playerUuid: UUID,
+        messageId: UUID,
+        at: Instant,
+        window: Duration,
+    ): Int
+
+    fun forget(
+        ruleId: UUID,
+        playerUuid: UUID,
+    )
+}
+
 interface CrashFailureStore {
     /** Records [serverId]'s failure and forgets failures older than [window]. */
     fun record(
@@ -182,6 +200,49 @@ interface LoadHistoryStore {
 
     /** Samples taken at or after [from], oldest first. */
     fun since(from: Instant): List<LoadSample>
+}
+
+/** What players wrote within the last 15 minutes, then forgotten but for what a report copied (D-0365). */
+interface ChatMemory {
+    /** [lines] written on one server; the same line twice counts once. */
+    fun remember(
+        serverId: UUID,
+        lines: Collection<ChatLine>,
+        now: Instant,
+    )
+
+    /**
+     * What everybody could read on [current] and on the servers the player wrote on in the 15 minutes before [until], the
+     * oldest first.
+     */
+    fun aroundPlayer(
+        playerUuid: UUID,
+        current: UUID?,
+        until: Instant,
+    ): List<ChatLine>
+
+    /** What two players wrote to each other in private in the 15 minutes before [until], the oldest first. */
+    fun between(
+        first: String,
+        second: String,
+        until: Instant,
+    ): List<ChatLine>
+
+    /** Whom [playerName] wrote to or heard from in private lately, in small letters. */
+    fun partners(
+        playerName: String,
+        now: Instant,
+    ): List<String>
+}
+
+/**
+ * Who was at the dashboard within the last 2 minutes, by their user id and by the account they play with, so the cases
+ * they hold stay theirs (D-0363).
+ */
+interface UserPresence {
+    fun seen(id: UUID)
+
+    fun isAround(id: UUID): Boolean
 }
 
 /**
@@ -269,7 +330,7 @@ interface RateLimiter {
     )
 }
 
-/** Values that can be redeemed once before they expire; ids never hold the secrets themselves. */
+/** Values that expire and can mostly be redeemed once; ids never hold the secrets themselves. */
 interface OneTimeStore {
     fun put(
         kind: OneTimeKind,
@@ -280,6 +341,12 @@ interface OneTimeStore {
 
     /** Returns and deletes the value, atomically; null if it was taken or expired. */
     fun take(
+        kind: OneTimeKind,
+        id: String,
+    ): String?
+
+    /** Returns the value and leaves it, for what is asked for in pieces. */
+    fun read(
         kind: OneTimeKind,
         id: String,
     ): String?

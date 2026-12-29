@@ -127,7 +127,9 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 		Stamper: events.NewStamper(idGenerator, time.Now, clientID), IDs: idGenerator,
 		Metrics: gateway.NewMetrics(env.Registry), Logger: logger, Now: time.Now,
 		Logins: internalv1.NewLoginServiceClient(controller), Templates: internalv1.NewTemplateServiceClient(controller),
-		Objects: objects.NewStore(s.objects, s.presignExpiry),
+		Punishments: internalv1.NewPunishmentServiceClient(controller),
+		Cases:       internalv1.NewCaseServiceClient(controller),
+		Objects:     objects.NewStore(s.objects, s.presignExpiry),
 	}
 	router, err := gateway.NewRouter(dependencies, s.options)
 	if err != nil {

@@ -1,11 +1,18 @@
 package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.PermissionNodes
+import io.ogwars.cloud.contracts.events.v1.AdminOutcome
+import io.ogwars.cloud.contracts.events.v1.CaseAssigned
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
+import io.ogwars.cloud.contracts.events.v1.CaseReported
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.GroupUpdated
+import io.ogwars.cloud.contracts.events.v1.HiddenArrival
 import io.ogwars.cloud.contracts.events.v1.LinkCodeIssued
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
+import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
+import io.ogwars.cloud.contracts.events.v1.PunishmentKind
 import io.ogwars.cloud.contracts.events.v1.ReplacedLogin
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.events.v1.ServerState
@@ -18,23 +25,29 @@ import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
 import io.ogwars.cloud.contracts.node.v1.ServerInfo
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
+import io.ogwars.cloud.node.core.MutableClock
+import io.ogwars.cloud.node.core.command.RecordingSender
+import io.ogwars.cloud.node.core.moderation.moderationSettings
+import io.ogwars.cloud.node.core.moderation.punishment
 import io.ogwars.cloud.node.core.query.FakeQueries
 import io.ogwars.cloud.node.core.routing.Destination
 import io.ogwars.cloud.node.core.routing.Route
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.ogwars.cloud.text.toLegacy
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import java.time.Clock
+import java.net.InetAddress
+import java.time.Duration
 import java.time.Instant
-import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
@@ -46,15 +59,7 @@ class ProxyRuntimeTest {
     private val platform = FakeProxyPlatform()
     private val queries = FakeQueries()
     private val scheduler = ManualScheduler()
-    private var now = Instant.parse("2026-11-03T12:00:00Z")
-    private val clock =
-        object : Clock() {
-            override fun instant() = now
-
-            override fun getZone() = ZoneOffset.UTC
-
-            override fun withZone(zone: java.time.ZoneId) = this
-        }
+    private val clock = MutableClock(Instant.parse("2026-11-03T12:00:00Z"))
     private lateinit var session: FakeSession
     private val runtime =
         ProxyRuntime(
@@ -68,6 +73,7 @@ class ProxyRuntimeTest {
             clock,
         ) { listener -> FakeSession(listener).also { session = it } }
     private val steve = UUID.randomUUID()
+    private val address = InetAddress.getByAddress(byteArrayOf(10, 0, 0, 7))
     private val admin = UUID.randomUUID()
 
     init {
@@ -138,7 +144,11 @@ class ProxyRuntimeTest {
                 .setAllowed(true)
                 .setProfile(profile(steve))
                 .build()
-        runtime.login(steve, "Steve") { false }.join() shouldBe LoginDecision.Allowed
+        runtime.login(steve, "Steve", address) { false }.join() shouldBe LoginDecision.Allowed
+        queries.logins
+            .single()
+            .clientAddress
+            .toByteArray() shouldBe address.address
         runtime.permissions
             .rank(steve)
             ?.group
@@ -150,11 +160,181 @@ class ProxyRuntimeTest {
                 .setAllowed(false)
                 .setKickMessage("<red>Maintenance")
                 .build()
-        denial(runtime.login(steve, "Steve") { false }.join()) shouldBe "§cMaintenance"
+        denial(runtime.login(steve, "Steve", address) { false }.join()) shouldBe "§cMaintenance"
 
         queries.login = null
-        runtime.login(steve, "Steve") { false }.join() shouldBe
+        runtime.login(steve, "Steve", address) { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
+    }
+
+    @Test
+    fun `a banned player reads why at the login`() {
+        moderate()
+        queries.login =
+            ResolveLoginResponse
+                .newBuilder()
+                .setBan(punishment(PunishmentKind.PUNISHMENT_KIND_BAN, clock.now, Duration.ofDays(1)))
+                .build()
+
+        denial(runtime.login(steve, "Steve", address) { false }.join()) shouldBe
+            "§cSteve is banned for Spam until 04.11.2026 13:00, 1 day left, #1042"
+    }
+
+    @Test
+    fun `a ban ends the player's connection, also one that came during the login`() {
+        moderate()
+        playing(profile(steve))
+        val ban = punishment(PunishmentKind.PUNISHMENT_KIND_BAN, clock.now, null)
+
+        change(profile(steve).toBuilder().setBan(ban))
+        platform.kicks.map { it.first } shouldContainExactly listOf(steve)
+
+        platform.kicks.clear()
+        runtime.joined(steve, "Steve")
+        platform.kicks
+            .single()
+            .second
+            .toLegacy() shouldStartWith "§cSteve is banned for Spam"
+    }
+
+    @Test
+    fun `whoever is muted while they play hears it once, and once more when it is lifted`() {
+        moderate()
+        playing(profile(steve))
+        val mute = punishment(PunishmentKind.PUNISHMENT_KIND_MUTE, clock.now, Duration.ofHours(1))
+
+        change(profile(steve).toBuilder().setMute(mute))
+        change(profile(steve).toBuilder().setMute(mute))
+        change(profile(steve).toBuilder())
+
+        platform.messages.map { it.second.toLegacy() } shouldContainExactly
+            listOf(
+                "§cSteve is muted for Spam until 03.11.2026 14:00, 1 hour left",
+                messages.text(Message.PUNISHMENT_MUTE_OVER).toLegacy(),
+            )
+        platform.kicks shouldBe emptyList()
+    }
+
+    @Test
+    fun `nobody hears of a mute they joined with, or of one that ran out`() {
+        moderate()
+        val mute = punishment(PunishmentKind.PUNISHMENT_KIND_MUTE, clock.now, Duration.ofHours(1))
+        playing(profile(steve).toBuilder().setMute(mute).build())
+
+        clock.advance(Duration.ofHours(1))
+        change(profile(steve).toBuilder())
+
+        platform.messages shouldBe emptyList()
+    }
+
+    @Test
+    fun `a kick names its reason, and the moderator hears what became of it`() {
+        moderate()
+        val kick = punishment(PunishmentKind.PUNISHMENT_KIND_KICK, clock.now, null)
+
+        val kicked = session.listener.deliver(transfer { setPlayerUuid(steve.toString()).setPunishment(kick) })
+        val outcome =
+            AdminOutcome
+                .newBuilder()
+                .setPlayerUuid(
+                    admin.toString(),
+                ).setSubjectName("Steve")
+                .setPunished(kick)
+        val told = session.listener.deliver(Delivery.newBuilder().setAdminOutcome(outcome).build())
+
+        kicked.join().success shouldBe true
+        platform.kicks.map { it.first to it.second.toLegacy() } shouldContainExactly
+            listOf(steve to "§cSteve was kicked for Spam by Alex")
+        told.join().success shouldBe true
+        platform.messages.single().first shouldBe admin
+    }
+
+    @Test
+    fun `the team hears of reports, but not whom they are about nor who wants no messages`() {
+        val quiet = OnlinePlayer(UUID.randomUUID(), "Quiet", "l-1").also { platform.players += it }.uuid
+        listOf(admin, steve, quiet).forEach {
+            platform.granted.getOrPut(it) { mutableSetOf() } += PermissionNodes.MOD_REPORTS
+        }
+        runtime.permissions.load(quiet, profile(quiet).toBuilder().setReportNoticesOff(true).build())
+        val change =
+            CaseChanged
+                .newBuilder()
+                .setNumber(12)
+                .setPlayerUuid(steve.toString())
+                .setPlayerName("Steve")
+
+        session.listener.caseChanged(change.build())
+        platform.messages shouldBe emptyList()
+        session.listener.caseChanged(change.setReported(CaseReported.newBuilder().setReason("Insults")).build())
+        platform.messages.map { it.first } shouldContainExactly listOf(admin)
+        platform.actions.map { it.command } shouldContainExactly listOf("/ogcloud reports take 12")
+
+        // They did it themselves, so they have their own answer.
+        change.metadataBuilder.actorBuilder.playerUuid = admin.toString()
+        session.listener.caseChanged(change.build())
+        platform.messages.map { it.first } shouldContainExactly listOf(admin)
+
+        // Who gets a case is told, however they set the messages.
+        val assigned = CaseAssigned.newBuilder().setPlayerUuid(quiet.toString())
+        session.listener.caseChanged(change.setAssigned(assigned).build())
+        platform.messages.map { it.first } shouldContainExactly listOf(admin, quiet)
+    }
+
+    @Test
+    fun `reporters are told what became of it, and chat is passed on every second`() {
+        val reasons =
+            runtime.network.settings
+                .toBuilder()
+                .setVersion(2)
+                .setKeepsChat(true)
+        session.listener.broadcast(NodeBroadcast.newBuilder().setNetworkSettings(reasons).build())
+        val outcome =
+            AdminOutcome
+                .newBuilder()
+                .setPlayerUuid(
+                    steve.toString(),
+                ).setSubjectName("Admin")
+                .setReported(true)
+
+        session.listener
+            .deliver(Delivery.newBuilder().setAdminOutcome(outcome).build())
+            .join()
+            .success shouldBe true
+        runtime.chat.said(OnlinePlayer(steve, "Steve", "b-1"), "Hi")
+        scheduler.runAll()
+
+        platform.messages.single().first shouldBe steve
+        session.sent
+            .filter { it.hasChat() }
+            .flatMap { it.chat.linesList }
+            .map { it.said.text } shouldContainExactly
+            listOf("Hi")
+    }
+
+    private fun moderate() =
+        session.listener.broadcast(NodeBroadcast.newBuilder().setNetworkSettings(moderationSettings(2)).build())
+
+    /** Steve logged in with [profile]. */
+    private fun playing(profile: PlayerProfile) {
+        queries.login =
+            ResolveLoginResponse
+                .newBuilder()
+                .setAllowed(true)
+                .setProfile(profile)
+                .build()
+        runtime.login(steve, "Steve", address) { false }.join() shouldBe LoginDecision.Allowed
+    }
+
+    /** The read model says something else of Steve from now on. */
+    private fun change(profile: PlayerProfile.Builder) {
+        val held =
+            runtime.permissions
+                .rank(steve)
+                ?.profile
+                ?.version ?: 0
+        queries.profiles[steve] = profile.setVersion(held + 1).build()
+        val update = PlayerPermissionsUpdated.newBuilder().setPlayerUuid(steve.toString()).setVersion(held + 1)
+        session.listener.broadcast(NodeBroadcast.newBuilder().setPlayerPermissions(update).build())
     }
 
     @Test
@@ -165,7 +345,7 @@ class ProxyRuntimeTest {
                 .setAllowed(true)
                 .setProfile(profile(steve))
                 .build()
-        runtime.login(steve, "Steve") { false }.join()
+        runtime.login(steve, "Steve", address) { false }.join()
 
         runtime.left(steve)
 
@@ -187,11 +367,11 @@ class ProxyRuntimeTest {
                 .build()
         session.listener.broadcast(maintenance("proxy"))
 
-        runtime.login(steve, "Steve") { false }.join() shouldBe
+        runtime.login(steve, "Steve", address) { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_GROUP_MAINTENANCE))
         // Only the rank, which comes with the login, says whether the player holds the bypass.
         runtime
-            .login(steve, "Steve") { runtime.permissions.rank(steve) != null }
+            .login(steve, "Steve", address) { runtime.permissions.rank(steve) != null }
             .join() shouldBe LoginDecision.Allowed
     }
 
@@ -235,8 +415,8 @@ class ProxyRuntimeTest {
                 .setProfile(profile(steve))
                 .build()
 
-        denial(runtime.login(steve, "Steve") { false }.join()) shouldBe "§cMaintenance"
-        runtime.login(steve, "Steve") { true }.join() shouldBe LoginDecision.Allowed
+        denial(runtime.login(steve, "Steve", address) { false }.join()) shouldBe "§cMaintenance"
+        runtime.login(steve, "Steve", address) { true }.join() shouldBe LoginDecision.Allowed
     }
 
     @Test
@@ -296,7 +476,7 @@ class ProxyRuntimeTest {
         runtime.initialServer(third) shouldBe Route.NoRoom
 
         // A route that never arrived, say a refused connection, stops counting.
-        now = now.plusSeconds(60)
+        clock.advance(Duration.ofSeconds(60))
         runtime
             .initialServer(third)
             .shouldBeInstanceOf<Route.To>()
@@ -381,12 +561,12 @@ class ProxyRuntimeTest {
         val second = backend(runtime.failed(player, "l-7"))
         second shouldBe "l-8"
         // Each connection may take seconds to fail, so the first one is not forgotten while they go on failing.
-        now = now.plusSeconds(10)
+        clock.advance(Duration.ofSeconds(10))
         backend(runtime.failed(player, second)) shouldBe "l-9"
-        now = now.plusSeconds(10)
+        clock.advance(Duration.ofSeconds(10))
         runtime.failed(player, "l-9") shouldBe Route.NoRoom
 
-        now = now.plusSeconds(16)
+        clock.advance(Duration.ofSeconds(16))
         backend(runtime.failed(player, "l-7")) shouldBe "l-8"
     }
 
@@ -401,7 +581,7 @@ class ProxyRuntimeTest {
             .initialServer(UUID.randomUUID())
             .shouldBeInstanceOf<Route.To>()
             .backend.id shouldBe "l-9"
-        now = now.plusSeconds(60)
+        clock.advance(Duration.ofSeconds(60))
         runtime
             .initialServer(UUID.randomUUID())
             .shouldBeInstanceOf<Route.To>()
@@ -409,7 +589,7 @@ class ProxyRuntimeTest {
     }
 
     @Test
-    fun `a transfer without room leaves the players where they are and reports it`() {
+    fun `a transfer without room leaves the players where they are, tells them and reports it`() {
         welcomeLobby(maxPlayers = 1, "l-7")
         platform.players += OnlinePlayer(UUID.randomUUID(), "Sitting", "l-7")
         platform.connects.clear()
@@ -419,6 +599,28 @@ class ProxyRuntimeTest {
         outcome.let { it.success to it.message } shouldBe (false to "1 of 1 players had no room")
         platform.connects shouldBe emptyList()
         platform.kicks shouldBe emptyList()
+        platform.messages.last() shouldBe (steve to messages.text(Message.SWITCH_NO_ROOM))
+    }
+
+    @Test
+    fun `the hub command brings a player to the default group, or says why they stay`() {
+        val said = { platform.messages.last() }
+
+        runtime.toDefaultGroup(steve)
+        platform.connects shouldContainExactly listOf(steve to "l-1")
+        platform.messages shouldBe emptyList()
+
+        runtime.toDefaultGroup(admin)
+        said() shouldBe (admin to messages.text(Message.HUB_THERE))
+
+        session.listener.broadcast(maintenance("lobby"))
+        runtime.toDefaultGroup(steve)
+        said() shouldBe (steve to messages.text(Message.SWITCH_GROUP_MAINTENANCE))
+        platform.connects.size shouldBe 1
+
+        // Somebody who left while they typed it.
+        runtime.toDefaultGroup(UUID.randomUUID())
+        platform.messages.count { it.first !in setOf(steve, admin) } shouldBe 0
     }
 
     @Test
@@ -555,10 +757,76 @@ class ProxyRuntimeTest {
     fun `a full proxy turns players away before asking anyone, but not one who logs in again`() {
         repeat(MAX_PLAYERS - 2) { platform.players += OnlinePlayer(UUID.randomUUID(), "p$it", null) }
 
-        runtime.login(UUID.randomUUID(), "Late") { false }.join() shouldBe
+        runtime.login(UUID.randomUUID(), "Late", address) { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_PROXY_FULL))
-        runtime.login(steve, "Steve") { false }.join() shouldBe
+        runtime.login(steve, "Steve", address) { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
+    }
+
+    /** [admin] is one of the team, whom the version [hidden] of their profile hid; null for one who shows. */
+    private fun team(hidden: Long?) {
+        val nodes = listOf(PermissionNodes.MOD_VANISH)
+        queries.permissionGroups["team"] =
+            PermissionGroup
+                .newBuilder()
+                .setPermissionGroupId("team")
+                .addAllPermissions(nodes)
+                .build()
+        val profile = profile(admin).toBuilder().setPermissionGroupId("team").setHidden(hidden != null)
+        runtime.permissions.load(admin, profile.setVersion(hidden ?: 1).build()).join()
+    }
+
+    @Test
+    fun `hidden moderators take no place and count nowhere, but the network knows where they are`() {
+        team(hidden = 3)
+        repeat(MAX_PLAYERS - 2) { platform.players += OnlinePlayer(UUID.randomUUID(), "p$it", null) }
+        scheduler.runAll()
+
+        runtime.networkPlayers shouldBe MAX_PLAYERS - 1
+        session.sent
+            .first { it.hasHeartbeat() }
+            .heartbeat.players shouldBe MAX_PLAYERS - 1
+        session.sent
+            .first { it.hasPlayerSnapshot() }
+            .playerSnapshot.playersCount shouldBe MAX_PLAYERS
+        // The place the moderator does not take is still free.
+        runtime.login(UUID.randomUUID(), "Late", address) { false }.join() shouldBe
+            LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
+        runtime.reports.complete(RecordingSender(player = steve), listOf("A")) shouldBe emptyList()
+        runtime.reports.complete(RecordingSender(player = admin), listOf("A")) shouldContainExactly listOf("Admin")
+    }
+
+    @Test
+    fun `a moderator is brought beside a player at once, hidden and also onto a full server`() {
+        team(hidden = null)
+        repeat(50) { platform.players += OnlinePlayer(UUID.randomUUID(), "b$it", "b-1") }
+        runtime.hiddenLogin(admin, "b-1") shouldBe null
+        var told: HiddenLogin? = null
+        platform.connecting = { told = runtime.hiddenLogin(admin, "b-1") }
+
+        val arrival = HiddenArrival.newBuilder().setBesidePlayerUuid(steve.toString()).setProfileVersion(4)
+        val request =
+            transfer {
+                setPlayerUuid(admin.toString())
+                setServerId("b-1")
+                setHiddenArrival(arrival)
+            }
+        session.listener
+            .deliver(request)
+            .join()
+            .success shouldBe true
+
+        platform.connects shouldContainExactly listOf(admin to "b-1")
+        // The server learns whom to stand beside from this one connect, later ones only that they hide.
+        told shouldBe HiddenLogin(4, steve)
+        runtime.hiddenLogin(admin, "b-1") shouldBe HiddenLogin(4)
+
+        platform.switching += admin
+        session.listener
+            .deliver(request)
+            .join()
+            .success shouldBe false
+        platform.messages.last() shouldBe (admin to messages.text(Message.CASE_JOIN_FAILED))
     }
 
     @Test
@@ -780,7 +1048,7 @@ class ProxyRuntimeTest {
                 .setAllowed(true)
                 .setProfile(profile(steve))
                 .build()
-        runtime.login(steve, "Steve") { false }.join()
+        runtime.login(steve, "Steve", address) { false }.join()
         queries.permissionGroups["vip"] = PermissionGroup.newBuilder().setPermissionGroupId("vip").build()
         queries.profiles[steve] =
             profile(steve)
@@ -851,6 +1119,7 @@ class ProxyRuntimeTest {
         PlayerProfile
             .newBuilder()
             .setPlayerUuid(player.toString())
+            .setPlayerName("Steve")
             .setPermissionGroupId("default")
             .build()
 

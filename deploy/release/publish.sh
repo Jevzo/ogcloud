@@ -70,11 +70,22 @@ merge_images() {
 }
 
 push_chart() {
-  local refs=$1 package pushed digest
+  local refs=$1 package pushed digest seaweedfs file
   need_version
   package=$(dirname "$refs")/chart
+  rm -rf "$package"
   mkdir -p "$package"
-  helm package deploy/helm/ogcloud --version "$VERSION" --app-version "$VERSION" --destination "$package"
+  # The copy gets OgCloud's licence and that of SeaweedFS's chart, which lies in it (D-0360).
+  cp -R deploy/helm/ogcloud "$package/ogcloud"
+  cp LICENSE "$package/ogcloud/LICENSE"
+  seaweedfs=$(sed -n '/- name: seaweedfs$/{n;s/^ *version: //p;}' deploy/helm/ogcloud/Chart.yaml)
+  go run ./data-plane/pkg/cmd/notices \
+    -other "SeaweedFS's Helm chart|$seaweedfs|Apache-2.0|https://github.com/seaweedfs/seaweedfs|" \
+    "$package/ogcloud/THIRD-PARTY.txt"
+  helm package "$package/ogcloud" --version "$VERSION" --app-version "$VERSION" --destination "$package"
+  for file in LICENSE THIRD-PARTY.txt; do
+    tar -tzf "$package/ogcloud-$VERSION.tgz" "ogcloud/$file" >/dev/null || fail "the packaged chart lacks its $file"
+  done
   pushed=$(helm push "$package/ogcloud-$VERSION.tgz" "oci://${CHART%/*}" 2>&1) || fail "helm push: $pushed"
   echo "$pushed"
   digest=$(sed -n 's/^Digest: *//p' <<<"$pushed")

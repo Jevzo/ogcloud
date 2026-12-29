@@ -2,15 +2,14 @@ import type {
   NpcSettings,
   SkinView,
   TransferActionView,
-  TransferActionViewRoutingStrategy,
 } from "@ogcloud/api-client";
 import { Card, Field, Input, Select } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
 import { useFieldContext, useFieldError, withFieldGroup } from "../../form.tsx";
 import { useTextValidator } from "../../texts.ts";
-import { ROUTING_STRATEGIES } from "../network/routing.ts";
+import { StrategySelect } from "../network/strategy-select.tsx";
 
-// No group id can be "*" (they are DNS labels), so it stands for "no transfer" and "the network's strategy".
+// No group id can be "*" (they are DNS labels), so it stands for "no transfer".
 const NONE = "*";
 
 /** Every setting of an NPC, in cards; the create page and an NPC's page share them (D-0210). */
@@ -219,33 +218,13 @@ function ClickFields({
           />
         )}
       </Field>
-      <Field label={t("npcs.form.strategy")}>
-        {(control) => (
-          <Select
-            {...control}
-            disabled={value == null}
-            options={[
-              { value: NONE, label: t("npcs.form.networkStrategy") },
-              ...ROUTING_STRATEGIES.map((strategy) => ({
-                value: strategy,
-                label: t(`network.routing.names.${strategy}`),
-              })),
-            ]}
-            value={value?.routingStrategy ?? NONE}
-            onValueChange={(strategy) =>
-              value == null
-                ? undefined
-                : onChange({
-                    groupId: value.groupId,
-                    routingStrategy:
-                      strategy === NONE
-                        ? null
-                        : (strategy as TransferActionViewRoutingStrategy),
-                  })
-            }
-          />
-        )}
-      </Field>
+      <StrategySelect
+        disabled={value == null}
+        value={value?.routingStrategy}
+        onValueChange={(routingStrategy) =>
+          value == null ? undefined : onChange({ ...value, routingStrategy })
+        }
+      />
     </div>
   );
 }

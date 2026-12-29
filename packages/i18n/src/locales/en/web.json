@@ -1,9 +1,16 @@
 {
   "access": {
     "actions": {
+      "ban": "Ban",
       "command": "Command",
+      "configure": "Configure",
+      "custom": "Own reasons",
       "erase": "Erase",
       "export": "Export",
+      "kick": "Kick",
+      "lift": "Lift",
+      "mute": "Mute",
+      "override": "Protected",
       "read": "View",
       "write": "Change"
     },
@@ -15,6 +22,10 @@
       "logs": {
         "description": "The audit and scaling logs and jobs.",
         "name": "Activity"
+      },
+      "moderation": {
+        "description": "Punishments, their templates and notes about players. Changing covers the notes, configuring the templates, texts, chat rules and muted commands.",
+        "name": "Moderation"
       },
       "network": {
         "description": "Network texts, maintenance, limits, runtimes and the EULA.",
@@ -37,12 +48,20 @@
         "name": "Permission groups"
       },
       "players": {
-        "description": "Players and their sessions; changing covers moves and kicks.",
+        "description": "Players and their sessions; changing covers moves.",
         "name": "Players"
+      },
+      "portals": {
+        "description": "Portals in the worlds and where they lead.",
+        "name": "Portals"
       },
       "privacy": {
         "description": "A person's data: exports and erasure.",
         "name": "Privacy"
+      },
+      "punishments": {
+        "description": "What somebody may do to players. Own reasons work without a template, and Protected reaches players whose rank protects them.",
+        "name": "Punishments"
       },
       "roles": {
         "description": "Roles and their permissions.",
@@ -166,6 +185,10 @@
   },
   "activity": {
     "actions": {
+      "DELETE /api/v1/cases/{id}": "Case deleted",
+      "DELETE /api/v1/cases/{id}/comments/{comment}": "Comment on a case deleted",
+      "DELETE /api/v1/cases/{id}/files/{file}": "File of a case deleted",
+      "DELETE /api/v1/chat-rules/{id}": "Chat rule deleted",
       "DELETE /api/v1/groups/{groupId}/templates/{versionId}": "Template deleted",
       "DELETE /api/v1/groups/{id}": "Group deleted",
       "DELETE /api/v1/me/logins/{id}": "Device signed out",
@@ -175,12 +198,23 @@
       "DELETE /api/v1/npcs/{id}": "NPC deleted",
       "DELETE /api/v1/oauth-clients/{clientId}": "OAuth client deleted",
       "DELETE /api/v1/permission-groups/{id}": "Permission group deleted",
+      "DELETE /api/v1/players/{uuid}/notes/{id}": "Note about a player deleted",
+      "DELETE /api/v1/portals/{id}": "Portal deleted",
+      "DELETE /api/v1/punishment-templates/{id}": "Punishment template deleted",
       "DELETE /api/v1/roles/{id}": "Role deleted",
       "DELETE /api/v1/users/{id}": "User deleted",
       "DELETE /api/v1/users/{id}/logins": "User signed out everywhere",
       "DELETE /api/v1/users/{id}/minecraft-link": "User's Minecraft account unlinked",
       "GET /api/v1/privacy/players/{uuid}": "Player's data exported",
       "GET /api/v1/privacy/users/{id}": "User's data exported",
+      "POST /api/v1/cases/{id}/assign": "Case handed on",
+      "POST /api/v1/cases/{id}/close": "Case closed",
+      "POST /api/v1/cases/{id}/comments": "Comment on a case added",
+      "POST /api/v1/cases/{id}/files": "File added to a case",
+      "POST /api/v1/cases/{id}/join": "Reported player joined",
+      "POST /api/v1/cases/{id}/release": "Case given back",
+      "POST /api/v1/cases/{id}/take": "Case taken",
+      "POST /api/v1/chat-rules": "Chat rule created",
       "POST /api/v1/commands": "Console command run",
       "POST /api/v1/groups": "Group created",
       "POST /api/v1/groups/{groupId}/templates": "Template uploaded",
@@ -201,9 +235,14 @@
       "POST /api/v1/oauth-clients": "OAuth client created",
       "POST /api/v1/oauth-clients/{clientId}/secret": "OAuth client secret replaced",
       "POST /api/v1/permission-groups": "Permission group created",
-      "POST /api/v1/players/{uuid}/transfer": "Player moved or kicked",
+      "POST /api/v1/players/{uuid}/notes": "Note about a player added",
+      "POST /api/v1/players/{uuid}/punishments": "Player punished",
+      "POST /api/v1/players/{uuid}/punishments/lift": "Punishments lifted",
+      "POST /api/v1/players/{uuid}/transfer": "Player moved",
+      "POST /api/v1/portals": "Portal created",
       "POST /api/v1/privacy/players/{uuid}/erasure": "Player's data erased",
       "POST /api/v1/privacy/users/{id}/erasure": "User's data erased",
+      "POST /api/v1/punishment-templates": "Punishment template created",
       "POST /api/v1/roles": "Role created",
       "POST /api/v1/runtime/{profileId}/rollout": "Rollout started",
       "POST /api/v1/servers": "Server requested",
@@ -213,17 +252,22 @@
       "POST /api/v1/servers/{id}/transfer-all": "Server's players moved or kicked",
       "POST /api/v1/setup": "First owner created",
       "POST /api/v1/users": "User created",
+      "PUT /api/v1/chat-rules/{id}": "Chat rule changed",
       "PUT /api/v1/groups/{groupId}/templates/active": "Template made active",
       "PUT /api/v1/groups/{id}": "Group changed",
       "PUT /api/v1/groups/{id}/maintenance": "Group maintenance switched",
       "PUT /api/v1/me/passkeys/{id}": "Passkey renamed",
       "PUT /api/v1/me/password": "Own password changed",
+      "PUT /api/v1/moderation-settings": "Moderation settings changed",
       "PUT /api/v1/network": "Network settings changed",
       "PUT /api/v1/network/maintenance": "Network maintenance switched",
       "PUT /api/v1/npcs/{id}": "NPC changed",
       "PUT /api/v1/oauth-clients/{clientId}": "OAuth client changed",
       "PUT /api/v1/permission-groups/{id}": "Permission group changed",
       "PUT /api/v1/players/{uuid}/rank": "Rank changed",
+      "PUT /api/v1/portals/{id}": "Portal changed",
+      "PUT /api/v1/punishment-templates/{id}": "Punishment template changed",
+      "PUT /api/v1/punishments/{id}/end": "Punishment shortened",
       "PUT /api/v1/roles/{id}": "Role changed",
       "PUT /api/v1/users/sign-in-rules": "Sign-in rules changed",
       "PUT /api/v1/users/{id}": "User changed",
@@ -303,6 +347,217 @@
     "other": "{{kind}} on {{subject}}",
     "saveFailed": "{{subject}} stopped without saving its files: {{reason}}"
   },
+  "cases": {
+    "all": "All cases",
+    "assign": {
+      "action": "Hand on",
+      "around": "around",
+      "done": "{{who}} works on case {{name}} now",
+      "nobody": "Nobody else of your team can work on cases.",
+      "pick": "Pick somebody",
+      "title": "Hand on case {{name}}",
+      "who": "To"
+    },
+    "chat": {
+      "everybody": "Everybody",
+      "filtered": "Held back for {{reason}}",
+      "none": "No chat from the 15 minutes before was kept.",
+      "pending": "The chat is being collected, which takes some seconds.",
+      "player": "Only {{name}}",
+      "private": "privately",
+      "privateTo": "to {{name}}",
+      "reported": "Reported for {{reason}}",
+      "shown": "Whose lines",
+      "title": "Chat before the reports",
+      "unread": "What the chat filter held back stands here too, although nobody read it."
+    },
+    "close": {
+      "action": "Close case",
+      "done": "Case {{name}} closed",
+      "heard": {
+        "HANDLED": "Whoever reported them hears that it was dealt with, without details.",
+        "NOTHING_FOUND": "Whoever reported them hears that nothing was found.",
+        "PUNISHED": "Whoever reported them hears that it was dealt with, without details."
+      },
+      "hint": "Whoever reported them hears whether something was done, without details.",
+      "outcome": "What came of it",
+      "title": "Close case {{name}}"
+    },
+    "columns": {
+      "case": "Case",
+      "moderator": "Moderator",
+      "opened": "Opened",
+      "player": "Player",
+      "reasons": "Reported for",
+      "reports": "Reports",
+      "state": "State"
+    },
+    "delete": {
+      "action": "Delete case",
+      "description": "Its reports, chat, comments, pictures and videos go with it for good. What the player got for it stays in their history.",
+      "done": "Case deleted",
+      "title": "Delete this case?"
+    },
+    "detail": {
+      "back": "Back to cases",
+      "failed": "This case could not be loaded",
+      "gone": "This case does not exist",
+      "goneDescription": "It may have been deleted, or it is about your own Minecraft account."
+    },
+    "empty": "No case is waiting",
+    "emptyDescription": "Players report each other in game with /report. What for stands in the moderation settings.",
+    "facts": {
+      "closed": "Closed",
+      "closedBy": "Closed by",
+      "now": "Right now",
+      "taken": "Taken",
+      "title": "Case"
+    },
+    "files": {
+      "add": "Add file",
+      "added": "File added",
+      "adding": "Adding {{percent}}",
+      "broken": "This file cannot be shown. It may be gone, or your browser does not know what is in it.",
+      "by": "Added by {{name}}, {{size}}.",
+      "delete": {
+        "action": "Delete file",
+        "description": "{{name}} goes for good.",
+        "done": "File deleted",
+        "title": "Delete this file?"
+      },
+      "full": "This case holds all {{count}} files it takes.",
+      "hint": "PNG, JPEG, WebP, MP4 or WebM, up to {{size}} each.",
+      "none": "Nobody has added a picture or a video.",
+      "title": "Pictures and videos",
+      "tooBig": "{{name}} is larger than the {{size}} a file may have."
+    },
+    "history": {
+      "HANDLED": "dealt with by {{name}}",
+      "NOTHING_FOUND": "nothing found by {{name}}",
+      "OPEN": "nobody works on it yet",
+      "PUNISHED": "punished by {{name}}",
+      "TAKEN": "{{name}} works on it"
+    },
+    "join": {
+      "action": "Join player",
+      "done": "You are on your way to {{name}}, and players do not see you. /ogcloud vanish shows you again."
+    },
+    "never": "Never reported.",
+    "noMatch": "No case matches",
+    "noMatchDescription": "Names match from their start; try fewer letters or another state.",
+    "release": {
+      "action": "Give back",
+      "done": "Case {{name}} is free again"
+    },
+    "reports": {
+      "by": "by {{name}}",
+      "byPlugin": "by a plugin on {{group}}",
+      "heldBack": "The chat filter held back “{{text}}”",
+      "none": "Nobody's report is left."
+    },
+    "standing": {
+      "HANDLED": "Dealt with",
+      "NOTHING_FOUND": "Nothing found",
+      "OPEN": "Open",
+      "PUNISHED": "Punished",
+      "TAKEN": "Taken"
+    },
+    "take": {
+      "action": "Take case",
+      "done": "Case {{name}} is yours",
+      "over": "Take over"
+    },
+    "views": {
+      "all": "All",
+      "closed": "Closed",
+      "current": "Current",
+      "mine": "Mine"
+    }
+  },
+  "chatRules": {
+    "allowed": "Allowed addresses",
+    "allowedHint": "One a line, such as example.com. What is below them is allowed too, every other address is held back.",
+    "capitalLetters": "From",
+    "capitalLettersHint": "Shorter messages pass.",
+    "capitalLettersUnit": "letters",
+    "capitalPercent": "Share of capitals",
+    "columns": {
+      "kind": "Holds back",
+      "name": "Name",
+      "punishment": "Punishment",
+      "state": "State",
+      "what": "What exactly"
+    },
+    "create": "Create chat rule",
+    "created": "Chat rule created",
+    "delete": {
+      "action": "Delete chat rule",
+      "description": "Servers stop holding messages back by it. The cases and punishments it led to stay.",
+      "done": "Chat rule deleted",
+      "title": "Delete this chat rule?"
+    },
+    "detail": {
+      "back": "Back to the chat rules",
+      "failed": "This chat rule could not be loaded",
+      "gone": "This chat rule does not exist",
+      "goneDescription": "It may have been deleted. The cases and punishments it led to stay."
+    },
+    "empty": "No chat rules yet",
+    "emptyDescription": "A rule holds messages back before anybody reads them: for certain words, for links, for repetitions or for too many capitals.",
+    "enabled": "Use this rule",
+    "enabledHint": "Off, it stays here and does nothing.",
+    "kind": {
+      "CAPITALS": "Capitals",
+      "LINKS": "Links",
+      "REPEATS": "Repetitions",
+      "WORDS": "Words"
+    },
+    "name": "Name",
+    "nameHint": "Moderators read it on the cases the rule opens.",
+    "noAddress": "{{address}} is no address; write it like example.com",
+    "noWord": "“{{word}}” holds a sign; write the letters themselves, and a * only at the start or the end",
+    "punishment": {
+      "after_one": "{{template}} after {{count}} message in {{time}}",
+      "after_other": "{{template}} after {{count}} messages in {{time}}",
+      "choose": "Choose one",
+      "hits": "After",
+      "hitsUnit": "messages",
+      "minutes": "Within",
+      "minutesUnit": "minutes",
+      "noTemplates": "This needs a punishment template first.",
+      "none": "None",
+      "own": "Punish whoever keeps trying",
+      "ownHint": "Each such punishment opens a case, so a moderator can look at it and lift a wrong one.",
+      "template": "By the template",
+      "title": "Punishment"
+    },
+    "repeatSeconds": "Time in between",
+    "repeatSecondsHint": "How long a player cannot write the same again on a server. Short messages such as “gg” never count.",
+    "repeatSecondsUnit": "seconds",
+    "rule": "Rule",
+    "state": {
+      "off": "Off",
+      "on": "On"
+    },
+    "try": {
+      "held": "This is held back.",
+      "heldFor": "This is held back for “{{part}}”.",
+      "hint": "Checked as the servers do, also before you save.",
+      "message": "Message",
+      "passes": "This gets through.",
+      "repeat": "Written again too soon, this is held back.",
+      "short": "This is too short to count as a repetition.",
+      "title": "Try a message"
+    },
+    "what": {
+      "capitals": "From {{percent}}% capitals and {{letters}} letters on",
+      "links": "Every address",
+      "linksBut": "All but {{addresses}}",
+      "repeats": "The same again within {{time}}"
+    },
+    "wordsHint": "One a line, without signs such as ! or $. A single word is found also with letters drawn out, set apart or replaced, such as 1 for i. With a * at the start or the end, whatever stands there belongs to it: spam* finds spammer.",
+    "wordsLabel": "Words and phrases"
+  },
   "clients": {
     "columns": {
       "clientId": "Client id",
@@ -351,13 +606,28 @@
       "title": "{{name}}'s secret"
     }
   },
+  "comments": {
+    "add": "Add comment",
+    "delete": {
+      "action": "Delete comment",
+      "description": "It is gone for everybody.",
+      "done": "Comment deleted",
+      "title": "Delete this comment?"
+    },
+    "empty": "Write something first",
+    "hint": "Only your team sees it.",
+    "new": "New comment",
+    "none": "Nobody wrote anything yet.",
+    "title": "Comments"
+  },
   "demo": {
     "badge": "Demo",
     "imprint": "Imprint",
     "install": "Install OgCloud",
     "note": "Everybody here is made up, and nothing you change is kept.",
     "packs": "These packs are made up. On a network of your own, you search Modrinth here.",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "thirdParty": "Third-party licences"
   },
   "editing": {
     "cancel": "Cancel",
@@ -396,6 +666,8 @@
     "choose": "Choose one",
     "code": "Enter all 6 digits",
     "email": "Enter an email address, such as steve@example.com",
+    "entriesMany": "At most {{limit}} lines",
+    "entryLong": "“{{entry}}” is longer than {{limit}} characters",
     "grouped": "Type {{whole}} without a comma, or use a point for decimals",
     "invalid": "Check this value",
     "number": "Enter a number",
@@ -603,23 +875,101 @@
     "title": "Link your Minecraft account",
     "wrongCode": "That code is wrong or has expired. Send a new one."
   },
+  "moderation": {
+    "detail": {
+      "back": "Back to moderation settings",
+      "failed": "This template could not be loaded",
+      "gone": "This template does not exist",
+      "goneDescription": "It may have been deleted. What was given by it stays in the players' histories."
+    },
+    "reports": {
+      "code": "§ codes are not allowed in a reason.",
+      "reasons": "Reasons",
+      "reasonsHint": "One a line, in the order players read them after /report. Without any, nobody can report.",
+      "title": "What players can report"
+    },
+    "shown": {
+      "BAN": "When they try to join",
+      "KICK": "When they are kicked",
+      "MUTE": "When they try to write"
+    },
+    "tabs": {
+      "rules": "Chat rules",
+      "templates": "Templates",
+      "texts": "Texts and reports"
+    },
+    "templates": {
+      "addStep": "Add a time",
+      "create": "Create template",
+      "createTitle": "Create punishment template",
+      "created": "Template created",
+      "delete": {
+        "action": "Delete template",
+        "description": "Nobody can be punished by it any more, and chat rules that punish by it only hold messages back from then on. What was given by it stays as it is.",
+        "done": "Template deleted",
+        "title": "Delete this template?"
+      },
+      "empty": "No templates yet",
+      "emptyDescription": "With a template, the same offence costs everybody the same, and more each time.",
+      "lengths": "{{first}}, then {{last}}",
+      "name": "Reason",
+      "nameHint": "Moderators choose it by this name, and the player reads it.",
+      "networkText": "The network's",
+      "own": "A text of its own",
+      "ownHint": {
+        "BAN": "Without one, players read the network's text for bans.",
+        "KICK": "Without one, players read the network's text for kicks.",
+        "MUTE": "Without one, players read the network's text for mutes."
+      },
+      "ownText": "Its own",
+      "removeStep": "Remove: {{step}}",
+      "steps": "Length",
+      "stepsHint": "Whoever does it again gets the next length. The last one repeats.",
+      "text": "What they read",
+      "what": "Punishment"
+    },
+    "texts": {
+      "BAN": "When banned",
+      "KICK": "When kicked",
+      "MUTE": "When muted",
+      "commands": "Commands",
+      "commandsHint": "One after the other, for example those of your chat plugins. Minecraft's own commands for talking are always blocked.",
+      "commandsPlaceholder": "/reply /mail",
+      "commandsTitle": "Commands muted players cannot use",
+      "noCommand": "/{{command}} is no command",
+      "permanent": "When it never ends",
+      "permanentHint": "Stands in place of {until} and {left}.",
+      "title": "What players read"
+    }
+  },
   "nav": {
     "activity": "Activity",
     "administration": "Administration",
+    "cases": "Cases",
     "clients": "OAuth clients",
     "groups": "Groups",
     "main": "Main",
+    "moderating": "Moderation",
+    "moderation": "Moderation settings",
     "network": "Network",
     "npcs": "NPCs",
     "overview": "Overview",
     "permissions": "Permissions",
     "players": "Players",
+    "portals": "Portals",
     "privacy": "Privacy",
+    "punishments": "Punishments",
     "roles": "Roles",
     "servers": "Servers",
     "users": "Users"
   },
   "network": {
+    "dateFormats": {
+      "DAY_MONTH_YEAR_DOTS": "31.01.2027 18:00",
+      "DAY_MONTH_YEAR_SLASHES": "31/01/2027 18:00",
+      "MONTH_DAY_YEAR": "01/31/2027 6:00 PM",
+      "YEAR_MONTH_DAY": "2027-01-31 18:00"
+    },
     "eula": {
       "accept": "Accept the EULA",
       "acceptedAt": "Accepted",
@@ -628,6 +978,8 @@
       "title": "Minecraft EULA"
     },
     "form": {
+      "dateFormat": "Date format",
+      "dates": "Dates in game",
       "defaultGroup": "Default group",
       "defaultGroupHint": "Where players land when they join, and where they go when their server stops.",
       "footer": "Footer",
@@ -654,6 +1006,9 @@
       "tablist": "Tablist",
       "tablistEnabled": "Show OgCloud's tablist",
       "tablistEnabledHint": "Off, the servers keep their own tablists.",
+      "timeZone": "Time zone",
+      "timeZoneHint": "For dates that players read, such as until when a ban lasts.",
+      "timeZonePick": "Pick a time zone",
       "versionName": "Version name"
     },
     "look": {
@@ -685,7 +1040,9 @@
         "LEAST_FILLED": "Least filled",
         "MOST_FILLED": "Most filled",
         "ROUND_ROBIN": "Round robin"
-      }
+      },
+      "networks": "Network's strategy",
+      "placedBy": "Placed by"
     },
     "runtime": {
       "bundle": "Bundle",
@@ -704,6 +1061,20 @@
       "title": "Runtimes"
     },
     "typed": "network"
+  },
+  "notes": {
+    "add": "Add note",
+    "delete": {
+      "action": "Delete note",
+      "description": "It is gone for everybody.",
+      "done": "Note deleted",
+      "title": "Delete this note?"
+    },
+    "empty": "Write something first",
+    "hint": "Only your team sees it.",
+    "new": "New note",
+    "none": "Nobody wrote anything down yet.",
+    "title": "Notes"
   },
   "npcs": {
     "clicks": {
@@ -748,7 +1119,6 @@
       "lookAt": "Look at nearby players",
       "lookAtHint": "The NPC turns its head toward the closest player.",
       "moveTo": "Move to {{group}}",
-      "networkStrategy": "Network's strategy",
       "nothing": "Nothing",
       "pitch": "Pitch",
       "rightClick": "Right click",
@@ -756,7 +1126,6 @@
       "skinHint": "The texture value of a signed skin; empty uses the default model.",
       "skinSignature": "Skin signature",
       "skinTexture": "Skin texture",
-      "strategy": "Placed by",
       "subtitle": "Subtitle",
       "subtitleHint": "{players} and {servers} show the target group's live counts.",
       "title": "Title",
@@ -920,8 +1289,8 @@
   },
   "players": {
     "actions": {
-      "kick": "Kick",
       "open": "Open",
+      "punish": "Punish",
       "rank": "Set rank",
       "transfer": "Move"
     },
@@ -939,6 +1308,7 @@
       "changes": {
         "by": "by {{actor}}",
         "empty": "Nothing was changed about this player yet.",
+        "emptyLately": "Nothing else was changed lately.",
         "title": "Recent changes"
       },
       "connectedFor": "Connected for",
@@ -971,12 +1341,8 @@
     "ends": "ends <ago/>",
     "everyone": "Everyone",
     "kick": {
-      "description": "They are disconnected and see this message; they can join again.",
-      "done": "Kicked {{name}}",
       "message": "Message",
-      "preview": "What the player sees",
-      "submit": "Kick",
-      "title": "Kick {{name}}?"
+      "preview": "What the player sees"
     },
     "online": "Online",
     "rank": {
@@ -1000,6 +1366,57 @@
       "to": "Move to"
     },
     "view": "Show"
+  },
+  "portals": {
+    "columns": {
+      "blocks": "Blocks",
+      "group": "Group",
+      "location": "Where",
+      "name": "Portal",
+      "target": "Leads to"
+    },
+    "delete": {
+      "action": "Delete portal",
+      "description": "It disappears from every server of its group for good. The frame around it stays, since that is part of the world.",
+      "done": "Portal deleted",
+      "title": "Delete this portal?"
+    },
+    "detail": {
+      "back": "Back to portals",
+      "failed": "This portal could not be loaded",
+      "gone": "This portal does not exist",
+      "goneDescription": "It may have been deleted here or in game.",
+      "id": "Portal id"
+    },
+    "empty": "No portals yet",
+    "emptyDescription": "Paint one in game with the wand of /ogcloud portal wand nether or /ogcloud portal wand end.",
+    "form": {
+      "name": "Name",
+      "nameHint": "Letters, digits, - and _, for the commands in game. No other portal of its group may have the same.",
+      "target": "Group",
+      "targetHint": "Whoever walks in moves to a server of this group.",
+      "title": "Where it leads"
+    },
+    "game": {
+      "edit": "Change its blocks",
+      "hint": "Its place and its shape change in game, on a server of its group.",
+      "teleport": "Go there",
+      "title": "In game"
+    },
+    "noMatch": "No portal in this group",
+    "open": "Open",
+    "shape": {
+      "blocks_one": "{{count}} block",
+      "blocks_other": "{{count}} blocks",
+      "kind": {
+        "END": "An end portal, seen from above with north at the top.",
+        "NETHER_X": "A nether portal, facing north and south.",
+        "NETHER_Z": "A nether portal, facing east and west."
+      },
+      "size": "{{width}} by {{height}}, {{blocks}}",
+      "sizeLabel": "Size",
+      "title": "Shape"
+    }
   },
   "privacy": {
     "effects": {
@@ -1087,6 +1504,161 @@
       "title": "The template backup failed or is late"
     }
   },
+  "punishments": {
+    "all": "Open punishments",
+    "columns": {
+      "at": "When",
+      "by": "By",
+      "case": "Case",
+      "end": "End",
+      "ended": "Ended",
+      "ends": "Ends",
+      "kind": "Kind",
+      "length": "Length",
+      "liftedBy": "Lifted by",
+      "player": "Player",
+      "reason": "Reason",
+      "state": "State",
+      "step": "How often"
+    },
+    "confirm": {
+      "BAN": "{{name}} cannot join for {{length}}, until {{until}}.",
+      "BAN_EVER": "{{name}} can never join again, unless somebody lifts it.",
+      "KICK": "{{name}} is disconnected and can join again at once.",
+      "MUTE": "{{name}} cannot write for {{length}}, until {{until}}.",
+      "MUTE_EVER": "{{name}} can never write again, unless somebody lifts it."
+    },
+    "done": {
+      "BAN": "Banned {{name}} for {{length}}",
+      "BAN_EVER": "Banned {{name}} for ever",
+      "KICK": "Kicked {{name}}",
+      "MUTE": "Muted {{name}} for {{length}}",
+      "MUTE_EVER": "Muted {{name}} for ever"
+    },
+    "empty": "Nobody was punished yet",
+    "emptyDescription": "Mutes, kicks and bans stand here, given on a player's page or in game with /ogcloud punish.",
+    "erased": "Erased",
+    "filters": {
+      "allKinds": "All kinds",
+      "states": {
+        "all": "All",
+        "over": "Over",
+        "running": "Running"
+      }
+    },
+    "forEver": "for ever",
+    "history": {
+      "BAN": "Banned for {{length}}: {{reason}}",
+      "BAN_EVER": "Banned for ever: {{reason}}",
+      "KICK": "Kicked: {{reason}}",
+      "MUTE": "Muted for {{length}}: {{reason}}",
+      "MUTE_EVER": "Muted for ever: {{reason}}",
+      "by": "by {{name}}",
+      "forThis": "by {{name}}, for this case",
+      "lifted": "by {{name}}, lifted since"
+    },
+    "kind": {
+      "BAN": "Ban",
+      "KICK": "Kick",
+      "MUTE": "Mute"
+    },
+    "length": {
+      "amount": "{{label}}: amount",
+      "missing": "Give a number above 0, and at most 100 years",
+      "unit": "{{label}}: unit",
+      "units": {
+        "days": "days",
+        "hours": "hours",
+        "minutes": "minutes",
+        "seconds": "seconds"
+      }
+    },
+    "lift": {
+      "action": {
+        "BAN": "Lift ban",
+        "MUTE": "Lift mute"
+      },
+      "description": {
+        "BAN": "Every ban of theirs ends, and they can join again at once.",
+        "MUTE": "Every mute of theirs ends, and they can write again at once."
+      },
+      "done": {
+        "BAN": "{{name}} can join again",
+        "MUTE": "{{name}} can write again"
+      },
+      "title": {
+        "BAN": "Lift the ban of {{name}}?",
+        "MUTE": "Lift the mute of {{name}}?"
+      }
+    },
+    "never": "never",
+    "noMatch": "No punishment matches",
+    "noMatchDescription": "Names match from their start; try fewer letters.",
+    "none": "Never punished.",
+    "openCase": "Open case",
+    "openPlayer": "Open player",
+    "punish": {
+      "before_one": "One earlier punishment counts.",
+      "before_other": "{{count}} earlier punishments count.",
+      "before_zero": "Nothing earlier counts.",
+      "by": "Punish by",
+      "gives": {
+        "BAN": "Ban, {{length}}",
+        "KICK": "Kick",
+        "MUTE": "Mute, {{length}}"
+      },
+      "kind": "Kind",
+      "noTemplates": "There is no template you may use.",
+      "own": "Own reason",
+      "pick": "Pick a reason",
+      "reason": "Reason",
+      "reasonHint": "The player reads it.",
+      "runs": "still runs",
+      "stillRuns": "{{template}} still runs for {{name}}",
+      "template": "Template",
+      "title": "Punish {{name}}"
+    },
+    "shorten": {
+      "action": "Shorten",
+      "done": "It now ends {{at}}",
+      "end": "New end",
+      "longer": "It ends before that anyway",
+      "never": "It never ends so far.",
+      "now": "It ends {{at}} so far.",
+      "title": {
+        "BAN": "Shorten the ban of {{name}}",
+        "MUTE": "Shorten the mute of {{name}}"
+      }
+    },
+    "standing": {
+      "BAN": "Banned",
+      "KICK": "Kicked",
+      "MUTE": "Muted"
+    },
+    "stands": {
+      "BAN": "Banned until {{until}}.",
+      "BAN_EVER": "Banned for ever.",
+      "KICK": "Kicked.",
+      "KICK_EVER": "Kicked.",
+      "MUTE": "Muted until {{until}}.",
+      "MUTE_EVER": "Muted for ever."
+    },
+    "standsFor": "Reason: {{reason}}",
+    "state": {
+      "lifted": "Lifted",
+      "over": "Over",
+      "running": "Running"
+    },
+    "time_ordinal_few": "{{count}}rd time",
+    "time_ordinal_one": "{{count}}st time",
+    "time_ordinal_other": "{{count}}th time",
+    "time_ordinal_two": "{{count}}nd time",
+    "verb": {
+      "BAN": "Ban",
+      "KICK": "Kick",
+      "MUTE": "Mute"
+    }
+  },
   "roles": {
     "builtIn": "Built in",
     "columns": {
@@ -1132,6 +1704,12 @@
   "roll": {
     "batch": "Servers at a time",
     "batchHint": "More at once finishes sooner but needs more free memory and CPU while it runs."
+  },
+  "secondAccounts": {
+    "all": "Show all {{count}}",
+    "free": "Not banned",
+    "hint": "A home or a school shares one address, so this proves nothing by itself.",
+    "title": "From the same address"
   },
   "servers": {
     "actions": {
@@ -1453,7 +2031,7 @@
   "users": {
     "actions": {
       "delete": "Delete user",
-      "deleteDescription": "The account, its passkeys and its logins go for good. The audit log keeps their id.",
+      "deleteDescription": "The account, its passkeys and its logins go for good. What they did stays, with an id in place of their name.",
       "deleteTitle": "Delete {{name}}?",
       "deleted": "Deleted {{name}}",
       "reset": "Reset password",

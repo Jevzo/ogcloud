@@ -2,8 +2,10 @@ package io.ogwars.cloud.persistence
 
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
+import io.ogwars.cloud.domain.network.DateFormat
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.network.RoutingStrategy
+import io.ogwars.cloud.domain.punishment.ModerationSettings
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.store.StaleUpdateException
@@ -37,6 +39,14 @@ data class NetworkSettingsRecord(
     val serverIcon: String?,
     val eulaAcceptedAt: Instant?,
     val requireMinecraftLink: Boolean,
+    val timeZone: String,
+    val dateFormat: String,
+    val muteMessage: String,
+    val kickMessage: String,
+    val banMessage: String,
+    val permanentText: String,
+    val mutedCommands: List<String>,
+    val reportReasons: List<String>,
     @Version val version: Long,
     val updatedAt: Instant,
 )
@@ -101,6 +111,14 @@ class JdbcNetworkSettingsStore(
                 serverIcon = settings.serverIcon,
                 eulaAcceptedAt = settings.eulaAcceptedAt,
                 requireMinecraftLink = settings.requireMinecraftLink,
+                timeZone = settings.timeZone,
+                dateFormat = settings.dateFormat.name,
+                muteMessage = settings.moderation.muteMessage,
+                kickMessage = settings.moderation.kickMessage,
+                banMessage = settings.moderation.banMessage,
+                permanentText = settings.moderation.permanentText,
+                mutedCommands = settings.moderation.mutedCommands,
+                reportReasons = settings.moderation.reportReasons,
                 version = expectedVersion,
                 updatedAt = clock.instant(),
             ),
@@ -128,6 +146,17 @@ class JdbcNetworkSettingsStore(
             serverIcon = record.serverIcon,
             eulaAcceptedAt = record.eulaAcceptedAt,
             requireMinecraftLink = record.requireMinecraftLink,
+            timeZone = record.timeZone,
+            dateFormat = DateFormat.valueOf(record.dateFormat),
+            moderation =
+                ModerationSettings(
+                    record.muteMessage,
+                    record.kickMessage,
+                    record.banMessage,
+                    record.permanentText,
+                    record.mutedCommands,
+                    record.reportReasons,
+                ),
         )
 
     private companion object {

@@ -1,8 +1,6 @@
 package io.ogwars.cloud.domain.privacy
 
 import java.util.HexFormat
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * Replaces personal identifiers in records that must outlive an erasure, such as audit entries
@@ -12,22 +10,12 @@ import javax.crypto.spec.SecretKeySpec
 class Pseudonymizer(
     key: ByteArray,
 ) {
-    private val keySpec: SecretKeySpec
+    private val hash = KeyedHash(key)
 
-    init {
-        require(key.size >= MIN_KEY_BYTES) { "Pseudonym key must have at least $MIN_KEY_BYTES bytes" }
-        keySpec = SecretKeySpec(key.copyOf(), ALGORITHM)
-    }
-
-    fun pseudonym(identifier: String): String {
-        val mac = Mac.getInstance(ALGORITHM).apply { init(keySpec) }
-        val digest = mac.doFinal(identifier.toByteArray(Charsets.UTF_8))
-        return PREFIX + HexFormat.of().formatHex(digest, 0, PSEUDONYM_BYTES)
-    }
+    fun pseudonym(identifier: String): String =
+        PREFIX + HexFormat.of().formatHex(hash.of(identifier.toByteArray(Charsets.UTF_8)), 0, PSEUDONYM_BYTES)
 
     private companion object {
-        const val ALGORITHM = "HmacSHA256"
-        const val MIN_KEY_BYTES = 32
         const val PSEUDONYM_BYTES = 12
         const val PREFIX = "erased-"
     }

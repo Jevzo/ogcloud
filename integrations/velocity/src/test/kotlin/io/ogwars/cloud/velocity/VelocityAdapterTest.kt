@@ -3,23 +3,29 @@ package io.ogwars.cloud.velocity
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
+import io.ogwars.cloud.node.core.command.ReportCommand
+import io.ogwars.cloud.node.core.moderation.ChatWatch
 import io.ogwars.cloud.node.core.permission.Decision
 import io.ogwars.cloud.node.core.routing.Route
 import io.ogwars.cloud.node.core.runtime.LoginDecision
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.runtime.ProxyRuntime
 import io.ogwars.cloud.node.core.state.Backend
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toPlain
 import com.velocitypowered.api.event.ResultedEvent
+import com.velocitypowered.api.event.command.CommandExecuteEvent
 import com.velocitypowered.api.event.connection.DisconnectEvent
 import com.velocitypowered.api.event.connection.LoginEvent
 import com.velocitypowered.api.event.connection.PostLoginEvent
 import com.velocitypowered.api.event.permission.PermissionsSetupEvent
 import com.velocitypowered.api.event.player.KickedFromServerEvent
+import com.velocitypowered.api.event.player.PlayerChatEvent
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent
 import com.velocitypowered.api.event.player.ServerConnectedEvent
 import com.velocitypowered.api.event.player.ServerPreConnectEvent
@@ -28,11 +34,13 @@ import com.velocitypowered.api.permission.PermissionFunction
 import com.velocitypowered.api.permission.PermissionProvider
 import com.velocitypowered.api.permission.Tristate
 import com.velocitypowered.api.proxy.ConnectionRequestBuilder
+import com.velocitypowered.api.proxy.ConsoleCommandSource
 import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ProxyServer
 import com.velocitypowered.api.proxy.ServerConnection
 import com.velocitypowered.api.proxy.server.RegisteredServer
 import com.velocitypowered.api.proxy.server.ServerInfo
+import com.velocitypowered.api.util.GameProfile
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -43,6 +51,7 @@ import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
@@ -52,6 +61,7 @@ import java.util.concurrent.CompletableFuture
 
 class VelocityAdapterTest {
     private val steve = UUID.randomUUID()
+    private val home = InetSocketAddress("10.0.0.7", 25565)
     private val backend =
         Backend(
             "0192d2c1-1a2b-7c3d-8e4f-123456789abc",
@@ -135,6 +145,90 @@ class VelocityAdapterTest {
     }
 
     @Test
+    fun `the hub command moves the player who types it, and the console is told it cannot`() {
+        val runtime = mockk<ProxyRuntime>(relaxed = true)
+        val command = HubCommand(runtime, Messages.load())
+        val console = mockk<ConsoleCommandSource>(relaxed = true)
+
+        command.execute(mockk { every { source() } returns player(currentServer = null) })
+        command.execute(mockk { every { source() } returns console })
+
+        verify(exactly = 1) { runtime.toDefaultGroup(steve) }
+        verify {
+            console.sendMessage(
+                match<Component> {
+                    plain(it) ==
+                        words(Message.PLAYERS_ONLY)
+                },
+            )
+        }
+    }
+
+    @Test
+    fun `report is OgCloud's while it has reasons, and else the server's`() {
+        val reports = mockk<ReportCommand>(relaxed = true)
+        val command = ReportSlashCommand(reports)
+        every { reports.isOffered } returnsMany listOf(true, false)
+
+        List(2) { command.hasPermission(mockk()) } shouldContainExactly listOf(true, false)
+        command.execute(
+            mockk {
+                every { source() } returns player(currentServer = null)
+                every { arguments() } returns arrayOf("Steve", "Cheating")
+            },
+        )
+
+        verify { reports.execute(match { it.player == steve }, listOf("Steve", "Cheating")) }
+    }
+
+    @Test
+    fun `a line's parts run their command when clicked, or only fill it in`() {
+        val actions =
+            listOf(
+                ChatAction(RichText.plain(" [Take]"), "/ogcloud reports take 12"),
+                ChatAction(RichText.plain(" [Close]"), "/ogcloud reports close 12 ", runs = false),
+            )
+
+        val line = RichText.plain("Case #12").toComponent(actions)
+
+        plain(line) shouldBe "Case #12 [Take] [Close]"
+        line.children().mapNotNull { it.clickEvent() } shouldContainExactly
+            listOf(
+                ClickEvent.runCommand("/ogcloud reports take 12"),
+                ClickEvent.suggestCommand("/ogcloud reports close 12 "),
+            )
+    }
+
+    @Test
+    fun `what players write is read as it goes on to their server, unless another plugin held it back`() {
+        val watch = mockk<ChatWatch>(relaxed = true)
+        val listeners = VelocityListeners(mockk(), mockk { every { chat } returns watch })
+        val player = player(currentServer = null)
+        val written = OnlinePlayer(steve, "Steve", null)
+
+        // Deprecated since signed chat, though plugins still do it.
+        @Suppress("DEPRECATION")
+        fun chat(result: PlayerChatEvent.ChatResult) =
+            listeners.onChat(PlayerChatEvent(player, "Hi").apply { this.result = result })
+
+        fun command(result: CommandExecuteEvent.CommandResult) =
+            listeners.afterCommand(CommandExecuteEvent(player, "msg Alex hi").apply { this.result = result })
+        chat(PlayerChatEvent.ChatResult.denied())
+        chat(PlayerChatEvent.ChatResult.allowed())
+        chat(PlayerChatEvent.ChatResult.message("Hello"))
+        command(CommandExecuteEvent.CommandResult.denied())
+        command(CommandExecuteEvent.CommandResult.allowed())
+        command(CommandExecuteEvent.CommandResult.forwardToServer())
+        command(CommandExecuteEvent.CommandResult.command("tell Alex hi"))
+
+        verify(exactly = 2) { watch.said(any(), any()) }
+        verify { watch.said(written, "Hi") }
+        verify { watch.said(written, "Hello") }
+        verify(exactly = 2) { watch.ran(written, "msg Alex hi") }
+        verify(exactly = 1) { watch.ran(written, "tell Alex hi") }
+    }
+
+    @Test
     fun `OgCloud decides permissions while its system is on, the previous provider otherwise`() {
         val runtime = mockk<ProxyRuntime>()
         every { runtime.network.settings.permissionSystemEnabled } returns true
@@ -154,7 +248,7 @@ class VelocityAdapterTest {
     @Test
     fun `a player counts as gone once the connection that holds their session ends`() {
         val runtime = mockk<ProxyRuntime>(relaxed = true)
-        every { runtime.login(steve, any(), any()) } returns
+        every { runtime.login(steve, any(), any(), any()) } returns
             CompletableFuture.completedFuture(LoginDecision.Allowed)
         var online: Player? = null
         val proxy = mockk<ProxyServer> { every { getPlayer(steve) } answers { Optional.ofNullable(online) } }
@@ -185,7 +279,7 @@ class VelocityAdapterTest {
     fun `a player who quits while their login is checked leaves nothing behind`() {
         val runtime = mockk<ProxyRuntime>(relaxed = true)
         val verdict = CompletableFuture<LoginDecision>()
-        every { runtime.login(steve, any(), any()) } returns verdict
+        every { runtime.login(steve, any(), any(), any()) } returns verdict
         val proxy = mockk<ProxyServer> { every { getPlayer(steve) } returns Optional.empty() }
         val listeners = VelocityListeners(proxy, runtime)
         val player = player(currentServer = null)
@@ -218,10 +312,34 @@ class VelocityAdapterTest {
         entered(playing, "closed") shouldBe false
         entered(joining, "closed") shouldBe false
 
-        fun words(message: Message) = Messages.load().text(message).toPlain()
         verify { playing.sendMessage(match<Component> { plain(it) == words(Message.SWITCH_GROUP_MAINTENANCE) }) }
         verify(exactly = 0) { playing.disconnect(any()) }
         verify { joining.disconnect(match { plain(it) == words(Message.KICK_GROUP_MAINTENANCE) }) }
+    }
+
+    @Test
+    fun `a server reads in the login whether the player hides, and the next one nothing older`() {
+        val skin = GameProfile.Property("textures", "abc", "sig")
+        val player = player(currentServer = null)
+        var properties = listOf(skin)
+        every { player.gameProfileProperties } answers { properties }
+        every { player.setGameProfileProperties(any()) } answers { properties = firstArg() }
+        val runtime = mockk<ProxyRuntime>()
+        val listeners = VelocityListeners(mockk(), runtime)
+
+        fun forwarded(hidden: HiddenLogin?): List<GameProfile.Property> {
+            every { runtime.hiddenLogin(steve, "bedwars") } returns hidden
+            listeners.afterPreConnect(ServerPreConnectEvent(player, registered("bedwars")))
+            return properties
+        }
+
+        val target = UUID.randomUUID()
+        forwarded(HiddenLogin(7, target)).drop(1).associate { it.name to it.value } shouldBe
+            HiddenLogin(7, target).toProperties()
+        forwarded(HiddenLogin(7)).map { it.value } shouldContainExactly listOf("abc", "7")
+        forwarded(null) shouldContainExactly listOf(skin)
+        forwarded(null)
+        verify(exactly = 3) { player.setGameProfileProperties(any()) }
     }
 
     @Test
@@ -253,7 +371,7 @@ class VelocityAdapterTest {
         ) {
             val player = player(currentServer = null)
             chosen(route, player) shouldBe null
-            verify { player.disconnect(match { plain(it) == Messages.load().text(message).toPlain() }) }
+            verify { player.disconnect(match { plain(it) == words(message) }) }
         }
         told(Route.Kick(Message.KICK_GROUP_MAINTENANCE), Message.KICK_GROUP_MAINTENANCE)
         told(Route.NoRoom, Message.KICK_NO_SERVERS)
@@ -300,7 +418,7 @@ class VelocityAdapterTest {
     fun `a denied login is refused with the controller's text, and one refused already is left alone`() {
         val runtime = mockk<ProxyRuntime>()
         val bypass = slot<() -> Boolean>()
-        every { runtime.login(steve, "Steve", capture(bypass)) } returns
+        every { runtime.login(steve, "Steve", home.address, capture(bypass)) } returns
             CompletableFuture.completedFuture(LoginDecision.Denied(RichText.parseValid("<red>Maintenance")))
         val listeners = VelocityListeners(mockk(), runtime)
         val player = player(currentServer = null)
@@ -318,7 +436,7 @@ class VelocityAdapterTest {
                 "",
             ).apply { result = ResultedEvent.ComponentResult.denied(Component.text("x")) }
         listeners.onLogin(refused) shouldBe null
-        verify(exactly = 1) { runtime.login(any(), any(), any()) }
+        verify(exactly = 1) { runtime.login(any(), any(), any(), any()) }
     }
 
     @Test
@@ -372,7 +490,6 @@ class VelocityAdapterTest {
         fun disconnect(event: KickedFromServerEvent) =
             plain(event.result.shouldBeInstanceOf<KickedFromServerEvent.DisconnectPlayer>().reasonComponent)
 
-        fun words(message: Message) = Messages.load().text(message).toPlain()
         val serverDown = words(Message.KICK_SERVER_DOWN)
         // Without a message of its own Velocity tells a rescued player that it could not connect them.
         joinersSentOn.forEach { redirect(it).messageComponent shouldBe Component.empty() }
@@ -436,19 +553,20 @@ class VelocityAdapterTest {
         listOf(redirected, legacyRedirected, ogcloudRedirected).forEach {
             redirect(it).messageComponent shouldBe Component.empty()
         }
-        plain(redirect(toLobby).messageComponent!!) shouldBe Messages.load().text(Message.KICK_SERVER_FULL).toPlain()
+        plain(redirect(toLobby).messageComponent!!) shouldBe words(Message.KICK_SERVER_FULL)
         redirect(sentBack).messageComponent shouldBe banned
         (nowhereToGo.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent shouldBe banned
         (bannedThere.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent shouldBe banned
         plain((stranded.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent) shouldBe
-            Messages.load().text(Message.KICK_NO_SERVERS).toPlain()
+            words(Message.KICK_NO_SERVERS)
         verify(exactly = 5) { runtime.refused(steve, backend.id) }
     }
 
     @Test
-    fun `only the backend's npc command passes through the proxy (v1 bug 4)`() {
+    fun `only the backends' commands pass through the proxy (v1 bug 4)`() {
         VelocityListeners.isBackendCommand("ogcloud npc list") shouldBe true
         VelocityListeners.isBackendCommand("OC npc") shouldBe true
+        VelocityListeners.isBackendCommand("ogcloud portal wand nether") shouldBe true
         VelocityListeners.isBackendCommand("ogcloud server list") shouldBe false
         VelocityListeners.isBackendCommand("ogcloud npcs") shouldBe false
     }
@@ -463,12 +581,15 @@ class VelocityAdapterTest {
         mockk<Player>(relaxed = true) {
             every { uniqueId } returns steve
             every { username } returns "Steve"
+            every { remoteAddress } returns home
             every { protocolVersion } returns ProtocolVersion.MINECRAFT_1_8
             every { this@mockk.currentServer } returns Optional.ofNullable(currentServer)
         }
 
     private fun registered(name: String) =
         mockk<RegisteredServer> { every { serverInfo } returns ServerInfo(name, InetSocketAddress(0)) }
+
+    private fun words(message: Message) = Messages.load().text(message).toPlain()
 
     private fun plain(text: Component) = PlainTextComponentSerializer.plainText().serialize(text)
 }

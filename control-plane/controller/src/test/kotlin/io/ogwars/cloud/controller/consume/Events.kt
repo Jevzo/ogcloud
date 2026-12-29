@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.consume
 
+import io.ogwars.cloud.contracts.events.v1.ChatSaid
 import io.ogwars.cloud.contracts.events.v1.GameState
 import io.ogwars.cloud.contracts.events.v1.GameStateChanged
 import io.ogwars.cloud.contracts.events.v1.KillServer
@@ -10,6 +11,7 @@ import io.ogwars.cloud.contracts.events.v1.PlayerDisconnected
 import io.ogwars.cloud.contracts.events.v1.PlayerSwitched
 import io.ogwars.cloud.contracts.events.v1.PushTemplate
 import io.ogwars.cloud.contracts.events.v1.RequestServer
+import io.ogwars.cloud.contracts.events.v1.SaidLine
 import io.ogwars.cloud.contracts.events.v1.ServerCommand
 import io.ogwars.cloud.contracts.events.v1.StopServer
 import io.ogwars.cloud.domain.audit.Actor
@@ -89,6 +91,17 @@ class Events(
         proxy: UUID,
     ): PlayerActivity =
         activity(player).setDisconnected(PlayerDisconnected.newBuilder().setProxyId(proxy.toString())).build()
+
+    fun chat(
+        serverId: UUID,
+        vararg lines: SaidLine.Builder,
+    ): ChatSaid =
+        ChatSaid
+            .newBuilder()
+            .setMetadata(metadata.create(GATEWAY))
+            .setServerId(serverId.toString())
+            .apply { lines.forEach(::addLines) }
+            .build()
 
     private fun command(
         serverId: UUID,

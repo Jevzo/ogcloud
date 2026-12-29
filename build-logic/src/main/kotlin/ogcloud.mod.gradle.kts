@@ -30,13 +30,14 @@ private val shadedPackages =
     )
 private val shadedPrefix = "io.ogwars.cloud.shaded"
 
-// Every mod carries the shared vanilla classes, node-core, the NPC hub and Adventure; the loader brings the rest.
+// Every mod carries the shared vanilla classes, node-core, the NPC and portal hubs and Adventure; the loader brings the rest.
 dependencies {
     add("compileOnly", project(":integrations:vanilla"))
     add("compileOnly", project(":integrations:node-core")) { exclude(group = "com.google.guava") }
     add(shade.name, project(":integrations:vanilla")) { isTransitive = false }
     add(shade.name, project(":integrations:node-core"))
     add(shade.name, project(":integrations:npc")) { isTransitive = false }
+    add(shade.name, project(":integrations:portal")) { isTransitive = false }
     add(shade.name, catalogLibrary("adventure-api"))
 }
 
@@ -58,3 +59,9 @@ tasks.assemble {
 }
 
 writeVersionInto("fabric.mod.json", "META-INF/neoforge.mods.toml")
+listLicenses(shade)
+
+// Minecraft writes its log into the folder it runs in.
+tasks.test {
+    workingDir = temporaryDir
+}

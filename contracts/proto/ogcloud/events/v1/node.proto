@@ -36,6 +36,8 @@ message NodeBroadcast {
     PermissionGroupUpdated permission_group = 5;
     PlayerPermissionsUpdated player_permissions = 6;
     NpcUpdated npc = 7;
+    PortalsUpdated portals = 8;
+    ChatRulesUpdated chat_rules = 9;
   }
 }
 
@@ -56,6 +58,27 @@ message NetworkSettingsUpdated {
   string tablist_footer = 13;
   string maintenance_kick_message = 14;
   ServerListTexts server_list = 15;
+  PunishmentSettings punishments = 16;
+  // For what players can report each other, in the order they read them; none switches /report off (D-0363).
+  repeated string report_reasons = 17;
+  // Whether anybody may need what players wrote lately: they can report each other, or a chat rule punishes (D-0365).
+  bool keeps_chat = 18;
+}
+
+// How punished players are told, and what a muted one cannot do (D-0364).
+message PunishmentSettings {
+  // Tag texts for punishments without one of their own.
+  string mute_message = 1;
+  string kick_message = 2;
+  string ban_message = 3;
+  // Stands for the end of a punishment that never ends.
+  string permanent_text = 4;
+  // An IANA name, e.g. Europe/Vienna.
+  string time_zone = 5;
+  // A pattern of java.time's DateTimeFormatter.
+  string date_pattern = 6;
+  // Commands without their slash, beside those every server has for talking.
+  repeated string muted_commands = 7;
 }
 
 // Status-ping texts the controller renders, so the load balancer parses no tags (D-0202): MOTDs as JSON for 1.16+ and
@@ -96,6 +119,14 @@ message NpcUpdated {
   string group_id = 3;
   bool deleted = 4;
 }
+
+// A portal of the group changed: its servers load them all again (D-0361).
+message PortalsUpdated {
+  string group_id = 1;
+}
+
+// A chat rule changed: every backend loads them all again (D-0366).
+message ChatRulesUpdated {}
 
 // Topic ogcloud.node.command, key target. Run a console command on matching nodes.
 message NodeCommand {

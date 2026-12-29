@@ -1,15 +1,36 @@
 package io.ogwars.cloud.domain.store
 
+import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.AuditEntry
 import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.job.Job
+import io.ogwars.cloud.domain.moderation.Case
+import io.ogwars.cloud.domain.moderation.CaseClosing
+import io.ogwars.cloud.domain.moderation.CaseComment
+import io.ogwars.cloud.domain.moderation.CaseFile
+import io.ogwars.cloud.domain.moderation.CaseFilter
+import io.ogwars.cloud.domain.moderation.CaseHolder
+import io.ogwars.cloud.domain.moderation.CaseOutcome
+import io.ogwars.cloud.domain.moderation.CaseReport
+import io.ogwars.cloud.domain.moderation.ChatLine
+import io.ogwars.cloud.domain.moderation.ChatRule
+import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.portal.Portal
+import io.ogwars.cloud.domain.privacy.FormerName
+import io.ogwars.cloud.domain.privacy.Person
+import io.ogwars.cloud.domain.punishment.Moderator
+import io.ogwars.cloud.domain.punishment.Punishment
+import io.ogwars.cloud.domain.punishment.PunishmentFilter
+import io.ogwars.cloud.domain.punishment.PunishmentKind
+import io.ogwars.cloud.domain.punishment.PunishmentTemplate
+import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.runtime.RuntimeArtifact
 import io.ogwars.cloud.domain.scaling.ScalingLogEntry
@@ -80,13 +101,19 @@ interface GroupStore {
     fun deletedBefore(cutoff: Instant): List<GroupId>
 
     /**
-     * Removes a group soft-deleted before [deletedBefore], with its template versions and NPCs.
+     * Removes a group soft-deleted before [deletedBefore], with its template versions, NPCs and portals.
      * Returns false if it was restored meanwhile.
      */
     fun purge(
         id: GroupId,
         deletedBefore: Instant,
     ): Boolean
+}
+
+/** Refuses a group that does not exist, or one of proxies, where nobody can stand. */
+fun GroupStore.requireBackend(id: GroupId) {
+    val group = requireNotNull(find(id)) { "Group $id does not exist" }
+    group.value.requireBackend()
 }
 
 interface NetworkSettingsStore {
@@ -153,6 +180,9 @@ interface PlayerStore {
         limit: Int,
     ): List<Player>
 
+    /** What they were called before, the latest first. */
+    fun formerNames(uuid: UUID): List<FormerName>
+
     /** Creates the player on first sight with [defaultRank], otherwise refreshes name and last-seen. */
     fun recordSeen(
         uuid: UUID,
@@ -160,6 +190,25 @@ interface PlayerStore {
         at: Instant,
         defaultRank: PlayerRank,
     ): Player
+
+    /** Notes when somebody left, unless they were seen after that. */
+    fun recordLeft(
+        uuid: UUID,
+        at: Instant,
+    )
+
+    /** Whether new reports show in a moderator's chat (D-0363); raises the rank version, as their profile tells the nodes. */
+    fun setReportNotices(
+        uuid: UUID,
+        shown: Boolean,
+    )
+
+    /** Hides a moderator in game from [at] on or shows them again (D-0363); returns the rank version that says so. */
+    fun setHidden(
+        uuid: UUID,
+        hidden: Boolean,
+        at: Instant,
+    ): Long
 
     /** Stores the rank and returns the new rank version. */
     fun updateRank(rank: PlayerRank): Long
@@ -219,6 +268,373 @@ interface NpcStore {
     fun delete(id: UUID)
 }
 
+interface PortalStore {
+    fun findAll(): List<Revisioned<Portal>>
+
+    fun findByGroup(groupId: GroupId): List<Revisioned<Portal>>
+
+    fun find(id: UUID): Revisioned<Portal>?
+
+    /**
+     * Adds [portal] unless its id is taken, as when an in-game create is delivered again. Throws [ConflictException]
+     * when its group has another one of that name.
+     */
+    fun create(portal: Portal)
+
+    /**
+     * Saves if the stored portal still has [expectedVersion]; throws [StaleUpdateException] otherwise, and
+     * [ConflictException] when its group has another one of that name.
+     */
+    fun update(
+        expectedVersion: Long,
+        portal: Portal,
+    )
+
+    fun delete(id: UUID)
+}
+
+interface PunishmentTemplateStore {
+    /** By name. */
+    fun findAll(): List<Revisioned<PunishmentTemplate>>
+
+    fun find(id: UUID): Revisioned<PunishmentTemplate>?
+
+    /** Whatever the case it is written in. */
+    fun findByName(name: String): Revisioned<PunishmentTemplate>?
+
+    /** Throws [NameTakenException] when there is another one of that name. */
+    fun create(template: PunishmentTemplate)
+
+    /** Saves if it still has [expectedVersion]; throws [StaleUpdateException] otherwise, and [NameTakenException] as [create]. */
+    fun update(
+        expectedVersion: Long,
+        template: PunishmentTemplate,
+    )
+
+    /** Punishments by it stay, with the network's text; chat rules that used it only hold back from then on. */
+    fun delete(id: UUID)
+}
+
+interface ChatRuleStore {
+    /** By name. */
+    fun findAll(): List<Revisioned<ChatRule>>
+
+    fun find(id: UUID): Revisioned<ChatRule>?
+
+    /** Throws [NameTakenException] when there is another one of that name. */
+    fun create(rule: ChatRule)
+
+    /** Saves if it still has [expectedVersion]; throws [StaleUpdateException] otherwise, and [NameTakenException] as [create]. */
+    fun update(
+        expectedVersion: Long,
+        rule: ChatRule,
+    )
+
+    fun delete(id: UUID)
+}
+
+/** Whoever is muted or banned gets a new rank version with every change, since their profile tells the nodes (D-0364). */
+interface PunishmentStore {
+    /**
+     * Punishes a player for what [sentence] makes of their earlier punishments by [templateId], lifted ones included, and
+     * returns it; what [sentence] throws refuses it. One whose [id] is there already stays as it is, as when an in-game
+     * order is delivered again. Throws [NoSuchElementException] for a player who was never seen.
+     */
+    fun add(
+        id: UUID,
+        playerUuid: UUID,
+        by: Moderator,
+        at: Instant,
+        templateId: UUID?,
+        caseId: UUID? = null,
+        sentence: (earlier: List<Punishment>) -> Sentence,
+    ): Punishment
+
+    fun find(id: UUID): Punishment?
+
+    /** The player's mutes and bans that still run at [now]. */
+    fun running(
+        playerUuid: UUID,
+        now: Instant,
+    ): List<Punishment>
+
+    /**
+     * Ends every one of [kind] that ran at [at] already; returns how many. The same call again counts those it ended
+     * before, so an in-game order that is delivered twice, or late, ends nothing newer.
+     */
+    fun lift(
+        playerUuid: UUID,
+        kind: PunishmentKind,
+        by: Moderator,
+        at: Instant,
+    ): Int
+
+    /** Lets a running one end at [endsAt]; throws [ConflictException] when it is over at [now] or would end before that anyway. */
+    fun shorten(
+        id: UUID,
+        endsAt: Instant,
+        now: Instant,
+    ): Punishment
+
+    /** Newest first, below [before]; ids are UUIDv7, so this is the order in which they were given (D-0064). */
+    fun list(
+        filter: PunishmentFilter,
+        now: Instant,
+        before: UUID?,
+        limit: Int,
+    ): List<Punishment>
+
+    /**
+     * Forgets the player's punishments, but keeps what runs at [now]: it goes once it is over
+     * ([io.ogwars.cloud.domain.retention.RetentionKind.ERASED_PUNISHMENT], D-0365). Returns how many it found.
+     */
+    fun erase(
+        playerUuid: UUID,
+        now: Instant,
+    ): Int
+}
+
+/** Who joined from where, as fingerprints alone; they go with the player's record when that is erased (D-0365). */
+interface AddressStore {
+    /** Does nothing for a player without a record. */
+    fun record(
+        playerUuid: UUID,
+        fingerprint: ByteArray,
+        at: Instant,
+    )
+
+    /** Where a player joined from, the latest first. */
+    fun of(playerUuid: UUID): List<JoinedAddress>
+
+    /** Others who joined from there as well, the latest first; addresses of more than [maxAccounts] do not count. */
+    fun sharing(
+        playerUuid: UUID,
+        maxAccounts: Int,
+    ): List<Sharing>
+}
+
+data class JoinedAddress(
+    /** In hexadecimal digits. */
+    val fingerprint: String,
+    val joinedAt: Instant,
+)
+
+data class Sharing(
+    val playerUuid: UUID,
+    val playerName: String,
+    val joinedAt: Instant,
+)
+
+/** They go with the player's record when that is erased. */
+interface PlayerNoteStore {
+    /** Returns it as it is stored; throws [NoSuchElementException] for a player who was never seen. */
+    fun add(note: PlayerNote): PlayerNote
+
+    /** Newest first. */
+    fun list(
+        playerUuid: UUID,
+        limit: Int = Int.MAX_VALUE,
+    ): List<PlayerNote>
+
+    /** Those about others that somebody wrote, newest first. */
+    fun writtenBy(author: Actor): List<PlayerNote>
+
+    /** False when the player has no such note. */
+    fun delete(
+        playerUuid: UUID,
+        id: UUID,
+    ): Boolean
+}
+
+/** Which pictures and videos the cases have; [CaseFile.objectKey] is where they are. */
+interface CaseFileStore {
+    /**
+     * Throws [NoSuchElementException] without such a case, and [ConflictException] for one that has [most] already.
+     */
+    fun add(
+        file: CaseFile,
+        most: Int,
+    )
+
+    fun find(id: UUID): CaseFile?
+
+    /** The first one first. */
+    fun list(caseId: UUID): List<CaseFile>
+
+    /** Those on every case about somebody. */
+    fun about(playerUuid: UUID): List<CaseFile>
+
+    /** Those that somebody added, on any case. */
+    fun addedBy(author: Actor): List<CaseFile>
+
+    /** Which of these there are. */
+    fun known(ids: Collection<UUID>): Set<UUID>
+
+    fun delete(id: UUID): Boolean
+}
+
+/** They go with the player's record when that is erased, as do the lines they wrote in other cases (D-0365). */
+interface CaseStore {
+    /**
+     * Adds the report to the case about [playerUuid] that is not closed yet, or opens one of the id [caseId]. A [report] of
+     * an id that is there already changes nothing, as when an in-game one is delivered again. Throws
+     * [AlreadyReportedException] when that case has the same one, and [NoSuchElementException] for a player who was never seen.
+     */
+    fun report(
+        caseId: UUID,
+        playerUuid: UUID,
+        report: NewReport,
+    ): Case
+
+    /** How often somebody reported others since [since]. */
+    fun countReports(
+        reporter: UUID,
+        since: Instant,
+    ): Int
+
+    fun find(id: UUID): Case?
+
+    fun findByNumber(number: Long): Case?
+
+    /** The one the report of this id became part of. */
+    fun findByReport(reportId: UUID): Case?
+
+    /** The one about the player that is not closed yet. */
+    fun openAbout(playerUuid: UUID): Case?
+
+    /** Newest first, below [before]; ids are UUIDv7 (D-0064). */
+    fun list(
+        filter: CaseFilter,
+        before: UUID?,
+        limit: Int,
+    ): List<Case>
+
+    fun count(filter: CaseFilter): Int
+
+    /** Gives it to [holder], or back when null, if it still has [expectedVersion]; throws [StaleUpdateException] otherwise. */
+    fun hold(
+        id: UUID,
+        expectedVersion: Long,
+        holder: CaseHolder?,
+        at: Instant,
+    ): Case
+
+    /** As [hold], for good. */
+    fun close(
+        id: UUID,
+        expectedVersion: Long,
+        closing: CaseClosing,
+    ): Case
+
+    fun delete(id: UUID): Boolean
+
+    /** The first one first, as with everything below. */
+    fun reports(caseId: UUID): List<CaseReport>
+
+    /** Those that somebody sent. */
+    fun reportsBy(reporter: UUID): List<CaseReport>
+
+    /** Those with what the player tried to write when a chat rule punished them (D-0366). */
+    fun heldBackOf(playerUuid: UUID): List<CaseReport>
+
+    /** Returns it as it is stored; throws [NoSuchElementException] without such a case. */
+    fun addComment(comment: CaseComment): CaseComment
+
+    fun comments(caseId: UUID): List<CaseComment>
+
+    /** Those on cases about the player. */
+    fun commentsAbout(playerUuid: UUID): List<CaseComment>
+
+    /** Those that somebody wrote, on any case. */
+    fun commentsBy(author: Actor): List<CaseComment>
+
+    fun deleteComment(
+        caseId: UUID,
+        id: UUID,
+    ): Boolean
+
+    fun chat(caseId: UUID): List<ChatLine>
+
+    /**
+     * What somebody wrote, or read in private, as far as any case holds it. Of a case about them it leaves out whom they
+     * wrote with in private, since only whoever reported them comes into question.
+     */
+    fun chatOf(playerUuid: UUID): List<ChatLine>
+
+    /**
+     * Reports from before [before] whose chat nobody added yet, and those from a minute before it once more, since some
+     * lines take longer than the report. Those of players come first, whatever plugins send.
+     */
+    fun reportsWithoutChat(before: Instant): List<ChatWanted>
+
+    /** Adds what of [lines] is not there yet, but nothing of players who were erased. */
+    fun addChat(
+        report: ChatWanted,
+        lines: Collection<ChatLine>,
+        at: Instant,
+    )
+
+    /** Those somebody works on, with when that person was last around. */
+    fun held(): List<Held>
+
+    /** Notes that the holders of these are around. */
+    fun holdersSeen(
+        ids: Collection<UUID>,
+        at: Instant,
+    )
+
+    /** What became of somebody's reports that they were not told yet. */
+    fun untold(reporter: UUID): List<ReportOutcome>
+
+    fun told(
+        reports: Collection<UUID>,
+        at: Instant,
+    )
+}
+
+data class NewReport(
+    val id: UUID,
+    /** Null when a chat rule punished for [heldBack], and for a plugin's of [pluginGroup]. */
+    val reporter: UUID?,
+    val reason: String,
+    val at: Instant,
+    /** Where the reported player was. */
+    val serverId: UUID? = null,
+    /** What they tried to write (D-0366). */
+    val heldBack: String? = null,
+    /** Whose server the plugin runs on that reported them (D-0364). */
+    val pluginGroup: String? = null,
+)
+
+/** A report whose case still lacks what was written before it. */
+data class ChatWanted(
+    val reportId: UUID,
+    val caseId: UUID,
+    val reportedAt: Instant,
+    val playerUuid: UUID,
+    val playerName: String,
+    /** Where they were then. */
+    val serverId: UUID?,
+    /** Null once they were erased, and where a chat rule punished. */
+    val reporterName: String?,
+)
+
+data class Held(
+    val case: Case,
+    val seenAt: Instant,
+)
+
+data class ReportOutcome(
+    val reportId: UUID,
+    val playerName: String,
+    val outcome: CaseOutcome,
+)
+
+/** The same player or plugin reported the same person for the same reason, or a plugin too often, while the case is open. */
+class AlreadyReportedException(
+    message: String,
+) : ConflictException(message)
+
 interface JobStore {
     fun create(job: Job)
 
@@ -249,28 +665,35 @@ interface AuditLogStore {
         limit: Int,
     ): List<AuditEntry>
 
-    /**
-     * Every entry a user or player [identifier] caused, was the target of or is mentioned in, also by one of their
-     * [names], newest first (D-0049, D-0330).
-     */
-    fun about(
-        identifier: String,
-        names: Set<String> = emptySet(),
-    ): List<AuditEntry>
+    /** Every entry a user or player caused, was the target of or is mentioned in, newest first (D-0049, D-0330). */
+    fun about(person: Person): List<AuditEntry>
 }
 
-/** Records that outlive an erasure: audit entries, job and template authors (D-0049). */
+/** Records that outlive an erasure: audit entries, job and template authors, what moderators wrote (D-0049). */
 interface PseudonymStore {
-    /**
-     * Replaces the user or player [identifier] with [pseudonym], and their [names] in what audit entries hold (D-0330);
-     * returns how many records changed.
-     */
+    /** Replaces a user or player with [pseudonym], also in what audit entries and people say (D-0330); returns how often. */
     fun pseudonymise(
-        identifier: String,
+        person: Person,
         pseudonym: String,
-        names: Set<String> = emptySet(),
     ): Int
+
+    /** Takes the name off what somebody decided and wrote, which keeps their id; nobody works on their cases any more. */
+    fun forgetName(actor: Actor)
+
+    /** Where people's own words name a user or player, the oldest first, but for private messages. */
+    fun mentions(person: Person): List<Mention>
 }
+
+/** What somebody wrote about somebody else, or named them in. */
+data class Mention(
+    /** Of what holds it. */
+    val id: UUID,
+    val place: MentionPlace,
+    val text: String,
+    val writtenAt: Instant,
+)
+
+enum class MentionPlace { PUNISHMENT, NOTE, CASE_COMMENT, CASE_FILE, CASE_CHAT, HELD_BACK, PLUGIN_REPORT }
 
 interface ScalingLogStore {
     fun append(entry: ScalingLogEntry)
@@ -337,9 +760,14 @@ inline fun <T : Any> retryOnStale(
 }
 
 /** The change conflicts with current state, e.g. it would leave the network without an owner. */
-class ConflictException(
+open class ConflictException(
     message: String,
 ) : RuntimeException(message)
+
+/** Something else has the name already. */
+class NameTakenException(
+    message: String,
+) : ConflictException(message)
 
 interface WebUserStore {
     fun find(id: UUID): Revisioned<WebUser>?
@@ -366,6 +794,9 @@ interface WebUserStore {
 
     /** Holds the user's row until the caller's transaction ends, so changes to their sign-in factors take turns. */
     fun lockForUpdate(id: UUID)
+
+    /** What they and their email were called before, the newest first; [update] keeps them. */
+    fun formerNames(id: UUID): List<FormerName>
 
     /**
      * Replaces the user if it still has [expectedVersion], else throws [StaleUpdateException]. Throws

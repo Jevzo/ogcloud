@@ -6,6 +6,7 @@ import io.ogwars.cloud.node.core.runtime.ProxyRuntime
 import io.ogwars.cloud.sdk.OgCloud
 import io.ogwars.cloud.sdk.OgCloudInternalApi
 import com.google.inject.Inject
+import com.velocitypowered.api.command.Command
 import com.velocitypowered.api.event.Subscribe
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent
@@ -77,13 +78,9 @@ class OgCloudVelocity
             fun start() {
                 OgCloud.install(runtime.api)
                 proxy.eventManager.register(this@OgCloudVelocity, VelocityListeners(proxy, runtime))
-                val meta =
-                    proxy.commandManager
-                        .metaBuilder(COMMAND)
-                        .aliases(ALIAS)
-                        .plugin(this@OgCloudVelocity)
-                        .build()
-                proxy.commandManager.register(meta, OgCloudCommand(runtime.commands))
+                register(OgCloudCommand(runtime.commands), "ogcloud", "oc")
+                register(HubCommand(runtime, pod.messages), "hub", "leave", "l")
+                register(ReportSlashCommand(runtime.reports), "report")
                 val updater = TablistUpdater(proxy, runtime)
                 tablist =
                     proxy.scheduler
@@ -91,6 +88,20 @@ class OgCloudVelocity
                         .repeat(TABLIST_SECONDS, TimeUnit.SECONDS)
                         .schedule()
                 runtime.start()
+            }
+
+            private fun register(
+                command: Command,
+                name: String,
+                vararg aliases: String,
+            ) {
+                val meta =
+                    proxy.commandManager
+                        .metaBuilder(name)
+                        .aliases(*aliases)
+                        .plugin(this@OgCloudVelocity)
+                        .build()
+                proxy.commandManager.register(meta, command)
             }
 
             @OptIn(OgCloudInternalApi::class)
@@ -103,8 +114,6 @@ class OgCloudVelocity
         }
 
         private companion object {
-            const val COMMAND = "ogcloud"
-            const val ALIAS = "oc"
             const val TABLIST_SECONDS = 2L
             const val UNKNOWN_VERSION = "unknown"
         }

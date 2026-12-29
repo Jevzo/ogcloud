@@ -22,7 +22,7 @@ interface OgCloudNode {
 
     fun server(serverId: String): CompletableFuture<Optional<ServerInfo>>
 
-    /** Where an online player is; empty when offline. */
+    /** Where an online player is; empty when offline, and for a moderator who hides from players. */
     fun findPlayer(player: UUID): CompletableFuture<Optional<PlayerLocation>>
 
     fun findPlayer(name: String): CompletableFuture<Optional<PlayerLocation>>
@@ -61,6 +61,8 @@ interface OgCloudNode {
     ): CompletableFuture<Void>
 
     val liveChannels: LiveChannels
+
+    val moderation: Moderation
 
     /** Runs [action] off the server thread once the gateway first welcomed this node, or soon if it already has. */
     fun onReady(action: Runnable)

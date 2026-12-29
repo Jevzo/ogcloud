@@ -10,6 +10,8 @@ import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.npc.Location
 import io.ogwars.cloud.domain.npc.Npc
+import io.ogwars.cloud.domain.npc.NpcAction
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NpcStore
@@ -23,6 +25,7 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import java.time.Instant
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
@@ -57,7 +60,7 @@ class InGameNpcEditsTest(
             eventually(WAIT) {
                 npcs.find(id) shouldBe null
                 // Audited right after each change, so wait for the entries too.
-                audit.about(admin.toString()).map { it.action to it.metadata } shouldContainExactlyInAnyOrder
+                audit.about(Person(admin.toString())).map { it.action to it.metadata } shouldContainExactlyInAnyOrder
                     listOf(
                         "POST $NPCS_PATH" to emptyMap(),
                         "PUT $NPCS_PATH/{id}" to mapOf("title" to "Shop → Shop 2"),
@@ -65,6 +68,20 @@ class InGameNpcEditsTest(
                     )
             }
         }
+    }
+
+    @Test
+    fun `an NPC whose click leads to a group that is gone can still be edited`() {
+        val gone = newGroup()
+        val id = UUID.randomUUID()
+        val click = NpcAction.Transfer(GroupId(gone), null)
+        npcs.create(Npc(id, GroupId(hub), Location("world", 0.5, 64.0, 0.5), "Shop", rightClick = click))
+        groups.softDelete(GroupId(gone), Instant.now())
+
+        publish(hub, id) { setUpdate(patch(id, "Closed")) }
+
+        runBlocking { eventually(WAIT) { npcs.find(id)?.value?.title shouldBe "Closed" } }
+        npcs.find(id)?.value?.rightClick shouldBe click
     }
 
     @Test

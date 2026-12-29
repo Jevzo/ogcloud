@@ -17,7 +17,11 @@ type endpoint struct {
 }
 
 func component(name string) endpoint {
-	return endpoint{namespace: namespace, labels: map[string]string{
+	return componentIn(namespace, name)
+}
+
+func componentIn(ns, name string) endpoint {
+	return endpoint{namespace: ns, labels: map[string]string{
 		"app.kubernetes.io/name": "ogcloud", "app.kubernetes.io/instance": "ogcloud", "app.kubernetes.io/component": name,
 	}}
 }
@@ -32,7 +36,8 @@ func pod(ns string, labels ...string) endpoint {
 
 var (
 	api             = component("api")
-	web             = component("web")
+	web             = componentIn(edgeNamespace, "web")
+	adminProxy      = componentIn(edgeNamespace, "admin-proxy")
 	backupJob       = component("backup")
 	bootstrapJob    = component("bootstrap")
 	controller      = component("controller")
@@ -73,11 +78,13 @@ func tcp(from, to endpoint, port int, allowed bool, why string) flow {
 
 func TestNetworkPoliciesAllowOnlyWhatEachWorkloadUses(t *testing.T) {
 	flows := []flow{
-		tcp(traefik, api, 8080, true, "Traefik serves the API (D-0108)"),
-		tcp(intruder, api, 8080, false, "nothing else reaches the API"),
 		tcp(traefik, web, 8080, true, "Traefik serves the dashboard (D-0214)"),
-		tcp(intruder, web, 8080, false, "nothing else reaches the dashboard"),
-		tcp(web, api, 8080, false, "the dashboard's server calls nothing; browsers call the API"),
+		tcp(intruder, web, 8080, false, "nothing else reaches the dashboard, which believes what Traefik says of visitors"),
+		tcp(web, api, 8080, true, "the dashboard's server passes the API's paths on (D-0376)"),
+		tcp(web, api, 8081, false, "the API's own port for probes and metrics is not for browsers (D-0190)"),
+		tcp(traefik, api, 8080, false, "Traefik reaches nothing in OgCloud's namespace (D-0376)"),
+		tcp(intruder, api, 8080, false, "nothing else reaches the API (D-0108)"),
+		tcp(web, postgresPod, 5432, false, "the dashboard's server reaches the API alone"),
 		tcp(web, internet, 443, false, "the dashboard's server calls nothing outside"),
 		tcp(backend, api, 8080, false, "game pods never reach the API"),
 		tcp(proxy, backend, 25565, true, "proxies forward players to backends"),
@@ -130,7 +137,7 @@ func TestNetworkPoliciesAllowOnlyWhatEachWorkloadUses(t *testing.T) {
 		tcp(bootstrapJob, infisicalPod, 8443, true, "bootstrap sets up Infisical"),
 		tcp(bootstrapJob, privateHost, 443, true, "bootstrap writes the root Secrets"),
 		tcp(intruder, infisicalPod, 8443, false, "Infisical is no one else's"),
-		tcp(traefik, infisicalPod, 8443, false, "without the internal Gateway nothing routes to Infisical"),
+		tcp(adminProxy, infisicalPod, 8443, false, "without the internal Gateway nothing routes to Infisical"),
 		tcp(intruder, controller, 9090, false, "only the gateway calls the controller"),
 		tcp(intruder, gateway, 9443, false, "only game pods hold gateway sessions"),
 		// Port 443 to anywhere stays open to the API server where its address is not known, as on minikube.
@@ -205,10 +212,17 @@ func TestThePlatformsOwnNamespacesDenyByDefault(t *testing.T) {
 		tcp(secretsOperator, api, 8080, false, "the Secrets Operator talks to Infisical alone"),
 		tcp(internet, traefik, 8443, true, "browsers reach the dashboard"),
 		tcp(internet, traefik, 8080, false, "Traefik's own API is nobody's"),
-		tcp(traefik, api, 8080, true, "Traefik serves the API"),
-		tcp(traefik, web, 8080, true, "Traefik serves the dashboard"),
-		tcp(traefik, infisicalPod, 8443, true, "the internal Gateway leads to Infisical"),
-		tcp(traefik, grafana, 3000, true, "the internal Gateway leads to Grafana"),
+		tcp(traefik, web, 8080, true, "Traefik serves the dashboard and what it passes on"),
+		tcp(traefik, api, 8080, false, "Traefik reaches nothing in OgCloud's namespace (D-0376)"),
+		tcp(traefik, adminProxy, 8080, true, "the internal Gateway leads to the admin UIs' proxy"),
+		tcp(intruder, adminProxy, 8080, false, "nothing else reaches the admin UIs' proxy"),
+		tcp(adminProxy, infisicalPod, 8443, true, "which passes Infisical on"),
+		tcp(adminProxy, grafana, 3000, true, "and Grafana"),
+		tcp(adminProxy, api, 8080, false, "but nothing of the API's"),
+		tcp(web, infisicalPod, 8443, false, "the public site has no way to Infisical"),
+		tcp(web, grafana, 3000, false, "nor to Grafana"),
+		tcp(traefik, infisicalPod, 8443, false, "Traefik itself reaches neither"),
+		tcp(traefik, grafana, 3000, false, "Traefik itself reaches neither"),
 		tcp(traefik, loki, 3100, false, "Loki takes any request, so only monitoring reaches it"),
 		tcp(traefik, internet, 443, false, "Traefik calls nothing outside"),
 		tcp(alloy, loki, 3100, true, "Alloy ships the logs"),
@@ -239,7 +253,7 @@ func TestThePlatformsOwnNamespacesDenyByDefault(t *testing.T) {
 	}
 	shared := render(t, hetznerValues, valuesFile(t, "networkPolicies: {platformNamespaces: false}\n"))
 	for _, policy := range shared.all("NetworkPolicy") {
-		if ns := str(policy, "metadata", "namespace"); ns != namespace && ns != "ogcloud-servers" {
+		if ns := str(policy, "metadata", "namespace"); ns != namespace && ns != serversNamespace && ns != edgeNamespace {
 			t.Errorf("a policy closes %s, which others use too", ns)
 		}
 	}

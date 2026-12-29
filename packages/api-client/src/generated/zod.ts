@@ -124,6 +124,116 @@ export const RoleDeleteResponse = zod.void()
 
 
 /**
+ * To end it at once, lift it.
+ * @summary Shorten a punishment
+ */
+export const PunishmentShortenParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PunishmentShortenBody = zod.object({
+  "endsAt": zod.iso.datetime({"offset":true})
+})
+
+export const PunishmentShortenResponse = zod.unknown()
+
+
+/**
+ * @summary Get a punishment template
+ */
+export const PunishmentTemplateGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PunishmentTemplateGetResponse = zod.unknown()
+
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a punishment template
+ */
+export const PunishmentTemplateUpdateParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const punishmentTemplateUpdateBodySettingsNameMin = 1;
+export const punishmentTemplateUpdateBodySettingsNameMax = 200;
+
+export const punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMin = 1;
+export const punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMax = 3155760000;
+
+
+
+export const PunishmentTemplateUpdateBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().min(punishmentTemplateUpdateBodySettingsNameMin).max(punishmentTemplateUpdateBodySettingsNameMax),
+  "kind": zod.enum(['MUTE', 'KICK', 'BAN']),
+  "message": zod.string().nullish().describe('An in-game text of its own; `null` shows the one of its kind'),
+  "steps": zod.array(zod.object({
+  "durationSeconds": zod.int().min(punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMin).max(punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMax).nullish().describe('`null` for one that never ends')
+})).describe('How long it lasts the first time, the second and so on; the last one repeats. Empty for a kick')
+}),
+  "version": zod.int()
+})
+
+export const PunishmentTemplateUpdateResponse = zod.unknown()
+
+
+/**
+ * What it was used for stays, with the text of its kind. Chat rules that punished by it only hold back.
+ * @summary Delete a punishment template
+ */
+export const PunishmentTemplateDeleteParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PunishmentTemplateDeleteResponse = zod.void()
+
+
+/**
+ * @summary Get a portal
+ */
+export const PortalGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PortalGetResponse = zod.unknown()
+
+
+/**
+ * Its place and shape change in game only, where it is made too. It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a portal
+ */
+export const PortalUpdateParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const portalUpdateBodySettingsNameRegExp = new RegExp('^[A-Za-z0-9_-]{1,32}$');
+
+
+export const PortalUpdateBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().regex(portalUpdateBodySettingsNameRegExp),
+  "targetGroupId": zod.string(),
+  "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish()
+}),
+  "version": zod.int()
+})
+
+export const PortalUpdateResponse = zod.unknown()
+
+
+/**
+ * @summary Delete a portal
+ */
+export const PortalDeleteParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PortalDeleteResponse = zod.void()
+
+
+/**
  * @summary Give a player a rank
  */
 export const RankSetParams = zod.object({
@@ -307,7 +417,9 @@ export const NetworkUpdateBody = zod.object({
   "tablistHeader": zod.string(),
   "tablistFooter": zod.string(),
   "maintenanceKickMessage": zod.string(),
-  "serverIcon": zod.string().nullish().describe('A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft\'s default icon')
+  "serverIcon": zod.string().nullish().describe('A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft\'s default icon'),
+  "timeZone": zod.string().describe('The zone of dates that players read, by its IANA name'),
+  "dateFormat": zod.enum(['YEAR_MONTH_DAY', 'DAY_MONTH_YEAR_DOTS', 'DAY_MONTH_YEAR_SLASHES', 'MONTH_DAY_YEAR']).describe('How dates look that players read')
 }),
   "version": zod.int()
 })
@@ -323,6 +435,39 @@ export const NetworkSetMaintenanceBody = zod.object({
 })
 
 export const NetworkSetMaintenanceResponse = zod.unknown()
+
+
+/**
+ * @summary Get the moderation settings
+ */
+export const ModerationSettingGetResponse = zod.unknown()
+
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the moderation settings
+ */
+export const moderationSettingUpdateBodySettingsMutedCommandsItemRegExp = new RegExp('^[a-z0-9_.:-]{1,64}$');
+export const moderationSettingUpdateBodySettingsReportReasonsItemMin = 1;
+export const moderationSettingUpdateBodySettingsReportReasonsItemMax = 70;
+
+export const moderationSettingUpdateBodySettingsReportReasonsMax = 30;
+
+
+
+export const ModerationSettingUpdateBody = zod.object({
+  "settings": zod.object({
+  "muteMessage": zod.string().describe('What a muted player reads whenever they try to write'),
+  "kickMessage": zod.string(),
+  "banMessage": zod.string().describe('What a banned player reads when they join'),
+  "permanentText": zod.string().describe('Stands for the end of a punishment that never ends'),
+  "mutedCommands": zod.array(zod.string().regex(moderationSettingUpdateBodySettingsMutedCommandsItemRegExp)).describe('Commands a muted player cannot use, without their slash, beside those every server has for talking'),
+  "reportReasons": zod.array(zod.string().min(moderationSettingUpdateBodySettingsReportReasonsItemMin).max(moderationSettingUpdateBodySettingsReportReasonsItemMax)).max(moderationSettingUpdateBodySettingsReportReasonsMax).describe('For what players can report each other, in the order they read them. Without any there is no `/report`')
+}),
+  "version": zod.int()
+})
+
+export const ModerationSettingUpdateResponse = zod.unknown()
 
 
 /**
@@ -491,6 +636,86 @@ export const TemplatePromoteResponse = zod.unknown()
 
 
 /**
+ * @summary Get a chat rule
+ */
+export const ChatRuleGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ChatRuleGetResponse = zod.unknown()
+
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a chat rule
+ */
+export const ChatRuleUpdateParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const chatRuleUpdateBodySettingsNameMin = 1;
+export const chatRuleUpdateBodySettingsNameMax = 70;
+
+export const chatRuleUpdateBodySettingsWordsItemMax = 32;
+
+
+export const chatRuleUpdateBodySettingsWordsItemRegExp = new RegExp('^\\*?[^*@!|$+]+\\*?$');
+export const chatRuleUpdateBodySettingsWordsMax = 500;
+
+export const chatRuleUpdateBodySettingsAllowedAddressesItemRegExp = new RegExp('^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$');
+export const chatRuleUpdateBodySettingsAllowedAddressesMax = 100;
+
+export const chatRuleUpdateBodySettingsRepeatSecondsMin = 1;
+export const chatRuleUpdateBodySettingsRepeatSecondsMax = 600;
+
+export const chatRuleUpdateBodySettingsCapitalPercentMin = 1;
+export const chatRuleUpdateBodySettingsCapitalPercentMax = 100;
+
+export const chatRuleUpdateBodySettingsCapitalLettersMin = 1;
+export const chatRuleUpdateBodySettingsCapitalLettersMax = 256;
+
+export const chatRuleUpdateBodySettingsPunishmentOneHitsMin = 1;
+export const chatRuleUpdateBodySettingsPunishmentOneHitsMax = 100;
+
+export const chatRuleUpdateBodySettingsPunishmentOneWithinMinutesMin = 1;
+export const chatRuleUpdateBodySettingsPunishmentOneWithinMinutesMax = 1440;
+
+
+
+export const ChatRuleUpdateBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().min(chatRuleUpdateBodySettingsNameMin).max(chatRuleUpdateBodySettingsNameMax),
+  "enabled": zod.boolean(),
+  "kind": zod.enum(['WORDS', 'LINKS', 'REPEATS', 'CAPITALS']),
+  "words": zod.array(zod.string().max(chatRuleUpdateBodySettingsWordsItemMax).regex(chatRuleUpdateBodySettingsWordsItemRegExp)).max(chatRuleUpdateBodySettingsWordsMax).describe('For `WORDS`: words or phrases, found also where their letters are drawn out, replaced by look-alikes or set apart. A `*` at the start or the end stands for anything'),
+  "allowedAddresses": zod.array(zod.string().regex(chatRuleUpdateBodySettingsAllowedAddressesItemRegExp)).max(chatRuleUpdateBodySettingsAllowedAddressesMax).describe('For `LINKS`: addresses that may be written, with whatever is below them'),
+  "repeatSeconds": zod.int().min(chatRuleUpdateBodySettingsRepeatSecondsMin).max(chatRuleUpdateBodySettingsRepeatSecondsMax).nullish().describe('For `REPEATS`: how long a player may not say the same again on a server'),
+  "capitalPercent": zod.int().min(chatRuleUpdateBodySettingsCapitalPercentMin).max(chatRuleUpdateBodySettingsCapitalPercentMax).nullish().describe('For `CAPITALS`: from which share of the letters on, in percent'),
+  "capitalLetters": zod.int().min(chatRuleUpdateBodySettingsCapitalLettersMin).max(chatRuleUpdateBodySettingsCapitalLettersMax).nullish().describe('For `CAPITALS`: messages with fewer letters pass'),
+  "punishment": zod.union([zod.object({
+  "templateId": zod.uuid(),
+  "hits": zod.int().min(chatRuleUpdateBodySettingsPunishmentOneHitsMin).max(chatRuleUpdateBodySettingsPunishmentOneHitsMax).describe('After how many messages'),
+  "withinMinutes": zod.int().min(chatRuleUpdateBodySettingsPunishmentOneWithinMinutesMin).max(chatRuleUpdateBodySettingsPunishmentOneWithinMinutesMax).describe('Within how long they count')
+}),zod.null()]).optional().describe('What whoever keeps trying gets; `null` only holds the messages back')
+}),
+  "version": zod.int()
+})
+
+export const ChatRuleUpdateResponse = zod.unknown()
+
+
+/**
+ * Its cases and punishments stay.
+ * @summary Delete a chat rule
+ */
+export const ChatRuleDeleteParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ChatRuleDeleteResponse = zod.void()
+
+
+/**
  * @summary List the dashboard users
  */
 export const UserListQueryParams = zod.object({
@@ -530,7 +755,7 @@ export const UserCreateResponse = zod.void()
  */
 export const TextPreviewBody = zod.object({
   "text": zod.string(),
-  "field": zod.enum(['CHAT_PREFIX', 'CHAT_SUFFIX', 'TAB_PREFIX', 'NAME_FORMAT', 'MOTD', 'MAINTENANCE_MOTD', 'MAINTENANCE_VERSION_NAME', 'TABLIST_HEADER', 'TABLIST_FOOTER', 'MAINTENANCE_KICK_MESSAGE', 'KICK_MESSAGE', 'NPC_TITLE', 'NPC_SUBTITLE']),
+  "field": zod.enum(['CHAT_PREFIX', 'CHAT_SUFFIX', 'TAB_PREFIX', 'NAME_FORMAT', 'MOTD', 'MAINTENANCE_MOTD', 'MAINTENANCE_VERSION_NAME', 'TABLIST_HEADER', 'TABLIST_FOOTER', 'MAINTENANCE_KICK_MESSAGE', 'KICK_MESSAGE', 'MUTE_MESSAGE', 'PUNISHMENT_KICK_MESSAGE', 'BAN_MESSAGE', 'PERMANENT_TEXT', 'NPC_TITLE', 'NPC_SUBTITLE']),
   "values": zod.record(zod.string(), zod.string()).nullish()
 })
 
@@ -681,6 +906,37 @@ export const RoleCreateResponse = zod.void()
 
 
 /**
+ * @summary List the punishment templates
+ */
+export const PunishmentTemplateListResponse = zod.unknown()
+
+
+/**
+ * @summary Create a punishment template
+ */
+export const punishmentTemplateCreateBodySettingsNameMin = 1;
+export const punishmentTemplateCreateBodySettingsNameMax = 200;
+
+export const punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMin = 1;
+export const punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMax = 3155760000;
+
+
+
+export const PunishmentTemplateCreateBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().min(punishmentTemplateCreateBodySettingsNameMin).max(punishmentTemplateCreateBodySettingsNameMax),
+  "kind": zod.enum(['MUTE', 'KICK', 'BAN']),
+  "message": zod.string().nullish().describe('An in-game text of its own; `null` shows the one of its kind'),
+  "steps": zod.array(zod.object({
+  "durationSeconds": zod.int().min(punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMin).max(punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMax).nullish().describe('`null` for one that never ends')
+})).describe('How long it lasts the first time, the second and so on; the last one repeats. Empty for a kick')
+})
+})
+
+export const PunishmentTemplateCreateResponse = zod.void()
+
+
+/**
  * Only owners can do this to an owner.
  * @summary Erase a user
  */
@@ -703,7 +959,7 @@ export const PrivacyErasePlayerResponse = zod.void()
 
 
 /**
- * @summary Move or kick a player
+ * @summary Move a player
  */
 export const PlayerTransferParams = zod.object({
   "uuid": zod.uuid()
@@ -712,11 +968,82 @@ export const PlayerTransferParams = zod.object({
 export const PlayerTransferBody = zod.object({
   "serverId": zod.uuid().nullish(),
   "groupId": zod.string().nullish(),
-  "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish().describe('How a server of the group is picked; the network\'s own way when it is left out'),
-  "kickMessage": zod.string().nullish().describe('Disconnects them with this in-game text instead of moving them')
-}).describe('Exactly one of `serverId`, `groupId` and `kickMessage`.')
+  "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish().describe('How a server of the group is picked; the network\'s own way when it is left out')
+}).describe('Exactly one of `serverId` and `groupId`.')
 
 export const PlayerTransferResponse = zod.void()
+
+
+/**
+ * It needs the permission for its kind. A reason of your own needs `punishments:custom` too, and a player whose rank protects them `punishments:override`. Only somebody online can be kicked.
+ * @summary Mute, kick or ban a player
+ */
+export const PunishmentCreateParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const punishmentCreateBodyCustomOneReasonMin = 1;
+export const punishmentCreateBodyCustomOneReasonMax = 200;
+
+export const punishmentCreateBodyCustomOneDurationSecondsMin = 1;
+export const punishmentCreateBodyCustomOneDurationSecondsMax = 3155760000;
+
+
+
+export const PunishmentCreateBody = zod.object({
+  "templateId": zod.uuid().nullish().describe('It knows the reason, and the length from how often the player had it before'),
+  "custom": zod.union([zod.object({
+  "kind": zod.enum(['MUTE', 'KICK', 'BAN']),
+  "reason": zod.string().min(punishmentCreateBodyCustomOneReasonMin).max(punishmentCreateBodyCustomOneReasonMax).describe('What the player reads'),
+  "durationSeconds": zod.int().min(punishmentCreateBodyCustomOneDurationSecondsMin).max(punishmentCreateBodyCustomOneDurationSecondsMax).nullish().describe('`null` or left out for one that never ends, and for a kick')
+}),zod.null()]).optional()
+}).describe('Exactly one of `templateId` and `custom`.')
+
+export const PunishmentCreateResponse = zod.void()
+
+
+/**
+ * @summary End a player's mutes or bans
+ */
+export const PunishmentLiftParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const PunishmentLiftBody = zod.object({
+  "kind": zod.enum(['MUTE', 'BAN']).describe('Every running one of this kind ends')
+})
+
+export const PunishmentLiftResponse = zod.void()
+
+
+/**
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
+ * @summary List the notes about a player
+ */
+export const NoteListParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const NoteListResponse = zod.unknown()
+
+
+/**
+ * @summary Write a note about a player
+ */
+export const NoteCreateParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const noteCreateBodyTextMin = 1;
+export const noteCreateBodyTextMax = 2000;
+
+
+
+export const NoteCreateBody = zod.object({
+  "text": zod.string().min(noteCreateBodyTextMin).max(noteCreateBodyTextMax)
+})
+
+export const NoteCreateResponse = zod.void()
 
 
 /**
@@ -1114,6 +1441,237 @@ export const CommandRunResponse = zod.void()
 
 
 /**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export const ChatRuleListResponse = zod.unknown()
+
+
+/**
+ * @summary Create a chat rule
+ */
+export const chatRuleCreateBodySettingsNameMin = 1;
+export const chatRuleCreateBodySettingsNameMax = 70;
+
+export const chatRuleCreateBodySettingsWordsItemMax = 32;
+
+
+export const chatRuleCreateBodySettingsWordsItemRegExp = new RegExp('^\\*?[^*@!|$+]+\\*?$');
+export const chatRuleCreateBodySettingsWordsMax = 500;
+
+export const chatRuleCreateBodySettingsAllowedAddressesItemRegExp = new RegExp('^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$');
+export const chatRuleCreateBodySettingsAllowedAddressesMax = 100;
+
+export const chatRuleCreateBodySettingsRepeatSecondsMin = 1;
+export const chatRuleCreateBodySettingsRepeatSecondsMax = 600;
+
+export const chatRuleCreateBodySettingsCapitalPercentMin = 1;
+export const chatRuleCreateBodySettingsCapitalPercentMax = 100;
+
+export const chatRuleCreateBodySettingsCapitalLettersMin = 1;
+export const chatRuleCreateBodySettingsCapitalLettersMax = 256;
+
+export const chatRuleCreateBodySettingsPunishmentOneHitsMin = 1;
+export const chatRuleCreateBodySettingsPunishmentOneHitsMax = 100;
+
+export const chatRuleCreateBodySettingsPunishmentOneWithinMinutesMin = 1;
+export const chatRuleCreateBodySettingsPunishmentOneWithinMinutesMax = 1440;
+
+
+
+export const ChatRuleCreateBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().min(chatRuleCreateBodySettingsNameMin).max(chatRuleCreateBodySettingsNameMax),
+  "enabled": zod.boolean(),
+  "kind": zod.enum(['WORDS', 'LINKS', 'REPEATS', 'CAPITALS']),
+  "words": zod.array(zod.string().max(chatRuleCreateBodySettingsWordsItemMax).regex(chatRuleCreateBodySettingsWordsItemRegExp)).max(chatRuleCreateBodySettingsWordsMax).describe('For `WORDS`: words or phrases, found also where their letters are drawn out, replaced by look-alikes or set apart. A `*` at the start or the end stands for anything'),
+  "allowedAddresses": zod.array(zod.string().regex(chatRuleCreateBodySettingsAllowedAddressesItemRegExp)).max(chatRuleCreateBodySettingsAllowedAddressesMax).describe('For `LINKS`: addresses that may be written, with whatever is below them'),
+  "repeatSeconds": zod.int().min(chatRuleCreateBodySettingsRepeatSecondsMin).max(chatRuleCreateBodySettingsRepeatSecondsMax).nullish().describe('For `REPEATS`: how long a player may not say the same again on a server'),
+  "capitalPercent": zod.int().min(chatRuleCreateBodySettingsCapitalPercentMin).max(chatRuleCreateBodySettingsCapitalPercentMax).nullish().describe('For `CAPITALS`: from which share of the letters on, in percent'),
+  "capitalLetters": zod.int().min(chatRuleCreateBodySettingsCapitalLettersMin).max(chatRuleCreateBodySettingsCapitalLettersMax).nullish().describe('For `CAPITALS`: messages with fewer letters pass'),
+  "punishment": zod.union([zod.object({
+  "templateId": zod.uuid(),
+  "hits": zod.int().min(chatRuleCreateBodySettingsPunishmentOneHitsMin).max(chatRuleCreateBodySettingsPunishmentOneHitsMax).describe('After how many messages'),
+  "withinMinutes": zod.int().min(chatRuleCreateBodySettingsPunishmentOneWithinMinutesMin).max(chatRuleCreateBodySettingsPunishmentOneWithinMinutesMax).describe('Within how long they count')
+}),zod.null()]).optional().describe('What whoever keeps trying gets; `null` only holds the messages back')
+})
+})
+
+export const ChatRuleCreateResponse = zod.void()
+
+
+/**
+ * The rule need not be saved, and its name and punishment do not matter.
+ * @summary Try a message on a chat rule
+ */
+export const chatRuleAttemptBodySettingsNameMin = 1;
+export const chatRuleAttemptBodySettingsNameMax = 70;
+
+export const chatRuleAttemptBodySettingsWordsItemMax = 32;
+
+
+export const chatRuleAttemptBodySettingsWordsItemRegExp = new RegExp('^\\*?[^*@!|$+]+\\*?$');
+export const chatRuleAttemptBodySettingsWordsMax = 500;
+
+export const chatRuleAttemptBodySettingsAllowedAddressesItemRegExp = new RegExp('^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$');
+export const chatRuleAttemptBodySettingsAllowedAddressesMax = 100;
+
+export const chatRuleAttemptBodySettingsRepeatSecondsMin = 1;
+export const chatRuleAttemptBodySettingsRepeatSecondsMax = 600;
+
+export const chatRuleAttemptBodySettingsCapitalPercentMin = 1;
+export const chatRuleAttemptBodySettingsCapitalPercentMax = 100;
+
+export const chatRuleAttemptBodySettingsCapitalLettersMin = 1;
+export const chatRuleAttemptBodySettingsCapitalLettersMax = 256;
+
+export const chatRuleAttemptBodySettingsPunishmentOneHitsMin = 1;
+export const chatRuleAttemptBodySettingsPunishmentOneHitsMax = 100;
+
+export const chatRuleAttemptBodySettingsPunishmentOneWithinMinutesMin = 1;
+export const chatRuleAttemptBodySettingsPunishmentOneWithinMinutesMax = 1440;
+
+export const chatRuleAttemptBodyTextMax = 1024;
+
+
+
+export const ChatRuleAttemptBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().min(chatRuleAttemptBodySettingsNameMin).max(chatRuleAttemptBodySettingsNameMax),
+  "enabled": zod.boolean(),
+  "kind": zod.enum(['WORDS', 'LINKS', 'REPEATS', 'CAPITALS']),
+  "words": zod.array(zod.string().max(chatRuleAttemptBodySettingsWordsItemMax).regex(chatRuleAttemptBodySettingsWordsItemRegExp)).max(chatRuleAttemptBodySettingsWordsMax).describe('For `WORDS`: words or phrases, found also where their letters are drawn out, replaced by look-alikes or set apart. A `*` at the start or the end stands for anything'),
+  "allowedAddresses": zod.array(zod.string().regex(chatRuleAttemptBodySettingsAllowedAddressesItemRegExp)).max(chatRuleAttemptBodySettingsAllowedAddressesMax).describe('For `LINKS`: addresses that may be written, with whatever is below them'),
+  "repeatSeconds": zod.int().min(chatRuleAttemptBodySettingsRepeatSecondsMin).max(chatRuleAttemptBodySettingsRepeatSecondsMax).nullish().describe('For `REPEATS`: how long a player may not say the same again on a server'),
+  "capitalPercent": zod.int().min(chatRuleAttemptBodySettingsCapitalPercentMin).max(chatRuleAttemptBodySettingsCapitalPercentMax).nullish().describe('For `CAPITALS`: from which share of the letters on, in percent'),
+  "capitalLetters": zod.int().min(chatRuleAttemptBodySettingsCapitalLettersMin).max(chatRuleAttemptBodySettingsCapitalLettersMax).nullish().describe('For `CAPITALS`: messages with fewer letters pass'),
+  "punishment": zod.union([zod.object({
+  "templateId": zod.uuid(),
+  "hits": zod.int().min(chatRuleAttemptBodySettingsPunishmentOneHitsMin).max(chatRuleAttemptBodySettingsPunishmentOneHitsMax).describe('After how many messages'),
+  "withinMinutes": zod.int().min(chatRuleAttemptBodySettingsPunishmentOneWithinMinutesMin).max(chatRuleAttemptBodySettingsPunishmentOneWithinMinutesMax).describe('Within how long they count')
+}),zod.null()]).optional().describe('What whoever keeps trying gets; `null` only holds the messages back')
+}),
+  "text": zod.string().max(chatRuleAttemptBodyTextMax)
+})
+
+export const ChatRuleAttemptResponse = zod.unknown()
+
+
+/**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Take a case
+ */
+export const CaseTakeParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseTakeResponse = zod.unknown()
+
+
+/**
+ * Somebody else can take it then. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Give a case back
+ */
+export const CaseReleaseParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseReleaseResponse = zod.unknown()
+
+
+/**
+ * Takes the caller's linked Minecraft account, which has to be on the network and needs the rank permission `ogcloud.mod.vanish`, to the player's server and beside them. Only the team sees it from then on, until it shows itself again with `/ogcloud vanish`.
+ * @summary Join the player a case is about
+ */
+export const CaseJoinParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseJoinResponse = zod.void()
+
+
+/**
+ * The body is the file itself: PNG, JPEG, WebP, MP4 or WebM, whatever its name says.
+ * @summary Add a picture or a video to a case
+ */
+export const CaseAddFileParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const caseAddFileQueryNameMin = 1;
+export const caseAddFileQueryNameMax = 200;
+
+
+
+export const CaseAddFileQueryParams = zod.object({
+  "name": zod.string().min(caseAddFileQueryNameMin).max(caseAddFileQueryNameMax)
+})
+
+export const CaseAddFileResponse = zod.void()
+
+
+/**
+ * It opens each of them at `/api/v1/case-files/{id}`, for an hour.
+ * @summary Get a ticket for a case's files
+ */
+export const CaseFileTicketParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseFileTicketResponse = zod.unknown()
+
+
+/**
+ * Only the team reads it.
+ * @summary Write a comment on a case
+ */
+export const CaseCommentParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const caseCommentBodyTextMin = 1;
+export const caseCommentBodyTextMax = 2000;
+
+
+
+export const CaseCommentBody = zod.object({
+  "text": zod.string().min(caseCommentBodyTextMin).max(caseCommentBodyTextMax)
+})
+
+export const CaseCommentResponse = zod.void()
+
+
+/**
+ * Whoever reported the player hears that it was dealt with, or that nothing was found. A later report opens a new case. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Close a case
+ */
+export const CaseCloseParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseCloseBody = zod.object({
+  "outcome": zod.enum(['PUNISHED', 'HANDLED', 'NOTHING_FOUND'])
+})
+
+export const CaseCloseResponse = zod.unknown()
+
+
+/**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Hand a case to somebody else
+ */
+export const CaseAssignParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseAssignBody = zod.object({
+  "assignee": zod.string().describe('One of `assignees`, as the audit log names people, e.g. `user:0192…`')
+})
+
+export const CaseAssignResponse = zod.unknown()
+
+
+/**
  * @summary Get what the sign-in pages show
  */
 export const LoginStateResponse = zod.object({
@@ -1180,6 +1738,32 @@ export const RolePermissionsResponse = zod.unknown()
 
 
 /**
+ * The newest first.
+ * @summary List the punishments
+ */
+export const PunishmentListQueryParams = zod.object({
+  "playerUuid": zod.uuid().optional(),
+  "name": zod.string().optional().describe('How the player\'s name begins'),
+  "kind": zod.enum(['MUTE', 'KICK', 'BAN']).optional(),
+  "running": zod.boolean().optional().describe('`true` for those that still run, `false` for those that are over'),
+  "cursor": zod.string().optional(),
+  "limit": zod.int().optional()
+})
+
+export const PunishmentListResponse = zod.unknown()
+
+
+/**
+ * @summary Get a punishment
+ */
+export const PunishmentGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PunishmentGetResponse = zod.unknown()
+
+
+/**
  * @summary Export what is stored about a user
  */
 export const PrivacyExportUserParams = zod.object({
@@ -1197,6 +1781,16 @@ export const PrivacyExportPlayerParams = zod.object({
 })
 
 export const PrivacyExportPlayerResponse = zod.unknown()
+
+
+/**
+ * @summary List the portals
+ */
+export const PortalListQueryParams = zod.object({
+  "groupId": zod.string().optional()
+})
+
+export const PortalListResponse = zod.unknown()
 
 
 /**
@@ -1220,6 +1814,28 @@ export const PlayerGetParams = zod.object({
 })
 
 export const PlayerGetResponse = zod.unknown()
+
+
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
+ * @summary List who joined from the same address as a player
+ */
+export const SecondAccountListParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const SecondAccountListResponse = zod.unknown()
+
+
+/**
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export const PunishmentChoicesParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const PunishmentChoicesResponse = zod.unknown()
 
 
 /**
@@ -1282,6 +1898,7 @@ export const LogScalingResponse = zod.unknown()
 
 
 /**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
  * @summary List who changed what
  */
 export const LogAuditQueryParams = zod.object({
@@ -1329,7 +1946,7 @@ export const GroupDeletedResponse = zod.unknown()
 
 
 /**
- * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
+ * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling`, `alert` or `case`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
  * @summary Listen to what happens
  */
 export const EventStreamQueryParams = zod.object({
@@ -1337,6 +1954,81 @@ export const EventStreamQueryParams = zod.object({
 })
 
 export const EventStreamResponse = zod.unknown()
+
+
+/**
+ * What players reported, the newest first. One about the caller's own player is left out.
+ * @summary List the cases
+ */
+export const CaseListQueryParams = zod.object({
+  "state": zod.array(zod.enum(['OPEN', 'TAKEN', 'CLOSED'])).optional().describe('Every state when left out'),
+  "playerUuid": zod.uuid().optional(),
+  "name": zod.string().optional().describe('How the reported player\'s name begins'),
+  "mine": zod.boolean().optional().describe('`true` for those the caller works on'),
+  "cursor": zod.string().optional(),
+  "limit": zod.int().optional()
+})
+
+export const CaseListResponse = zod.unknown()
+
+
+/**
+ * @summary Get a case with its reports, chat, comments and files
+ */
+export const CaseGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseGetResponse = zod.unknown()
+
+
+/**
+ * Its reports, chat, comments and files go with it; what the player got for it stays.
+ * @summary Delete a case
+ */
+export const CaseDeleteParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseDeleteResponse = zod.void()
+
+
+/**
+ * Dashboard users with `moderation:write`, and players online with `ogcloud.mod.reports`.
+ * @summary List who can be given a case
+ */
+export const CaseAssigneesParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseAssigneesResponse = zod.unknown()
+
+
+/**
+ * @summary Count the cases that wait
+ */
+export const caseCountsQueryBackgroundDefault = false;
+
+export const CaseCountsQueryParams = zod.object({
+  "background": zod.boolean().default(caseCountsQueryBackgroundDefault).describe('`true` when nobody looks at the answer: the caller then does not count as around')
+})
+
+export const CaseCountsResponse = zod.unknown()
+
+
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export const CaseFileGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseFileGetQueryParams = zod.object({
+  "ticket": zod.string()
+})
+
+export const CaseFileGetResponse = zod.unknown()
 
 
 /**
@@ -1362,6 +2054,18 @@ export const UserRevokeLoginsResponse = zod.void()
 
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a note about a player
+ */
+export const NoteDeleteParams = zod.object({
+  "uuid": zod.uuid(),
+  "id": zod.uuid()
+})
+
+export const NoteDeleteResponse = zod.void()
+
+
+/**
  * @summary Sign a device out
  */
 export const MeRevokeLoginParams = zod.object({
@@ -1381,3 +2085,27 @@ export const TemplateDeleteParams = zod.object({
 })
 
 export const TemplateDeleteResponse = zod.void()
+
+
+/**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a file of a case
+ */
+export const CaseDeleteFileParams = zod.object({
+  "id": zod.uuid(),
+  "file": zod.uuid()
+})
+
+export const CaseDeleteFileResponse = zod.void()
+
+
+/**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a comment on a case
+ */
+export const CaseDeleteCommentParams = zod.object({
+  "id": zod.uuid(),
+  "comment": zod.uuid()
+})
+
+export const CaseDeleteCommentResponse = zod.void()

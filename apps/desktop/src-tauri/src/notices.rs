@@ -7,6 +7,7 @@ use tokio::time::Instant;
 use url::Url;
 
 use crate::{
+    allowance::{Allowance, Allowances},
     choice::PROBLEMS_PAGE,
     contract::AlertEvent,
     watch::{News, Standing},
@@ -24,6 +25,7 @@ pub struct Wishes {
     pub on: bool,
     pub alerts: bool,
     pub failed_jobs: bool,
+    pub reports: bool,
     pub connection: bool,
     pub downloads: bool,
 }
@@ -35,6 +37,7 @@ pub enum Wish {
     On,
     Alerts,
     FailedJobs,
+    Reports,
     Connection,
     Downloads,
 }
@@ -45,6 +48,7 @@ impl Default for Wishes {
             on: true,
             alerts: true,
             failed_jobs: true,
+            reports: true,
             connection: true,
             downloads: true,
         }
@@ -58,6 +62,7 @@ impl Wishes {
             Wish::On => &mut self.on,
             Wish::Alerts => &mut self.alerts,
             Wish::FailedJobs => &mut self.failed_jobs,
+            Wish::Reports => &mut self.reports,
             Wish::Connection => &mut self.connection,
             Wish::Downloads => &mut self.downloads,
         };
@@ -69,6 +74,7 @@ impl Wishes {
             && match notice {
                 Notice::Alert(_) | Notice::Problem(_) => self.alerts,
                 Notice::JobFailed(_) => self.failed_jobs,
+                Notice::Reports(_) => self.reports,
                 Notice::Lost | Notice::Back | Notice::SignedOut => self.connection,
                 Notice::Downloaded(_) | Notice::DownloadFailed(_) => self.downloads,
             }
@@ -81,6 +87,8 @@ pub enum Notice {
     /// Something keeps the platform itself from working, by its kind.
     Problem(String),
     JobFailed(String),
+    /// Players reported somebody, and this many cases wait now.
+    Reports(i32),
     Lost,
     Back,
     /// Nobody watches the network any more until somebody signs in.
@@ -91,9 +99,13 @@ pub enum Notice {
 }
 
 impl Notice {
-    /// Whether a network can send as many as it likes. The others are told once and must not get lost among them.
-    pub fn may_come_in_masses(&self) -> bool {
-        !matches!(self, Self::Lost | Self::Back | Self::SignedOut)
+    /// How many of its kind a network may bring. Those without a limit are told once and must not get lost.
+    pub fn allowance<'a>(&self, all: &'a Allowances) -> Option<&'a Allowance> {
+        match self {
+            Self::Lost | Self::Back | Self::SignedOut => None,
+            Self::Reports(_) => Some(&all.reports),
+            _ => Some(&all.notices),
+        }
     }
 
     /// The dashboard's page it is about; without one, its window opens where it is.
@@ -105,6 +117,7 @@ impl Notice {
             }
             Self::Alert(_) | Self::Problem(_) => Some(PROBLEMS_PAGE.to_owned()),
             Self::JobFailed(_) => Some("/activity?section=jobs".to_owned()),
+            Self::Reports(_) => Some("/cases".to_owned()),
             Self::Lost
             | Self::Back
             | Self::SignedOut
@@ -132,6 +145,8 @@ pub struct Reporter {
     watching: bool,
     /// Those told already or there from the start, which the tray shows.
     problems: Option<Vec<String>>,
+    /// How many waited when they were last counted.
+    cases: Option<i32>,
 }
 
 struct Loss {
@@ -144,6 +159,13 @@ impl Reporter {
         match news {
             News::Alert(alert) => vec![Notice::Alert(alert.clone())],
             News::JobFailed(message) => vec![Notice::JobFailed(message.clone())],
+            News::Cases(waiting) => {
+                let known = self.cases.replace(*waiting);
+                let more = known.is_some_and(|known| known < *waiting);
+                more.then_some(Notice::Reports(*waiting))
+                    .into_iter()
+                    .collect()
+            }
             News::Standing(standing) => self.look_at(standing, now),
         }
     }
@@ -153,6 +175,8 @@ impl Reporter {
             Standing::Connecting => Vec::new(),
             Standing::SignedOut => {
                 self.lost = None;
+                // Whoever signs in next may see others.
+                self.cases = None;
                 match std::mem::take(&mut self.watching) {
                     true => vec![Notice::SignedOut],
                     false => Vec::new(),
@@ -261,6 +285,21 @@ mod tests {
     }
 
     #[test]
+    fn cases_are_told_when_more_wait_than_before() {
+        let mut reporter = Reporter::default();
+        let now = Instant::now();
+        let mut told = |waiting| reporter.hear(&News::Cases(waiting), now);
+        assert_eq!(told(2), []);
+        assert_eq!(told(3), [Notice::Reports(3)]);
+        assert_eq!(told(3), []);
+        assert_eq!(told(1), []);
+        assert_eq!(told(2), [Notice::Reports(2)]);
+
+        reporter.hear(&News::Standing(Standing::SignedOut), now);
+        assert_eq!(reporter.hear(&News::Cases(5), now), []);
+    }
+
+    #[test]
     fn an_ended_login_is_told_once_and_only_where_one_was() {
         let mut reporter = Reporter::default();
         let now = Instant::now();
@@ -291,6 +330,7 @@ mod tests {
                 Notice::JobFailed(String::new()),
                 Some("/activity?section=jobs"),
             ),
+            (Notice::Reports(1), Some("/cases")),
             (Notice::Lost, None),
         ] {
             assert_eq!(notice.page().as_deref(), page, "{notice:?}");

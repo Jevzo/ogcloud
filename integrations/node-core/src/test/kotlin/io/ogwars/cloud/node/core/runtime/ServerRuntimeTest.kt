@@ -1,22 +1,32 @@
 package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.NodeErrors
+import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.SaveHold
+import io.ogwars.cloud.contracts.events.v1.ChatRulesUpdated
+import io.ogwars.cloud.contracts.events.v1.HiddenArrival
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
+import io.ogwars.cloud.contracts.events.v1.PortalsUpdated
+import io.ogwars.cloud.contracts.events.v1.TransferRequested
+import io.ogwars.cloud.contracts.node.v1.ChatRule
 import io.ogwars.cloud.contracts.node.v1.Delivery
 import io.ogwars.cloud.contracts.node.v1.LiveChannelDelivery
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
+import io.ogwars.cloud.contracts.node.v1.PlayerLocation
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.ServerCommandResult
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
+import io.ogwars.cloud.contracts.node.v1.WordCheck
+import io.ogwars.cloud.node.core.forwarding.ForwardedLogin
 import io.ogwars.cloud.node.core.query.FakeQueries
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.ogwars.cloud.sdk.GameState
 import io.ogwars.cloud.sdk.GroupType
 import io.ogwars.cloud.sdk.LiveMessage
@@ -33,6 +43,7 @@ import io.mockk.verify
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.CompletionException
 import java.util.function.Consumer
@@ -58,6 +69,25 @@ class ServerRuntimeTest {
         ) { listener -> FakeSession(listener).also { session = it } }
     private val api = runtime.api
     private val steve = UUID.randomUUID()
+
+    @Test
+    fun `chat rules are loaded on every Welcome and change, and the gateway hears of what one held back`() {
+        val rule = ChatRule.newBuilder().setRuleId("r-1").setPunishes(true)
+        queries.chatRules += rule.setWords(WordCheck.newBuilder().addWords("idiot")).build()
+        runtime.writing.said(steve, "idiot") shouldBe null
+
+        session.listener.welcomed(Welcome.getDefaultInstance())
+        (runtime.writing.said(steve, "idiot") != null) shouldBe true
+        session.sent
+            .single { it.hasHeldMessage() }
+            .heldMessage.ruleId shouldBe "r-1"
+
+        queries.chatRules.clear()
+        session.listener.broadcast(
+            NodeBroadcast.newBuilder().setChatRules(ChatRulesUpdated.getDefaultInstance()).build(),
+        )
+        runtime.writing.said(steve, "idiot") shouldBe null
+    }
 
     @Test
     fun `a stopping server lets go of its worlds`(
@@ -99,6 +129,7 @@ class ServerRuntimeTest {
 
     @Test
     fun `heartbeats report the platform's numbers`() {
+        platform.players += List(3) { OnlinePlayer(UUID.randomUUID(), "p$it", "s-1") }
         scheduler.runAll()
 
         val heartbeat = session.sent.last { it.hasHeartbeat() }.heartbeat
@@ -132,6 +163,26 @@ class ServerRuntimeTest {
             .cause
             .shouldBeInstanceOf<OgCloudException>()
             .message shouldBe messages.text(Message.ERROR_NOT_PERMITTED).toPlain()
+    }
+
+    @Test
+    fun `plugins find players, but nobody who hides`() {
+        val seen =
+            PlayerLocation
+                .newBuilder()
+                .setPlayerUuid(steve.toString())
+                .setPlayerName("Steve")
+                .setServerId("s-2")
+        queries.players += seen.build()
+        api
+            .findPlayer(steve)
+            .join()
+            .map { it.serverId }
+            .get() shouldBe Optional.of("s-2")
+
+        queries.players[0] = seen.setHidden(true).build()
+
+        listOf(api.findPlayer(steve), api.findPlayer("Steve")).map { it.join() } shouldBe List(2) { Optional.empty() }
     }
 
     @Test
@@ -257,18 +308,121 @@ class ServerRuntimeTest {
         platform.rankChanges shouldContainExactly listOf(setOf(steve), setOf(steve))
     }
 
-    @Test
-    fun `every Welcome lets the platform reload what the gateway does not replay, such as NPCs`() {
-        session.listener.welcomed(Welcome.getDefaultInstance())
+    private fun arrives(
+        player: UUID,
+        hidden: HiddenLogin?,
+    ) = runtime.arriving(ForwardedLogin("host", "203.0.113.7", player, "[]", hidden))
 
-        platform.welcomes shouldBe 2
+    @Test
+    fun `a hidden moderator comes onto a full server, counts nowhere and stands beside whom they came for`() {
+        val moderator = UUID.randomUUID()
+        platform.players += List(50) { OnlinePlayer(UUID.randomUUID(), "p$it", "s-1") }
+        platform.players += OnlinePlayer(steve, "Steve", "s-1")
+        arrives(moderator, HiddenLogin(3, steve))
+
+        runtime.admitsPastLimit(moderator) shouldBe true
+        platform.players += OnlinePlayer(moderator, "Rita", "s-1")
+        runtime.joined(moderator)
+        runtime.joined(moderator)
+        scheduler.runAll()
+
+        platform.besides shouldContainExactly listOf(moderator to steve)
+        session.sent
+            .last { it.hasHeartbeat() }
+            .heartbeat.players shouldBe 51
+
+        // Their place is still free, but not two of them.
+        val late = UUID.randomUUID()
+        runtime.admitsPastLimit(late) shouldBe false
+        platform.players.removeAll(platform.players.take(2))
+        runtime.admitsPastLimit(late) shouldBe true
     }
 
     @Test
-    fun `NPC updates reach the platform`() {
-        session.listener.broadcast(NodeBroadcast.newBuilder().setNpc(NpcUpdated.newBuilder().setNpcId("n-1")).build())
+    fun `a moderator who hid here is still hidden as the server says goodbye`() {
+        val nodes = listOf(PermissionNodes.MOD_VANISH)
+        queries.permissionGroups["team"] =
+            PermissionGroup
+                .newBuilder()
+                .setPermissionGroupId("team")
+                .addAllPermissions(nodes)
+                .build()
+        queries.profiles[steve] = profile("team", 2).toBuilder().setHidden(true).build()
+        runtime.joined(steve).join()
 
-        platform.npcUpdates.map { it.npcId } shouldContainExactly listOf("n-1")
+        runtime.left(steve)
+
+        runtime.permissions.rank(steve) shouldBe null
+        runtime.visibility.isHidden(steve) shouldBe true
+    }
+
+    @Test
+    fun `players without a mark are bound by the limit, and a later login without one shows them again`() {
+        arrives(steve, HiddenLogin(3))
+        runtime.visibility.isHidden(steve) shouldBe true
+        arrives(steve, null)
+
+        runtime.visibility.isHidden(steve) shouldBe false
+        runtime.admitsPastLimit(steve) shouldBe false
+    }
+
+    @Test
+    fun `a moderator who is here already hides first, then goes beside the player`() {
+        val moderator = UUID.randomUUID()
+        platform.players += OnlinePlayer(moderator, "Rita", "s-1")
+        val arrival = HiddenArrival.newBuilder().setBesidePlayerUuid(steve.toString()).setProfileVersion(4)
+        val transfer = TransferRequested.newBuilder().setPlayerUuid(moderator.toString()).setHiddenArrival(arrival)
+        val delivery = Delivery.newBuilder().setTransfer(transfer).build()
+
+        session.listener
+            .deliver(delivery)
+            .join()
+            .success shouldBe false
+        platform.messages.map { it.second } shouldContainExactly listOf(messages.text(Message.CASE_JOIN_FAILED))
+        platform.players += OnlinePlayer(steve, "Steve", "s-1")
+        session.listener
+            .deliver(delivery)
+            .join()
+            .success shouldBe true
+
+        runtime.visibility.isHidden(moderator) shouldBe true
+        platform.rankChanges shouldContainExactly List(2) { setOf(moderator) }
+        platform.besides shouldContainExactly List(2) { moderator to steve }
+    }
+
+    @Test
+    fun `a whisper to a hidden moderator goes to nobody, by whatever it calls them`() {
+        platform.players += OnlinePlayer(steve, "Steve", "s-1")
+        val moderator = UUID.randomUUID()
+        platform.players += OnlinePlayer(moderator, "Rita", "s-1")
+        arrives(moderator, HiddenLogin(3))
+
+        listOf("/minecraft:tell rita hi you", "msg \"Rita\" hi", "/W $moderator hi").map {
+            runtime.toNobody(steve, it)
+        } shouldBe listOf("/minecraft:tell - hi you", "msg - hi", "/W - hi")
+        listOf("/tell Steve hi", "/tell Nobody hi", "/warp Rita hi", "/tell Rita", "/tell Rita ").forEach {
+            runtime.toNobody(steve, it) shouldBe null
+        }
+        runtime.toNobody(moderator, "/tell Rita hi") shouldBe null
+    }
+
+    @Test
+    fun `every Welcome lets the platform reload what the gateway does not replay`() {
+        session.listener.welcomed(Welcome.getDefaultInstance())
+
+        platform.npcChanges shouldBe 2
+        platform.portalChanges shouldBe 2
+    }
+
+    @Test
+    fun `changed NPCs and portals reach the platform`() {
+        session.listener.broadcast(NodeBroadcast.newBuilder().setNpc(NpcUpdated.newBuilder().setNpcId("n-1")).build())
+        platform.npcChanges shouldBe 2
+        platform.portalChanges shouldBe 1
+
+        session.listener.broadcast(NodeBroadcast.newBuilder().setPortals(PortalsUpdated.getDefaultInstance()).build())
+        platform.npcChanges shouldBe 2
+        platform.portalChanges shouldBe 2
     }
 
     @Test

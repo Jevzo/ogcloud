@@ -6,28 +6,14 @@ import {
   useRuntimeList,
 } from "@ogcloud/api-client/react";
 import { GroupCreateBody } from "@ogcloud/api-client/zod";
-import {
-  Card,
-  Field,
-  Note,
-  PageHeader,
-  Segmented,
-  useToast,
-} from "@ogcloud/ui";
+import { Card, Field, Note, Segmented, useToast } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  CreateActions,
-  CreateGuard,
-  EditorPage,
-  editorAside,
-  editorColumns,
-  submitOnce,
-} from "../../editing.tsx";
+import { CreatePage } from "../../editing.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { countChanges, useAppForm } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
@@ -166,117 +152,109 @@ export function GroupCreatePage() {
   }, [form, profiles]);
 
   return (
-    <EditorPage>
-      <PageHeader title={t("groups.create.title")} />
-      <CreateGuard filled={filled} />
+    <CreatePage
+      title={t("groups.create.title")}
+      form={form}
+      filled={filled}
+      submitting={submitting}
+      submitLabel={
+        sent === undefined
+          ? t("groups.create.submit")
+          : t("templates.uploading", { percent: format.percent(sent) })
+      }
+      onCancel={() => void navigate({ to: "/groups" })}
+      aside={
+        <form.Subscribe selector={(state) => state.values}>
+          {({ type, settings }) => (
+            <CapacitySummary type={type} settings={settings} />
+          )}
+        </form.Subscribe>
+      }
+    >
       <UploadGuard when={() => uploading.current} />
-      <form className={editorColumns} noValidate onSubmit={submitOnce(form)}>
-        <div className="flex min-w-0 flex-col gap-6">
-          {canReadRuntimes ? null : (
-            <Note tone="warning" icon={TriangleAlert}>
-              {t("groups.create.noRuntimes")}
-            </Note>
-          )}
-          {runtimeFailure === undefined ? null : (
-            <LoadFailed failure={runtimeFailure} />
-          )}
-          <Card title={t("groups.form.basics")}>
-            <div className="flex flex-col gap-3">
-              <form.AppField name="id">
-                {(field) => (
-                  <field.TextField
-                    mono
-                    label={t("groups.form.id")}
-                    hint={t("groups.form.idHint")}
-                    placeholder="bedwars"
-                  />
-                )}
-              </form.AppField>
-              <form.Field name="type">
-                {(field) => (
-                  <Field
-                    label={t("groups.form.type")}
-                    hint={t(`groups.form.typeHint.${field.state.value}`)}
-                  >
-                    {() => (
-                      <Segmented
-                        label={t("groups.form.type")}
-                        options={TYPES.map((type) => ({
-                          value: type,
-                          label: t(`groups.type.${type}`),
-                        }))}
-                        value={field.state.value}
-                        onValueChange={(type) => {
-                          form.setFieldValue("settings", (settings) =>
-                            settingsForType(
-                              settings,
-                              field.state.value,
-                              type,
-                              profiles,
-                            ),
-                          );
-                          field.handleChange(type);
-                        }}
-                      />
-                    )}
-                  </Field>
-                )}
-              </form.Field>
-            </div>
-          </Card>
-          <form.Subscribe selector={(state) => state.values.type}>
-            {(type) => (
-              <GroupSettingsFields
-                form={form}
-                fields="settings"
-                type={type}
-                profiles={profiles}
-                afterRuntime={
-                  <form.Subscribe
-                    selector={(state) => state.values.settings.profileId}
-                  >
-                    {(profileId) => {
-                      const profile = profiles.find(
-                        ({ id }) => id === profileId,
-                      );
-                      return canImport && takesPacks(profile) ? (
-                        <NewGroupPack
-                          key={profileId}
-                          profile={profile}
-                          pack={packFor(profileId)}
-                          onPackChange={(pack) =>
-                            setPicked(
-                              pack === undefined
-                                ? undefined
-                                : { profileId, pack },
-                            )
-                          }
-                        />
-                      ) : null;
-                    }}
-                  </form.Subscribe>
-                }
+      {canReadRuntimes ? null : (
+        <Note tone="warning" icon={TriangleAlert}>
+          {t("groups.create.noRuntimes")}
+        </Note>
+      )}
+      {runtimeFailure === undefined ? null : (
+        <LoadFailed failure={runtimeFailure} />
+      )}
+      <Card title={t("groups.form.basics")}>
+        <div className="flex flex-col gap-3">
+          <form.AppField name="id">
+            {(field) => (
+              <field.TextField
+                mono
+                label={t("groups.form.id")}
+                hint={t("groups.form.idHint")}
+                placeholder="bedwars"
               />
             )}
-          </form.Subscribe>
-          <CreateActions
-            onCancel={() => void navigate({ to: "/groups" })}
-            submitLabel={
-              sent === undefined
-                ? t("groups.create.submit")
-                : t("templates.uploading", { percent: format.percent(sent) })
-            }
-            submitting={submitting}
-          />
-        </div>
-        <div className={editorAside}>
-          <form.Subscribe selector={(state) => state.values}>
-            {({ type, settings }) => (
-              <CapacitySummary type={type} settings={settings} />
+          </form.AppField>
+          <form.Field name="type">
+            {(field) => (
+              <Field
+                label={t("groups.form.type")}
+                hint={t(`groups.form.typeHint.${field.state.value}`)}
+              >
+                {() => (
+                  <Segmented
+                    label={t("groups.form.type")}
+                    options={TYPES.map((type) => ({
+                      value: type,
+                      label: t(`groups.type.${type}`),
+                    }))}
+                    value={field.state.value}
+                    onValueChange={(type) => {
+                      form.setFieldValue("settings", (settings) =>
+                        settingsForType(
+                          settings,
+                          field.state.value,
+                          type,
+                          profiles,
+                        ),
+                      );
+                      field.handleChange(type);
+                    }}
+                  />
+                )}
+              </Field>
             )}
-          </form.Subscribe>
+          </form.Field>
         </div>
-      </form>
-    </EditorPage>
+      </Card>
+      <form.Subscribe selector={(state) => state.values.type}>
+        {(type) => (
+          <GroupSettingsFields
+            form={form}
+            fields="settings"
+            type={type}
+            profiles={profiles}
+            afterRuntime={
+              <form.Subscribe
+                selector={(state) => state.values.settings.profileId}
+              >
+                {(profileId) => {
+                  const profile = profiles.find(({ id }) => id === profileId);
+                  return canImport && takesPacks(profile) ? (
+                    <NewGroupPack
+                      key={profileId}
+                      profile={profile}
+                      pack={packFor(profileId)}
+                      onPackChange={(pack) =>
+                        setPicked(
+                          pack === undefined ? undefined : { profileId, pack },
+                        )
+                      }
+                    />
+                  ) : null;
+                }}
+              </form.Subscribe>
+            }
+          />
+        )}
+      </form.Subscribe>
+    </CreatePage>
   );
 }

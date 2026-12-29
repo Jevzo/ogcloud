@@ -16,6 +16,10 @@ object ValkeyKeys {
     val SESSION_TTL: Duration = Duration.ofHours(24)
     /** Renewed while the player is online; every login writes the profile again. */
     val PLAYER_PROFILE_TTL: Duration = Duration.ofHours(24)
+    /** Chat is forgotten after this, but for what a report copied (D-0365). */
+    val CHAT_TTL: Duration = Duration.ofMinutes(15)
+    /** An open dashboard asks for something far more often than this. */
+    val USER_SEEN_TTL: Duration = Duration.ofMinutes(2)
     /** Longer than a proxy's player snapshot is under way. */
     val PLAYER_LEFT_TTL: Duration = Duration.ofMinutes(5)
     /** Spring Session's namespace for the API's login sessions (D-0091). */
@@ -49,6 +53,18 @@ object ValkeyKeys {
     fun rateLimit(bucket: String, client: String) = "ratelimit:${bucket}:${client}"
     fun oneTime(kind: OneTimeKind, id: String) = "onetime:${kind.key}:${id}"
     fun readModel(kind: ReadModelKind, id: String) = "readmodel:${kind.key}:${id}"
+    /** What everybody on a server could read, by time (D-0365). */
+    fun chat(serverId: UUID) = "chat:server:${serverId}"
+    /** The servers a player wrote on, by when they last did. */
+    fun chatServers(playerUuid: UUID) = "chat:servers:${playerUuid}"
+    /** What two players wrote to each other, their names in alphabetical order. */
+    fun privateChat(first: String, second: String) = "chat:private:${first.lowercase()}:${second.lowercase()}"
+    /** Whom a player wrote with in private, by when they last did, for answers that name nobody. */
+    fun chatPartners(name: String) = "chat:partners:${name.lowercase()}"
+    /** What a chat rule held back of a player, by when; it expires with the time the rule counts in (D-0366). */
+    fun chatRuleHits(ruleId: UUID, playerUuid: UUID) = "chat:hits:${ruleId}:${playerUuid}"
+    /** Somebody at the dashboard, by user id or by the account they play with, whose cases stay theirs (D-0363). */
+    fun userSeen(id: UUID) = "user:seen:${id}"
     /** One load sample a minute by time, kept 24 hours for the dashboard's charts (D-0213). */
     const val LOAD_HISTORY = "history:load"
 }

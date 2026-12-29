@@ -35,7 +35,7 @@ kubernetes = "1.37.0"
 # Each ecosystem has its own check, fmt, build and test tasks; `check` aggregates them through `depends`.
 [tasks.check]
 description = "Run every quality gate: lint, format check, tests, secret scan"
-depends = ["check:secrets", "check:jvm", "check:go", "check:ts", "check:desktop", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
+depends = ["check:secrets", "check:jvm", "check:go", "check:licences", "check:ts", "check:desktop", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
 
 [tasks."check:secrets"]
 description = "Scan the working tree and git history for committed secrets"
@@ -89,7 +89,7 @@ mkdir -p "$out/plugins"
 # What the plugins, mods and template agents call themselves: the release, or 0.0.0-<tag> for any other image tag.
 version=${VERSION:-dev}
 [[ $version == [0-9]* ]] || version=0.0.0-$version
-./gradlew -PogcloudVersion="$version" :control-plane:api:bootJar :control-plane:controller:bootJar :integrations:paper:shadowJar :integrations:legacy-paper:shadowJar :integrations:velocity:shadowJar :integrations:fabric:shadowJar :integrations:neoforge:shadowJar
+./gradlew -PogcloudVersion="$version" :control-plane:api:bootJar :control-plane:controller:bootJar :integrations:paper:shadowJar :integrations:legacy-paper:shadowJar :integrations:velocity:shadowJar :integrations:fabric:shadowJar :integrations:neoforge:shadowJar writeLicenses
 for service in api controller; do
   java -Djarmode=tools -jar "control-plane/$service/build/libs/$service.jar" extract --layers --launcher --destination "$out/$service"
 done
@@ -112,6 +112,20 @@ for binary in gateway loadbalancer template-loader bootstrap backup; do
 done
 # Only for the contract test (T-0510): fake pod identities, never published.
 build -tags contracttest -o "../$out/linux-$arch/gateway-contracttest" ./cmd/gateway
+# What each image holds of others, with its licences; the server images run the tool themselves (D-0360).
+build -o "../$out/linux-$arch/notices" ./pkg/cmd/notices
+images/notices.sh "$out" "$arch"
+cp LICENSE "$out/LICENSE"
+"""
+
+# The images' build does the same, but only after a merge.
+[tasks."check:licences"]
+description = "Check that OgCloud may hand out all software of others in its platform images, and has its texts (D-0360)"
+shell = "bash -c"
+run = """
+set -euo pipefail
+./gradlew writeLicenses
+images/notices.sh build/licences "$(go env GOARCH)"
 """
 
 [tasks."images:build"]
@@ -296,15 +310,31 @@ crds="datreeio/CRDs-catalog/3b743852b824013b4c6f16fbe7668882adb3e9af/{{.Group}}/
 own='"v1" "apps" "batch" "policy" "networking.k8s.io" "rbac.authorization.k8s.io" "scheduling.k8s.io"'
 location="https://raw.githubusercontent.com/{{if eq .Group $own}}$kubernetes{{else}}$crds{{end}}.json"
 {% endraw %}
+validate() {
+  local try found
+  for try in 1 2 3 4 5; do
+    found=$(kubeconform -strict -summary -kubernetes-version {{vars.kubernetes}} \
+      -cache "$schemas" -schema-location "$location" <<<"$1" 2>&1) && break
+    # What it got stays in the cache, so the next try asks only for the rest.
+    if [[ $found != *"failed downloading schema"* || $try == 5 ]]; then
+      echo "$found"
+      return 1
+    fi
+    echo "GitHub refused schemas (try $try), waiting a minute"
+    sleep 60
+  done
+  echo "$found"
+}
 for values in "$chart"/ci/*.yaml; do
   echo "== $values"
   helm lint --strict "$chart" -f "$values"
-  helm template ogcloud "$chart" --namespace ogcloud -f "$values" \
-    | kubeconform -strict -summary -kubernetes-version {{vars.kubernetes}} \
-        -cache "$schemas" -schema-location "$location"
+  rendered=$(helm template ogcloud "$chart" --namespace ogcloud -f "$values")
+  validate "$rendered"
 done
-# Every chart in platform-deps.yaml with its values and each target's, cached in build/charts (D-0187).
-OGCLOUD_RENDER_PLATFORM_CHARTS=true go -C data-plane test -count=1 -run TestEveryPlatformChartRendersWithItsValues ./deploytest/
+# Every chart in platform-deps.yaml with its values and each target's, cached in build/charts (D-0187), and what Traefik's
+# release may do, decided by an API server (D-0376).
+OGCLOUD_RENDER_PLATFORM_CHARTS=true go -C data-plane test -count=1 \\
+  -run 'TestEveryPlatformChartRendersWithItsValues|TestTraefikReadsNoSecretsButTheEdges' ./deploytest/
 """
 
 # go.work modules are listed by `go list -m`; `./...` does not span workspace modules.
@@ -315,6 +345,9 @@ run = """
 set -euo pipefail
 OGCLOUD_TEST_IMAGES_HASH=$(git hash-object testing/images.properties)
 export OGCLOUD_TEST_IMAGES_HASH
+# All packages share Testcontainers' reaper, which ends 10 s after the last one that used it; a package that starts in
+# that very moment finds it "removing" and fails.
+export RYUK_RECONNECTION_TIMEOUT=5m
 for module in $(go list -m -f '{% raw %}{{.Dir}}{% endraw %}'); do
   echo "== $module"
   cd "$module"
@@ -357,7 +390,13 @@ run = ["pnpm --filter @ogcloud/web exec playwright install chromium", "pnpm --fi
 
 [tasks."check:docs"]
 description = "Build the docs site into docs/site/dist/client and check that every link leads somewhere"
-run = ["pnpm --filter @ogcloud/docs run build", "pnpm --filter @ogcloud/docs run check:links", "git diff --exit-code -- docs/site/src/generated"]
+run = [
+    "./gradlew :integrations:sdk:dokkaGeneratePublicationHtml",
+    "pnpm --filter @ogcloud/docs run build",
+    "pnpm --filter @ogcloud/docs run add:sdk-reference",
+    "pnpm --filter @ogcloud/docs run check:links",
+    "git diff --exit-code -- docs/site/src/generated",
+]
 
 [tasks."check:landing"]
 description = "Build the landing page into apps/landing/dist/client and check that every link leads somewhere"
@@ -427,7 +466,7 @@ fi
 
 [tasks.gen]
 description = "Regenerate every generated source from contracts/"
-depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:save-hold", "gen:api-client", "gen:desktop-api", "gen:tokens"]
+depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:case-file-objects", "gen:pod-env", "gen:live-channels", "gen:moderation", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:save-hold", "gen:api-client", "gen:desktop-api", "gen:tokens"]
 
 [tasks."gen:api-client"]
 description = "Generate the TypeScript API client from contracts/openapi/openapi.yaml (D-0163)"
@@ -438,7 +477,7 @@ description = "Cut what the desktop app reads of the API's answers out of contra
 run = """
 go run ./data-plane/pkg/cmd/codegen schemas -in contracts/openapi/openapi.yaml -out apps/desktop/src-tauri/contract.gen.json \
   OverviewView:playersOnline,maxPlayers,maintenance,serversByState,problems ProblemView:kind Ticket:ticket \
-  JobEvent:state,message AlertEvent:subjectId,kind,attributes
+  JobEvent:state,message AlertEvent:subjectId,kind,attributes CaseCounts:open
 """
 
 [tasks."gen:tokens"]
@@ -477,6 +516,10 @@ run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/kafka/keys.ya
 description = "Generate the template object layout for Go and Kotlin from contracts/storage/templates.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/storage/templates.yaml -go-package templateobjects -go-out data-plane/pkg/templateobjects/objects.gen.go -kotlin-package io.ogwars.cloud.domain.template -kotlin-out control-plane/domain/src/generated/kotlin/io/ogwars/cloud/domain/template/TemplateObjects.kt"
 
+[tasks."gen:case-file-objects"]
+description = "Generate the layout of files on cases for Go and Kotlin from contracts/storage/case-files.yaml"
+run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/storage/case-files.yaml -go-package casefileobjects -go-out data-plane/pkg/casefileobjects/objects.gen.go -kotlin-package io.ogwars.cloud.domain.moderation -kotlin-out control-plane/domain/src/generated/kotlin/io/ogwars/cloud/domain/moderation/CaseFileObjects.kt"
+
 [tasks."gen:pod-env"]
 description = "Generate the game pods' environment variable names for Go and Kotlin from contracts/pod-env.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/pod-env.yaml -go-package podenv -go-out data-plane/pkg/podenv/env.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/PodEnv.kt"
@@ -493,6 +536,10 @@ run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/save-hold.yam
 description = "Generate the live-channel limits for Go and Kotlin from contracts/live-channels.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/live-channels.yaml -go-package livechannels -go-out data-plane/pkg/livechannels/limits.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/LiveChannelLimits.kt"
 
+[tasks."gen:moderation"]
+description = "Generate the limits of what plugins tell the moderation for Go and Kotlin from contracts/moderation.yaml"
+run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/moderation.yaml -go-package moderationlimits -go-out data-plane/pkg/moderationlimits/limits.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/ModerationLimits.kt"
+
 [tasks."gen:player-names"]
 description = "Generate the rule for player names for Go and Kotlin from contracts/player-names.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/player-names.yaml -go-package playernames -go-out data-plane/pkg/playernames/names.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/PlayerNames.kt"
@@ -507,7 +554,7 @@ depends = ["gen"]
 shell = "bash -c"
 run = """
 set -euo pipefail
-generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated apps/desktop/src-tauri/contract.gen.json)
+generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/casefileobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/moderationlimits data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated apps/desktop/src-tauri/contract.gen.json)
 if [ -n "$(git status --porcelain --untracked-files=all -- "${generated[@]}")" ]; then
   git status --short -- "${generated[@]}"
   echo "Generated sources are out of date: run 'mise run gen' and commit the result." >&2

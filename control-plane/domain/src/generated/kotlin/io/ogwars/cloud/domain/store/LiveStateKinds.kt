@@ -10,13 +10,18 @@ enum class ReadModelKind(
     SERVER_ICON("server-icon"),
     GROUP("group"),
     PERMISSION_GROUP("permission-group"),
-    /** The rank of a player; the one kind that expires, since anybody may join. */
+    /** A player's rank, mute and ban; the one kind that expires, since anybody may join. */
     PLAYER_PROFILE("player-profile"),
     NPCS_BY_GROUP("npcs-by-group"),
+    PORTALS_BY_GROUP("portals-by-group"),
     /** Every group, for the gateway's ListGroups (D-0132). */
     GROUP_LIST("group-list"),
     /** Every permission group, for the gateway's ListPermissionGroups (D-0132). */
     PERMISSION_GROUP_LIST("permission-group-list"),
+    /** Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364). */
+    PUNISHMENT_TEMPLATE_LIST("punishment-template-list"),
+    /** Every chat rule that is on, for the gateway's ListChatRules (D-0366). */
+    CHAT_RULE_LIST("chat-rule-list"),
     /** A profile's bundle manifest for the gateway's GetPodAssets (D-0080). */
     RUNTIME_BUNDLE("runtime-bundle"),
     /** A group's active template for the gateway's GetPodAssets (D-0081). */
@@ -31,6 +36,8 @@ enum class OneTimeKind(
     SSE_TICKET("sse-ticket"),
     /** Lets the browser download a template by itself, without the headers of an API call (D-0331). */
     TEMPLATE_DOWNLOAD("template-download"),
+    /** Lets the browser show a case's pictures and videos, which it asks for in pieces, for an hour (D-0363). */
+    CASE_FILES("case-files"),
     /** A code shown in game that links a web user to a Minecraft account (D-0106). */
     LINK_CODE("link-code"),
 }

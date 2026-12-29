@@ -33,9 +33,13 @@ Keep the token and get a new one when it has run out, not for every call: one ad
 | `servers:read`, `servers:command` | See servers. Start and stop them, and run console commands |
 | `groups:read`, `groups:write` | See groups. Make, change, restart and delete them |
 | `templates:read`, `templates:write` | See and download templates. Upload, import and activate them |
-| `players:read`, `players:write` | See players. Move and kick them |
+| `players:read`, `players:write` | See players. Move them |
+| `moderation:read`, `moderation:write`, `moderation:configure` | See cases, punishments, templates, chat rules and the notes about players. Work on cases and write notes, and delete one's own comments, files and notes. Change the templates, the chat rules, the texts and the reasons to report, and delete cases and what others wrote |
+| `punishments:mute`, `punishments:kick`, `punishments:ban` | Punish players that way, by a template |
+| `punishments:custom`, `punishments:lift`, `punishments:override` | For a reason and a length of one's own. End mutes and bans early. Punish protected players too |
 | `permissions:read`, `permissions:write` | See ranks. Change them, and who has them |
 | `npcs:read`, `npcs:write` | See NPCs. Change them |
+| `portals:read`, `portals:write` | See portals. Change where they lead, or delete them |
 | `network:read`, `network:write` | See the network's settings. Change them, and restart everything |
 | `logs:read` | What happened, and who did it |
 | `users:read`, `users:write` | See the dashboard's users. Change them |
@@ -102,5 +106,5 @@ what you may have missed.
 ## Every call
 
 The pages after this one list every call a script can make, by what it is about: the address, the permission it needs, what to send
-and what comes back. Calls that only owners can make are not among them. The pages are made from the API's own [description](https://github.com/Jevzo/ogcloud/blob/v2/contracts/openapi/openapi.yaml)
+and what comes back. Calls that only owners can make are not among them. The pages are made from the API's own [description](https://github.com/Jevzo/ogcloud/blob/main/contracts/openapi/openapi.yaml)
 (OpenAPI 3.1), from which tools for most languages can make a client.

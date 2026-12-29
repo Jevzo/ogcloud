@@ -10,6 +10,9 @@ image:
 namespaces:
   # Game servers and proxies (D-0056); the platform runs in the release namespace.
   servers: ogcloud-servers
+  # All that Traefik reads and routes to, and nothing else of OgCloud's, since it loads every Secret there (D-0376): the
+  # Gateways, their routes and certificates, the dashboard's server. Traefik's values in platform-deps.yaml name it too.
+  edge: ogcloud-edge
 
 # The nodes that may run the platform. From three on, no two of Kafka's and Valkey's replicas share one, so losing any
 # node leaves a majority, and the services leave a dead node after 1 minute instead of 5.
@@ -264,7 +267,7 @@ api:
       memory: 1Gi
     limits:
       memory: 1536Mi
-  # Tomcat's internal-proxies regex for Traefik's pod addresses (D-0108); k3s pods live in 10.42.0.0/16.
+  # Tomcat's internal-proxies regex for the addresses of Traefik's and the dashboard's pods (D-0108); k3s: 10.42.0.0/16.
   trustedProxies: '10\.42\.\d{1,3}\.\d{1,3}'
   templates:
     maxUploadSize: 20GB
@@ -284,7 +287,8 @@ web:
       cpu: 50m
       memory: 32Mi
     limits:
-      memory: 128Mi
+      # Every open request to the API stays in it too (D-0376).
+      memory: 256Mi
 
 controller:
   replicas: 2
@@ -440,10 +444,33 @@ retention:
   auditLog: 90d
   scalingLog: 30d
   finishedJobs: 30d
+  # Fingerprints of the addresses players join from (moderation.secondAccounts).
+  addressFingerprints: 30d
   # PostgreSQL backups and template copies (D-0043).
   backups: 14d
   # Finished bootstrap Jobs are removed after this many seconds.
   jobTtlSeconds: 3600
+
+# Players' reports and the cases they become (D-0363).
+moderation:
+  reports:
+    # How many one player may send within the window.
+    allowed: 3
+    window: 10m
+    # How long somebody can be reported after they left the network.
+    reportableFor: 1h
+  # Pictures and videos on cases, which stay until somebody deletes them or their case.
+  files:
+    maxSize: 500MB
+    maxPerCase: 20
+  # Shows moderators which players join from the same address as a banned one (D-0365). A fingerprint of each player's
+  # address is kept for that, never the address; switched off, the kept ones go with the next hourly cleanups.
+  secondAccounts:
+    enabled: true
+    # An address of more players than this says nothing about them, as a school's or a mobile network's.
+    maxAccounts: 20
+  # A case is free again once its moderator was neither in game nor in the dashboard for this long.
+  caseFreedAfter: 15m
 
 # The public HTTP edge (D-0024, D-0098): a Gateway on Traefik's class with a certificate for publicOrigin's host.
 edge:
@@ -453,7 +480,8 @@ edge:
     http: 8000
     https: 8443
   tls:
-    # A cert-manager issuer for the public certificate, unless letsEncrypt is on.
+    # A cert-manager issuer for the public certificate, unless letsEncrypt is on. Take a ClusterIssuer: an Issuer and its
+    # keys would stand in namespaces.edge, whose Secrets Traefik reads (D-0376), and Bedrock's in the release's namespace.
     issuer:
       kind: ClusterIssuer
       name: ""
@@ -482,6 +510,14 @@ admin:
     # cluster without the VPN. Empty keeps Grafana off the public Gateway (D-0045); it cannot be used with the internal
     # Gateway.
     publicHost: ""
+  # Caddy, which passes the published ones on, since Traefik reaches nothing outside the edge namespace (D-0376).
+  proxy:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
 
 bootstrap:
   resources:

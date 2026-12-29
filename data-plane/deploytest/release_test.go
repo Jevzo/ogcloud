@@ -87,14 +87,32 @@ func TestPublishMergesEveryArchitectureIntoOneSignedListPerTag(t *testing.T) {
 	}
 }
 
-func TestPublishSignsTheChartByThePushedDigest(t *testing.T) {
-	helm := `case "$1" in
-  package) ;;
+// fakeHelm packages a chart as helm does, without the files tar's options leave out, and pushes it to a file.
+func fakeHelm(tarOptions string) string {
+	return `case "$1" in
+  package) tar -czf "$8/ogcloud-$4.tgz" ` + tarOptions + ` -C "$(dirname "$2")" ogcloud ;;
   push) echo "$*" >"$FAKE/pushed"; printf 'Pushed: x\nDigest: ` + chartDigest + `\n' ;;
   *) exit 1 ;;
 esac
 `
-	dir, env := fakes(t, map[string]string{"helm": helm, "cosign": fakeCosign}, nil)
+}
+
+func TestPublishRefusesAChartWithoutItsLicences(t *testing.T) {
+	for _, file := range []string{"LICENSE", "THIRD-PARTY.txt"} {
+		helm := fakeHelm("--exclude='ogcloud/" + file + "'")
+		dir, env := fakes(t, map[string]string{"helm": helm, "cosign": fakeCosign}, map[string]string{"pushed": ""})
+		out, err := runScript(t, publishEnv(env, "2.0.0-alpha.1"), publishScript, "push-chart", filepath.Join(dir, "refs.txt"))
+		if err == nil || !strings.Contains(out, "the packaged chart lacks its "+file) {
+			t.Errorf("push-chart without %s = %v:\n%s", file, err, out)
+		}
+		if pushed := readFake(t, dir, "pushed"); pushed != "" {
+			t.Errorf("a chart without %s was pushed: %s", file, pushed)
+		}
+	}
+}
+
+func TestPublishSignsTheChartByThePushedDigest(t *testing.T) {
+	dir, env := fakes(t, map[string]string{"helm": fakeHelm(""), "cosign": fakeCosign}, nil)
 	refs := filepath.Join(dir, "refs.txt")
 	if out, err := runScript(t, publishEnv(env, "2.0.0-alpha.1"), publishScript, "push-chart", refs); err != nil {
 		t.Fatalf("push-chart failed: %v\n%s", err, out)

@@ -235,9 +235,9 @@ jobs:
           merge-multiple: true
       - run: deploy/release/publish.sh verify build/release/refs-images.txt build/release/refs-chart.txt
 
-  # Late, since a version on Maven Central can never be taken back.
+  # Late, since a version on Maven Central can never be taken back: whatever else the release needs is through by then.
   sdk:
-    needs: [version, verify]
+    needs: [version, desktop-sign, verify]
     if: needs.version.outputs.central != 'none'
     runs-on: ubuntu-latest
     environment: release
@@ -247,7 +247,6 @@ jobs:
       ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
       ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
       ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
-      TASK: ${{ needs.version.outputs.central == 'release' && 'publishAndReleaseToMavenCentral' || 'publishToMavenCentral' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -260,8 +259,10 @@ jobs:
           for name in ORG_GRADLE_PROJECT_mavenCentralUsername ORG_GRADLE_PROJECT_mavenCentralPassword ORG_GRADLE_PROJECT_signingInMemoryKey; do
             [[ -n ${!name} ]] || { echo "the release environment lacks the secret behind $name" >&2; exit 1; }
           done
-      # No configuration cache, which would keep the Central credentials it read.
-      - run: mise x -- ./gradlew ":integrations:sdk:$TASK" --no-configuration-cache
+      - if: needs.version.outputs.central == 'upload'
+        run: deploy/release/sdk.sh try
+      - if: needs.version.outputs.central == 'release'
+        run: deploy/release/sdk.sh publish "$ORG_GRADLE_PROJECT_ogcloudVersion"
 
   # Last: once the release is public, nothing about it can change (D-0346).
   release:

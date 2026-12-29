@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.npcs
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.events.Announcements
+import io.ogwars.cloud.api.ingame.InGameEditable
 import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.REPLACES_ALL
 import io.ogwars.cloud.api.web.Requires
@@ -18,6 +19,7 @@ import io.ogwars.cloud.domain.npc.NpcSkin
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.Revisioned
+import io.ogwars.cloud.domain.store.requireBackend
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -97,7 +99,7 @@ data class UpdateNpcRequest(
 
 private fun Revisioned<Npc>.toView() = NpcView(value.id, value.toSettings(), revision)
 
-internal fun Npc.toSettings() =
+private fun Npc.toSettings() =
     NpcSettings(
         groupId.value,
         LocationView(location.world, location.x, location.y, location.z, location.yaw, location.pitch),
@@ -123,43 +125,46 @@ class NpcManagement(
     private val groups: GroupStore,
     private val announcements: Announcements,
     private val ids: IdGenerator,
-) {
+) : InGameEditable<Npc> {
+    override val label = "NPC"
+    override val path = NPCS_PATH
+
+    override fun groupOf(item: Npc) = item.groupId
+
+    override fun audited(item: Npc) = item.toSettings()
+
     fun list(groupId: GroupId?): List<Revisioned<Npc>> = groupId?.let(npcs::findByGroup) ?: npcs.findAll()
 
-    fun find(id: UUID): Revisioned<Npc>? = npcs.find(id)
-
-    fun get(id: UUID): Revisioned<Npc> = find(id) ?: throw NoSuchElementException("NPC $id does not exist")
+    override fun find(id: UUID): Revisioned<Npc>? = npcs.find(id)
 
     fun create(
         actor: Actor,
         settings: NpcSettings,
     ): Revisioned<Npc> = create(actor, settings.toDomain(ids.next()))
 
-    /** Saves [npc] under its own id, so a redelivered in-game create cannot add a second NPC. */
-    fun create(
+    override fun create(
         actor: Actor,
-        npc: Npc,
+        item: Npc,
     ): Revisioned<Npc> {
-        npcs.create(validated(npc))
-        announcements.npc(actor, npc.groupId, npc.id)
-        return get(npc.id)
+        npcs.create(validated(item, stored = null))
+        announcements.npc(actor, item.groupId, item.id)
+        return get(item.id)
     }
 
-    /** Only against the version the caller read, so nobody's edit undoes another's unseen (D-0331). */
-    fun update(
+    override fun update(
         actor: Actor,
         expectedVersion: Long,
-        npc: Npc,
+        item: Npc,
     ): Revisioned<Npc> {
-        val previous = get(npc.id).value
-        npcs.update(expectedVersion, validated(npc))
+        val previous = get(item.id).value
+        npcs.update(expectedVersion, validated(item, previous))
         // Moved to another group: the old group's servers drop it.
-        if (previous.groupId != npc.groupId) announcements.npc(actor, previous.groupId, npc.id, deleted = true)
-        announcements.npc(actor, npc.groupId, npc.id)
-        return get(npc.id)
+        if (previous.groupId != item.groupId) announcements.npc(actor, previous.groupId, item.id, deleted = true)
+        announcements.npc(actor, item.groupId, item.id)
+        return get(item.id)
     }
 
-    fun delete(
+    override fun delete(
         actor: Actor,
         id: UUID,
     ) {
@@ -168,20 +173,24 @@ class NpcManagement(
         announcements.npc(actor, npc.groupId, id, deleted = true)
     }
 
-    private fun validated(npc: Npc): Npc {
+    /** Click targets count only when they are new ones: an NPC whose group is gone can still be changed. */
+    private fun validated(
+        npc: Npc,
+        stored: Npc?,
+    ): Npc {
         npc.requireValid()
-        val targets =
-            listOfNotNull(npc.leftClick, npc.rightClick).map { action ->
+        groups.requireBackend(npc.groupId)
+        (npc.targets() - stored?.targets().orEmpty()).forEach(groups::requireBackend)
+        return npc
+    }
+
+    private fun Npc.targets(): Set<GroupId> =
+        listOfNotNull(leftClick, rightClick)
+            .map { action ->
                 when (action) {
                     is NpcAction.Transfer -> action.groupId
                 }
-            }
-        (listOf(npc.groupId) + targets).forEach {
-            val group = groups.find(it) ?: throw IllegalArgumentException("Group $it does not exist")
-            group.value.requireBackend()
-        }
-        return npc
-    }
+            }.toSet()
 }
 
 @Tag(name = ApiArea.NPCS)

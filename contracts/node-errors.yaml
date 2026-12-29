@@ -1,7 +1,7 @@
-# Why the gateway refused a node's request: the error of a ServerCommandResult or AdminRequestResult
-# (D-0068, D-0132), which nodes turn into text from their catalog. Regenerate with `mise run gen` after editing.
+# Why the gateway or the API refused a node's request: the error of a ServerCommandResult, AdminRequestResult or
+# AdminOutcome (D-0068, D-0132, D-0364), which nodes turn into text from their catalog. Regenerate with `mise run gen` after editing.
 object: NodeErrors
-doc: Reasons the gateway gives nodes for refused requests.
+doc: Reasons nodes get for refused requests.
 constants:
   - name: invalid
     value: invalid
@@ -27,3 +27,48 @@ constants:
     doc: The group runs its maximum of servers (D-0295); an in-game admin may go past it, but for a static group's one.
   - name: rateLimited
     value: rate_limited
+  - name: unknownPlayer
+    value: unknown_player
+    doc: Nobody of that name was ever on the network.
+  - name: playerOffline
+    value: player_offline
+    doc: Only somebody online can be kicked.
+  - name: playerProtected
+    value: player_protected
+    doc: The player may only be punished by holders of ogcloud.mod.override (D-0364).
+  - name: unknownPunishment
+    value: unknown_punishment
+    doc: There is no punishment template of that name.
+  - name: alreadyPunished
+    value: already_punished
+    doc: A punishment by the same template still runs for the player, so this would be for the same offence.
+  - name: nothingToLift
+    value: nothing_to_lift
+    doc: No mute or ban of the player runs.
+  - name: ownPunishment
+    value: own_punishment
+    doc: Nobody ends or shortens their own punishment (D-0368).
+  - name: unknownReason
+    value: unknown_reason
+    doc: Nobody configured this reason to report a player for (D-0363).
+  - name: ownReport
+    value: own_report
+    doc: Players cannot report themselves.
+  - name: notSeenLately
+    value: not_seen_lately
+    doc: Only somebody who was online within the last hour can be reported.
+  - name: alreadyReported
+    value: already_reported
+    doc: The player reported the same person for the same reason, and the case is still open.
+  - name: unknownCase
+    value: unknown_case
+    doc: There is no such case, it is closed, or it is about the moderator who asks.
+  - name: caseTaken
+    value: case_taken
+    doc: Another moderator was faster.
+  - name: caseNotYours
+    value: case_not_yours
+    doc: Only whoever works on the case may do this.
+  - name: notModerator
+    value: not_moderator
+    doc: The player cannot work on cases, or is not online.

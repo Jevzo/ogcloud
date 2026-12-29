@@ -103,21 +103,33 @@ data class PlayerView(
 fun Player.toView(session: PlayerSession?) =
     PlayerView(uuid, name, rank.groupId, rank.expiresAt, firstSeenAt, lastSeenAt, session?.toView()?.session)
 
-/** Exactly one destination: a server, a group (optionally with a routing strategy), or a kick message. */
+@Schema(description = "Exactly one of `serverId` and `groupId`.", examples = ["""{"groupId": "lobby"}"""])
+data class TransferRequest(
+    val serverId: UUID?,
+    val groupId: String?,
+    @field:Schema(description = STRATEGY_DESCRIPTION)
+    val routingStrategy: RoutingStrategy?,
+) {
+    fun auditDetails() = moveDetails(serverId?.toString(), groupId, routingStrategy, null)
+}
+
 @Schema(
     description = "Exactly one of `serverId`, `groupId` and `kickMessage`.",
     examples = ["""{"groupId": "lobby"}"""],
 )
-data class TransferRequest(
+data class TransferAllRequest(
     val serverId: UUID?,
     val groupId: String?,
-    @field:Schema(description = "How a server of the group is picked; the network's own way when it is left out")
+    @field:Schema(description = STRATEGY_DESCRIPTION)
     val routingStrategy: RoutingStrategy?,
     @field:Schema(description = "Disconnects them with this in-game text instead of moving them")
     val kickMessage: String?,
 ) {
     fun auditDetails() = moveDetails(serverId?.toString(), groupId, routingStrategy, kickMessage)
 }
+
+private const val STRATEGY_DESCRIPTION =
+    "How a server of the group is picked; the network's own way when it is left out"
 
 /** Where players went, for the audit log. */
 fun moveDetails(

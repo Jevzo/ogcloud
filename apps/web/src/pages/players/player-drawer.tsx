@@ -1,6 +1,6 @@
 import { Button } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRightLeft, Crown, LogOut } from "lucide-react";
+import { ArrowRightLeft, Crown, Gavel } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { RecordDrawer } from "../../record-drawer.tsx";
@@ -47,15 +47,15 @@ export function PlayerDrawer({
       }
       actions={
         <>
+          {actions.can.punish(player) ? (
+            <Button icon={Gavel} onClick={() => run("punish")}>
+              {t("players.actions.punish")}
+            </Button>
+          ) : null}
           {actions.can.move && player.online ? (
-            <>
-              <Button icon={LogOut} onClick={() => run("kick")}>
-                {t("players.actions.kick")}
-              </Button>
-              <Button icon={ArrowRightLeft} onClick={() => run("transfer")}>
-                {t("players.actions.transfer")}
-              </Button>
-            </>
+            <Button icon={ArrowRightLeft} onClick={() => run("transfer")}>
+              {t("players.actions.transfer")}
+            </Button>
           ) : null}
           {actions.can.rank ? (
             <Button icon={Crown} onClick={() => run("rank")}>

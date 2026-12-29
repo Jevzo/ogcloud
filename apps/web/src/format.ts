@@ -42,6 +42,8 @@ export interface Formats {
   ago: (at: Date, now: number) => string;
   /** How long something has lasted since [at], in the largest whole unit: "4 days". */
   since: (at: Date, now: number) => string;
+  /** A length in its two largest units: "7 days", "1 hour 30 minutes". */
+  duration: (seconds: number) => string;
 }
 
 /** Number and time formats in the interface's language. */
@@ -98,6 +100,8 @@ export function useFormat(): Formats {
         }),
       ]),
     );
+    const length = (count: number, unit: Intl.RelativeTimeFormatUnit) =>
+      lengths.get(unit)?.format(count) ?? String(count);
     const largest = (seconds: number) =>
       RELATIVE_UNITS.find(([, length]) => Math.abs(seconds) >= length) ?? [
         "second",
@@ -138,10 +142,20 @@ export function useFormat(): Formats {
           Math.round((now - at.getTime()) / SECOND_MS),
         );
         const [unit, size] = largest(seconds);
-        return (
-          lengths.get(unit)?.format(Math.floor(seconds / size)) ??
-          String(seconds)
-        );
+        return length(Math.floor(seconds / size), unit);
+      },
+      duration: (seconds) => {
+        const parts = RELATIVE_UNITS.map(([unit, size], index) => {
+          const [, larger = Number.POSITIVE_INFINITY] =
+            RELATIVE_UNITS[index - 1] ?? [];
+          return { unit, count: Math.floor((seconds % larger) / size) };
+        }).filter(({ count }) => count > 0);
+        return parts.length === 0
+          ? length(0, "second")
+          : parts
+              .slice(0, 2)
+              .map(({ unit, count }) => length(count, unit))
+              .join(" ");
       },
     };
   }, [i18n.language]);

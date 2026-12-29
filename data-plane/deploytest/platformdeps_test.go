@@ -2,6 +2,7 @@ package deploytest
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"os"
 	"os/exec"
@@ -26,18 +27,20 @@ type platformDeps struct {
 			Version string `yaml:"version"`
 		} `yaml:"follows"`
 	} `yaml:"manifests"`
-	Charts []struct {
-		Name       string         `yaml:"name"`
-		When       string         `yaml:"when"`
-		Namespace  string         `yaml:"namespace"`
-		Repository string         `yaml:"repository"`
-		Chart      string         `yaml:"chart"`
-		Version    string         `yaml:"version"`
-		Values     map[string]any `yaml:"values"`
-		Targets    map[string]any `yaml:"targets"`
-		// The release's name where a target needs another than Name.
-		Names map[string]string `yaml:"names"`
-	} `yaml:"charts"`
+	Charts []platformChart `yaml:"charts"`
+}
+
+type platformChart struct {
+	Name       string         `yaml:"name"`
+	When       string         `yaml:"when"`
+	Namespace  string         `yaml:"namespace"`
+	Repository string         `yaml:"repository"`
+	Chart      string         `yaml:"chart"`
+	Version    string         `yaml:"version"`
+	Values     map[string]any `yaml:"values"`
+	Targets    map[string]any `yaml:"targets"`
+	// The release's name where a target needs another than Name.
+	Names map[string]string `yaml:"names"`
 }
 
 var (
@@ -211,6 +214,37 @@ func TestGatewaysListenOnTraefiksEntrypoints(t *testing.T) {
 // `mise run check:chart` sets it.
 const renderPlatformChartsEnv = "OGCLOUD_RENDER_PLATFORM_CHARTS"
 
+var chartCache = filepath.Join("..", "..", "build", "charts")
+
+// pull downloads the chart at its pin, once, and returns the archive.
+func (c platformChart) pull(t *testing.T) string {
+	t.Helper()
+	// A directory per pin: an archive is named after the chart's own name, which may differ from c.Chart.
+	dir := filepath.Join(chartCache, c.Name, c.Version)
+	archives, _ := filepath.Glob(filepath.Join(dir, "*.tgz"))
+	if len(archives) != 1 {
+		if err := errors.Join(os.RemoveAll(dir), os.MkdirAll(dir, 0o750)); err != nil {
+			t.Fatal(err)
+		}
+		run(t, "helm", "pull", c.Chart, "--repo", c.Repository, "--version", c.Version, "--destination", dir)
+		archives, _ = filepath.Glob(filepath.Join(dir, "*.tgz"))
+	}
+	if len(archives) != 1 {
+		t.Fatalf("helm pull left %v in %s", archives, dir)
+	}
+	return archives[0]
+}
+
+// template renders the chart as target's installer does, or with its own values alone when target is empty.
+func (c platformChart) template(t *testing.T, archive, target string) []byte {
+	t.Helper()
+	args := []string{"template", cmp.Or(c.Names[target], c.Name), archive, "--namespace", c.Namespace, "-f", writeYAML(t, c.Values)}
+	if values, ok := c.Targets[target]; ok {
+		args = append(args, "-f", writeYAML(t, values))
+	}
+	return run(t, "helm", args...)
+}
+
 // Every third-party chart renders with its values, alone and with each install target's (D-0187): a value a chart
 // stopped taking, or a target's values that no longer fit, fails here instead of in a cluster.
 func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
@@ -219,39 +253,19 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 	}
 	deps := loadPlatformDeps(t)
 	policies := render(t, hetznerValues)
-	cache := filepath.Join("..", "..", "build", "charts")
 	// images/upstream-report.sh reads the images from here.
-	manifests := filepath.Join(cache, "rendered")
+	manifests := filepath.Join(chartCache, "rendered")
 	if err := errors.Join(os.RemoveAll(manifests), os.MkdirAll(manifests, 0o750)); err != nil {
 		t.Fatal(err)
 	}
 	for _, chart := range deps.Charts {
 		t.Run(chart.Name, func(t *testing.T) {
-			// A directory per pin: an archive is named after the chart's own name, which may differ from chart.Chart.
-			dir := filepath.Join(cache, chart.Name, chart.Version)
-			archives, _ := filepath.Glob(filepath.Join(dir, "*.tgz"))
-			if len(archives) != 1 {
-				if err := errors.Join(os.RemoveAll(dir), os.MkdirAll(dir, 0o750)); err != nil {
-					t.Fatal(err)
-				}
-				run(t, "helm", "pull", chart.Chart, "--repo", chart.Repository, "--version", chart.Version, "--destination", dir)
-				archives, _ = filepath.Glob(filepath.Join(dir, "*.tgz"))
-			}
-			if len(archives) != 1 {
-				t.Fatalf("helm pull left %v in %s", archives, dir)
-			}
-			archive := archives[0]
-			base := writeYAML(t, chart.Values)
+			archive := chart.pull(t)
 			for _, target := range append([]string{""}, deps.InstallTargets...) {
-				args := []string{"template", chart.Name, archive, "--namespace", chart.Namespace, "-f", base}
-				if target != "" {
-					values, ok := chart.Targets[target]
-					if !ok {
-						continue
-					}
-					args = append(args, "-f", writeYAML(t, values))
+				if _, ok := chart.Targets[target]; target != "" && !ok {
+					continue
 				}
-				manifest := run(t, "helm", args...)
+				manifest := chart.template(t, archive, target)
 				if err := os.WriteFile(filepath.Join(manifests, chart.Name+"-"+target+".yaml"), manifest, 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -381,14 +395,12 @@ var monitoringVolumes = map[string]struct {
 	"tempo":                 {"StatefulSet", "tempo", []string{"spec", "volumeClaimTemplates"}},
 }
 
-// readEverySecret names the ClusterRoles, by chart, that need the cluster's Secrets: the operators write them. Traefik
-// lists those of every namespace it routes to, and OgCloud's holds them all, so a narrower role would gain nothing.
+// readEverySecret names the ClusterRoles, by chart, that need the cluster's Secrets: the operators write them.
 var readEverySecret = map[string][]string{
 	"cert-manager": {
 		"cert-manager-cainjector", "cert-manager-controller-certificates", "cert-manager-controller-challenges",
 		"cert-manager-controller-clusterissuers", "cert-manager-controller-issuers", "cert-manager-controller-orders",
 	},
-	"traefik":                    {"traefik-traefik"},
 	"cloudnative-pg":             {"cloudnative-pg"},
 	"barman-cloud":               {"barman-cloud-plugin-barman-cloud"},
 	"infisical-secrets-operator": {"infisical-secre-manager-role"},

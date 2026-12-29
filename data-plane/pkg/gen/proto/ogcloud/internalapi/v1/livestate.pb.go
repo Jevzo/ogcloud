@@ -518,11 +518,74 @@ func (x *GroupLoad) GetPlayers() uint32 {
 	return 0
 }
 
+// A line of chat in Valkey (keys "chat:..."), forgotten after 15 minutes (D-0365).
+type RememberedLine struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The same line has the same one, however often Kafka tells it.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// As players know the server, e.g. lobby-789abc.
+	ServerName    string       `protobuf:"bytes,2,opt,name=server_name,json=serverName,proto3" json:"server_name,omitempty"`
+	Said          *v1.SaidLine `protobuf:"bytes,3,opt,name=said,proto3" json:"said,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RememberedLine) Reset() {
+	*x = RememberedLine{}
+	mi := &file_ogcloud_internal_v1_livestate_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RememberedLine) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RememberedLine) ProtoMessage() {}
+
+func (x *RememberedLine) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_internal_v1_livestate_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RememberedLine.ProtoReflect.Descriptor instead.
+func (*RememberedLine) Descriptor() ([]byte, []int) {
+	return file_ogcloud_internal_v1_livestate_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RememberedLine) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RememberedLine) GetServerName() string {
+	if x != nil {
+		return x.ServerName
+	}
+	return ""
+}
+
+func (x *RememberedLine) GetSaid() *v1.SaidLine {
+	if x != nil {
+		return x.Said
+	}
+	return nil
+}
+
 var File_ogcloud_internal_v1_livestate_proto protoreflect.FileDescriptor
 
 const file_ogcloud_internal_v1_livestate_proto_rawDesc = "" +
 	"\n" +
-	"#ogcloud/internal/v1/livestate.proto\x12\x13ogcloud.internal.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eogcloud/events/v1/common.proto\"\xf7\x05\n" +
+	"#ogcloud/internal/v1/livestate.proto\x12\x13ogcloud.internal.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eogcloud/events/v1/common.proto\x1a\"ogcloud/events/v1/moderation.proto\"\xf7\x05\n" +
 	"\fServerRecord\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12;\n" +
@@ -577,7 +640,12 @@ const file_ogcloud_internal_v1_livestate_proto_rawDesc = "" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x18\n" +
 	"\arunning\x18\x02 \x01(\rR\arunning\x12\x18\n" +
 	"\apending\x18\x03 \x01(\rR\apending\x12\x18\n" +
-	"\aplayers\x18\x04 \x01(\rR\aplayersB\xec\x01\n" +
+	"\aplayers\x18\x04 \x01(\rR\aplayers\"r\n" +
+	"\x0eRememberedLine\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vserver_name\x18\x02 \x01(\tR\n" +
+	"serverName\x12/\n" +
+	"\x04said\x18\x03 \x01(\v2\x1b.ogcloud.events.v1.SaidLineR\x04saidB\xec\x01\n" +
 	"\x17com.ogcloud.internal.v1B\x0eLivestateProtoP\x01ZSgithub.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1;internalv1\xa2\x02\x03OIX\xaa\x02\x13Ogcloud.Internal.V1\xca\x02\x13Ogcloud\\Internal\\V1\xe2\x02\x1fOgcloud\\Internal\\V1\\GPBMetadata\xea\x02\x15Ogcloud::Internal::V1b\x06proto3"
 
 var (
@@ -592,36 +660,39 @@ func file_ogcloud_internal_v1_livestate_proto_rawDescGZIP() []byte {
 	return file_ogcloud_internal_v1_livestate_proto_rawDescData
 }
 
-var file_ogcloud_internal_v1_livestate_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_ogcloud_internal_v1_livestate_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_ogcloud_internal_v1_livestate_proto_goTypes = []any{
 	(*ServerRecord)(nil),          // 0: ogcloud.internal.v1.ServerRecord
 	(*ServerVitals)(nil),          // 1: ogcloud.internal.v1.ServerVitals
 	(*PlayerSession)(nil),         // 2: ogcloud.internal.v1.PlayerSession
 	(*LoadSample)(nil),            // 3: ogcloud.internal.v1.LoadSample
 	(*GroupLoad)(nil),             // 4: ogcloud.internal.v1.GroupLoad
-	(v1.GroupType)(0),             // 5: ogcloud.events.v1.GroupType
-	(v1.ServerState)(0),           // 6: ogcloud.events.v1.ServerState
-	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
-	(v1.GameState)(0),             // 8: ogcloud.events.v1.GameState
+	(*RememberedLine)(nil),        // 5: ogcloud.internal.v1.RememberedLine
+	(v1.GroupType)(0),             // 6: ogcloud.events.v1.GroupType
+	(v1.ServerState)(0),           // 7: ogcloud.events.v1.ServerState
+	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
+	(v1.GameState)(0),             // 9: ogcloud.events.v1.GameState
+	(*v1.SaidLine)(nil),           // 10: ogcloud.events.v1.SaidLine
 }
 var file_ogcloud_internal_v1_livestate_proto_depIdxs = []int32{
-	5,  // 0: ogcloud.internal.v1.ServerRecord.group_type:type_name -> ogcloud.events.v1.GroupType
-	6,  // 1: ogcloud.internal.v1.ServerRecord.state:type_name -> ogcloud.events.v1.ServerState
-	7,  // 2: ogcloud.internal.v1.ServerRecord.state_since:type_name -> google.protobuf.Timestamp
-	8,  // 3: ogcloud.internal.v1.ServerRecord.game_state:type_name -> ogcloud.events.v1.GameState
-	7,  // 4: ogcloud.internal.v1.ServerRecord.started_at:type_name -> google.protobuf.Timestamp
-	7,  // 5: ogcloud.internal.v1.ServerRecord.last_heartbeat_at:type_name -> google.protobuf.Timestamp
-	7,  // 6: ogcloud.internal.v1.ServerRecord.game_state_at:type_name -> google.protobuf.Timestamp
+	6,  // 0: ogcloud.internal.v1.ServerRecord.group_type:type_name -> ogcloud.events.v1.GroupType
+	7,  // 1: ogcloud.internal.v1.ServerRecord.state:type_name -> ogcloud.events.v1.ServerState
+	8,  // 2: ogcloud.internal.v1.ServerRecord.state_since:type_name -> google.protobuf.Timestamp
+	9,  // 3: ogcloud.internal.v1.ServerRecord.game_state:type_name -> ogcloud.events.v1.GameState
+	8,  // 4: ogcloud.internal.v1.ServerRecord.started_at:type_name -> google.protobuf.Timestamp
+	8,  // 5: ogcloud.internal.v1.ServerRecord.last_heartbeat_at:type_name -> google.protobuf.Timestamp
+	8,  // 6: ogcloud.internal.v1.ServerRecord.game_state_at:type_name -> google.protobuf.Timestamp
 	1,  // 7: ogcloud.internal.v1.ServerRecord.vitals:type_name -> ogcloud.internal.v1.ServerVitals
-	7,  // 8: ogcloud.internal.v1.PlayerSession.connected_at:type_name -> google.protobuf.Timestamp
-	7,  // 9: ogcloud.internal.v1.PlayerSession.server_since:type_name -> google.protobuf.Timestamp
-	7,  // 10: ogcloud.internal.v1.LoadSample.at:type_name -> google.protobuf.Timestamp
+	8,  // 8: ogcloud.internal.v1.PlayerSession.connected_at:type_name -> google.protobuf.Timestamp
+	8,  // 9: ogcloud.internal.v1.PlayerSession.server_since:type_name -> google.protobuf.Timestamp
+	8,  // 10: ogcloud.internal.v1.LoadSample.at:type_name -> google.protobuf.Timestamp
 	4,  // 11: ogcloud.internal.v1.LoadSample.groups:type_name -> ogcloud.internal.v1.GroupLoad
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	10, // 12: ogcloud.internal.v1.RememberedLine.said:type_name -> ogcloud.events.v1.SaidLine
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_internal_v1_livestate_proto_init() }
@@ -636,7 +707,7 @@ func file_ogcloud_internal_v1_livestate_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_internal_v1_livestate_proto_rawDesc), len(file_ogcloud_internal_v1_livestate_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

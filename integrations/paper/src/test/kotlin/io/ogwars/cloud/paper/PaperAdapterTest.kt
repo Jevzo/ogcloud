@@ -10,6 +10,7 @@ import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.Visibility
 import io.ogwars.cloud.text.Color
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -39,6 +40,7 @@ class PaperAdapterTest {
             .setTabPrefix("<gradient:#000000:#ffffff>[A]</gradient>")
             .build()
     private val ranks = mutableMapOf<UUID, Rank>()
+    private val visibility = mockk<Visibility> { every { sees(any(), any()) } returns true }
     private val runtime =
         mockk<ServerRuntime> {
             every { messages } returns Messages.load()
@@ -108,6 +110,7 @@ class PaperAdapterTest {
             BukkitPlayers(server),
             packetTeams(folia = false) { to, _ -> told += to },
             StoredTexts(),
+            { visibility },
         ) { ranks[it] }.enable(true)
 
         told.toSet() shouldBe setOf(steve, alex)
@@ -127,6 +130,7 @@ class PaperAdapterTest {
                 BukkitPlayers(server),
                 packetTeams(folia = false) { _, change -> changes += change },
                 StoredTexts(),
+                { visibility },
             ) { ranks[it] }
         PaperLine(MockBukkit.createMockPlugin(), folia = false).everySecond(tablist::settle)
 

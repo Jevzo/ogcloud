@@ -5,10 +5,13 @@ import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.node.v1.ListNpcsResponse
 import io.ogwars.cloud.controller.template.TemplateVersions
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.store.ChatRuleStore
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
+import io.ogwars.cloud.domain.store.PortalStore
+import io.ogwars.cloud.domain.store.PunishmentTemplateStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.SessionStore
@@ -31,6 +34,9 @@ class ReadModelSync(
     private val network: NetworkSettingsStore,
     private val permissionGroups: PermissionGroupStore,
     private val npcs: NpcStore,
+    private val portals: PortalStore,
+    private val punishmentTemplates: PunishmentTemplateStore,
+    private val chatRules: ChatRuleStore,
     private val readModels: ReadModelStore,
     private val broadcasts: NodeBroadcasts,
     private val permissions: PlayerPermissions,
@@ -96,7 +102,7 @@ class ReadModelSync(
         // Before the broadcast below, which makes the load balancers read both again.
         val icon = settings.value.serverIcon?.toByteArray()
         readModels.write(ReadModelKind.SERVER_ICON, ValkeyKeys.NETWORK_SETTINGS_ID, icon, iconWrite)
-        val message = ReadModelMessages.networkSettings(settings, ::reportInvalid)
+        val message = ReadModelMessages.networkSettings(settings, enabledRules().any { it.punishes }, ::reportInvalid)
         val write = if (resync) ReadModelWrite.Replace(stored) else ReadModelWrite.Overwrite
         if (!readModels.write(
                 ReadModelKind.NETWORK_SETTINGS,
@@ -141,9 +147,33 @@ class ReadModelSync(
         broadcasts.npc(npcId, groupId.value, deleted)
     }
 
+    /** The group's portals; its servers load them all again on any change (D-0361). */
+    fun portals(
+        groupId: GroupId,
+        resync: Boolean = false,
+    ) {
+        val write = ReadModelWrite.of(readModels, ReadModelKind.PORTALS_BY_GROUP, groupId.value, resync)
+        val current = ReadModelMessages.portals(portals.findByGroup(groupId).map { it.value })
+        val changed =
+            readModels.write(ReadModelKind.PORTALS_BY_GROUP, groupId.value, current.toByteArray(), write)
+        if (changed || !resync) broadcasts.portals(groupId.value)
+    }
+
     /**
-     * Rebuilds the config read models (groups, active templates, NPCs, network, permission groups) and the online
-     * players' ranks, and broadcasts what differs, e.g. after a lost announcement or a Valkey failover.
+     * The chat rules that are on, which every backend loads again on any change (D-0366). Whether the chat is kept hangs
+     * on them too, and stands in the network settings.
+     */
+    fun chatRules(resync: Boolean = false) {
+        val write = ReadModelWrite.of(readModels, ReadModelKind.CHAT_RULE_LIST, ValkeyKeys.LIST_ID, resync)
+        val current = ReadModelMessages.chatRules(enabledRules()).toByteArray()
+        val changed = readModels.write(ReadModelKind.CHAT_RULE_LIST, ValkeyKeys.LIST_ID, current, write)
+        if (changed || !resync) broadcasts.chatRules()
+        networkSettings(resync = true)
+    }
+
+    /**
+     * Rebuilds the config read models (groups, active templates, NPCs, portals, network, permission groups, punishment
+     * templates, chat rules) and the online players' ranks, and broadcasts what differs, e.g. after a lost announcement or a Valkey failover.
      */
     fun resyncAll() {
         val active = groups.findAll().map { it.value.id }
@@ -151,16 +181,15 @@ class ReadModelSync(
         active.forEach { id ->
             group(id, resync = true)
             resyncNpcs(id)
+            portals(id, resync = true)
         }
         (readModels.ids(ReadModelKind.GROUP) - activeIds).forEach { group(GroupId(it), resync = true) }
         groupList()
         // A group restored meanwhile gets its list back on the next resync.
-        (
-            readModels.ids(
-                ReadModelKind.NPCS_BY_GROUP,
-            ) - activeIds
-        ).forEach { readModels.delete(ReadModelKind.NPCS_BY_GROUP, it) }
-        networkSettings(resync = true)
+        listOf(ReadModelKind.NPCS_BY_GROUP, ReadModelKind.PORTALS_BY_GROUP).forEach { kind ->
+            (readModels.ids(kind) - activeIds).forEach { readModels.delete(kind, it) }
+        }
+        chatRules(resync = true)
         val permissionGroupIds = permissionGroups.findAll().map { it.value.id }.toSet()
         (
             permissionGroupIds +
@@ -169,8 +198,15 @@ class ReadModelSync(
                 )
         ).forEach { permissionGroup(it, resync = true) }
         permissionGroupList()
+        punishmentTemplates()
         sessions.allOnline().forEach(permissions::resync)
     }
+
+    /** The templates for the gateway's checks and the in-game list; only queried, so never broadcast. */
+    fun punishmentTemplates() =
+        writeList(ReadModelKind.PUNISHMENT_TEMPLATE_LIST) {
+            ReadModelMessages.punishmentTemplates(punishmentTemplates.findAll().map { it.value })
+        }
 
     /** Every group for the gateway's ListGroups (D-0132); only queried, so never broadcast. */
     private fun groupList() =
@@ -218,6 +254,8 @@ class ReadModelSync(
     private fun resyncOnlinePlayers() {
         sessions.onlinePlayers().forEach(permissions::publish)
     }
+
+    private fun enabledRules() = chatRules.findAll().map { it.value }.filter { it.enabled }
 
     private fun npcsOf(groupId: GroupId) = npcs.findByGroup(groupId).map { it.value }
 }

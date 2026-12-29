@@ -41,6 +41,7 @@ import {
   GROUP_LABEL,
   groupLogs,
   loginHistogram,
+  platformUsage,
   saveLogs,
   usage,
 } from "./probe.ts";
@@ -149,7 +150,7 @@ async function run(context: Suite): Promise<boolean> {
     proxyVersion = await growProxies(context, proxy);
     const baseline = {
       servers: await runningServers(api),
-      usage: await usage(target, target.namespace),
+      usage: await platformUsage(target),
     };
     console.log(
       `Baseline: ${baseline.servers} servers, ${describe(baseline.usage)}`,
@@ -173,7 +174,7 @@ async function run(context: Suite): Promise<boolean> {
     await sleep(SETTLE_MS);
     const idle = {
       servers: await runningServers(api),
-      usage: await usage(target, target.namespace),
+      usage: await platformUsage(target),
     };
     const idleGames = await usage(target, SERVERS_NAMESPACE);
     console.log(
@@ -197,7 +198,7 @@ async function run(context: Suite): Promise<boolean> {
     await sleep(SETTINGS.holdSeconds * 1000);
     const loaded = {
       players: players.length,
-      usage: await usage(target, target.namespace),
+      usage: await platformUsage(target),
     };
     const loadedGames = await usage(target, SERVERS_NAMESPACE);
     console.log(

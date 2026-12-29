@@ -4,9 +4,13 @@ import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.health.OPEN_SCHEMA_GATE
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.login.LoginResolver
+import io.ogwars.cloud.controller.punishment.InMemoryPunishmentStore
+import io.ogwars.cloud.controller.punishment.InMemoryPunishmentTemplateStore
+import io.ogwars.cloud.controller.readmodel.InMemoryChatRuleStore
 import io.ogwars.cloud.controller.readmodel.InMemoryNpcStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPermissionGroupStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
+import io.ogwars.cloud.controller.readmodel.InMemoryPortalStore
 import io.ogwars.cloud.controller.readmodel.PlayerPermissions
 import io.ogwars.cloud.controller.readmodel.ReadModelSync
 import io.ogwars.cloud.controller.readmodel.RecordingBroadcasts
@@ -16,6 +20,7 @@ import io.ogwars.cloud.controller.template.TemplateVersions
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.store.InMemoryObjectStore
+import io.ogwars.cloud.livestate.ValkeyChatMemory
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import io.ogwars.cloud.livestate.ValkeySessionStore
 import io.ogwars.cloud.messaging.EventPublisher
@@ -58,6 +63,8 @@ class ControllerConsumersTest {
             HeartbeatHandler(f.lifecycle),
             GameStateHandler(f.lifecycle),
             PlayerActivityHandler(ValkeySessionStore(TestValkey.connection), f.events),
+            LastSeenHandler(InMemoryPlayerStore()),
+            ChatSaidHandler(f.servers, InMemoryPlayerStore(), ValkeyChatMemory(TestValkey.connection), f.clock),
             snapshotHandler(),
             configHandler(),
             JobRequestedHandler {},
@@ -67,9 +74,11 @@ class ControllerConsumersTest {
         val sessions = ValkeySessionStore(TestValkey.connection)
         val permissionGroups = InMemoryPermissionGroupStore(permissionGroup("default", isDefault = true))
         val readModels = ValkeyReadModelStore(TestValkey.connection)
+        val players = InMemoryPlayerStore()
+        val punishments = InMemoryPunishmentStore(players)
         return PlayerSnapshotHandler(
             sessions,
-            LoginResolver(InMemoryPlayerStore(), permissionGroups, f.network, sessions, readModels, f.clock),
+            LoginResolver(players, permissionGroups, punishments, f.network, sessions, readModels, f.clock),
         )
     }
 
@@ -78,13 +87,19 @@ class ControllerConsumersTest {
         val sessions = ValkeySessionStore(TestValkey.connection)
         val permissionGroups = InMemoryPermissionGroupStore(permissionGroup("default", isDefault = true))
         val broadcasts = RecordingBroadcasts()
-        val permissions = PlayerPermissions(InMemoryPlayerStore(), permissionGroups, sessions, readModels, broadcasts)
+        val players = InMemoryPlayerStore()
+        val punishments = InMemoryPunishmentStore(players)
+        val permissions =
+            PlayerPermissions(players, permissionGroups, punishments, sessions, readModels, broadcasts, f.clock)
         val sync =
             ReadModelSync(
                 f.groupStore,
                 f.network,
                 permissionGroups,
                 InMemoryNpcStore(),
+                InMemoryPortalStore(),
+                InMemoryPunishmentTemplateStore(),
+                InMemoryChatRuleStore(),
                 readModels,
                 broadcasts,
                 permissions,

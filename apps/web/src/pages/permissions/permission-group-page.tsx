@@ -15,11 +15,11 @@ import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
 import { Shield, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { useDeleteAction } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
-import { contractSchema, useViewSettingsForm } from "../../form.tsx";
+import { EditorForm, EditorPage, useRecordForm } from "../../editing.tsx";
+import { settingsSchema } from "../../form.tsx";
+import { LookCard } from "../../look-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPermissionGroup } from "../../placeholders.ts";
@@ -27,8 +27,8 @@ import { useTextValidator } from "../../texts.ts";
 import { invalidNode, PermissionsEditor } from "./permissions-editor.tsx";
 import { RankLook } from "./rank-look.tsx";
 
-const SettingsForm = contractSchema<{ settings: PermissionGroupSettings }>(
-  z.object({ settings: PermissionGroupUpdateBody.shape.settings }),
+const SettingsForm = settingsSchema<PermissionGroupSettings>(
+  PermissionGroupUpdateBody,
 );
 
 /** One permission group's page: its look and nodes edited in place, previewed as the game shows them. */
@@ -67,10 +67,6 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
     list: "/permissions",
     listPath: getPermissionGroupListQueryKey()[0],
   });
-  const outcome = useDetailSave<PermissionGroupView>(
-    getPermissionGroupGetQueryKey(view.id),
-    getPermissionGroupListQueryKey()[0],
-  );
   const validators = {
     chatPrefix: useTextValidator("CHAT_PREFIX"),
     chatSuffix: useTextValidator("CHAT_SUFFIX"),
@@ -78,11 +74,12 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
     tabPrefix: useTextValidator("TAB_PREFIX"),
   };
 
-  const { form, changes, saving } = useViewSettingsForm({
+  const { form, changes, saving } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (data, { id }) => update.mutateAsync({ id, data }),
-    ...outcome,
+    queryKey: getPermissionGroupGetQueryKey(view.id),
+    listPath: getPermissionGroupListQueryKey()[0],
   });
   const display = useStore(
     form.store,
@@ -112,9 +109,9 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
         changes={changes}
         saving={saving}
         aside={
-          <Card title={t("permissions.look.title")}>
+          <LookCard>
             <RankLook display={display} />
-          </Card>
+          </LookCard>
         }
       >
         <Card title={t("permissions.form.basics")}>

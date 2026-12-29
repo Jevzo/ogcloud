@@ -5,7 +5,7 @@ name: Heavy tests
 # any branch.
 on:
   push:
-    branches: [v2, main]
+    branches: [main]
     paths-ignore:
       - docs/**
       - apps/landing/**
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # N-1 is a tag or origin/v2, so the history comes along.
+          # N-1 is a tag, so the history comes along.
           fetch-depth: 0
       - uses: ./.github/actions/free-disk
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
@@ -118,7 +118,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Both installs are seeded through the setup wizard in Chromium (T-0710).
       - run: pnpm --filter @ogcloud/e2e exec playwright install --with-deps chromium
-      # Without a tag, origin/v2 is this commit after a push, which the test refuses (D-0191).
       - run: mise run test:upgrade
         env:
           OGCLOUD_UPGRADE_FROM: ${{ inputs.upgrade_from }}

@@ -1,54 +1,94 @@
-# The dashboard's server (D-0214): static files, the app's routes on index.html, and the security headers.
+# The dashboard's server (D-0214): static files, the app's routes on index.html, and the security headers. It also
+# passes the API's paths on, so Traefik needs no way into OgCloud's namespace (D-0376).
 {
 	admin off
 	persist_config off
 	auto_https off
 	log {
 		output stdout
-		format json
+		# A call that fails is logged with its address, and a ticket in it may still open a case's files (D-0365).
+		format filter {
+			wrap json
+			request>uri query {
+				replace ticket REDACTED
+			}
+		}
 	}
+	servers {
+		# Only Traefik reaches this port, by the chart's network policy; what it says of a visitor is passed on.
+		trusted_proxies static private_ranges 100.64.0.0/10
+	}
+	# Event streams stay open for minutes; a pod told to stop does not wait for them.
+	grace_period 30s
 }
 
 :8080 {
-	root * /srv
-	encode zstd gzip
-
-	header {
-		-Server
-		X-Content-Type-Options nosniff
-		X-Frame-Options DENY
-		Referrer-Policy same-origin
-		Cross-Origin-Opener-Policy same-origin
-		Cross-Origin-Resource-Policy same-origin
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+	# What the API serves (D-0098): its answers keep their own headers.
+	@api path /api /api/* /oauth2 /oauth2/* /.well-known /.well-known/* /login /login/* /webauthn /webauthn/*
+	handle @api {
+		header {
+			-Server
+			-Via
+			defer
+		}
+		reverse_proxy {$OGCLOUD_API_ADDRESS:127.0.0.1:8081} {
+			# An API pod that is just being replaced refuses connections for a moment.
+			lb_try_duration 3s
+			transport http {
+				dial_timeout 3s
+				# Shorter than the API's own minute, or a connection it just closed would lose a call.
+				keepalive 30s
+			}
+		}
 	}
 
-	# Ready only while there is an app to serve; the page itself goes out only with its CSP, below.
-	@app file /index.html
-	handle /healthz {
-		respond @app 200
-		respond 503
-	}
-
-	# Vite hashes these names, so a file never changes under one and browsers keep it a year. A name the next release has,
-	# asked of a pod that still runs this one, is not kept: the browser asks again.
-	handle /assets/* {
-		@built file
-		@unknown not file
-		header @built Cache-Control "public, max-age=31536000, immutable"
-		header @unknown Cache-Control no-store
-		respond @unknown 404
-		file_server
-	}
-
-	# Every other path is one of the app's routes. Each response gets a fresh nonce in index.html and in the CSP,
-	# so the styles the app inserts load and nothing else inline does (D-0219). Minecraft heads come from mc-heads.net
-	# (D-0235), and the modpack picker reads Modrinth's API (D-0268).
 	handle {
-		header Cache-Control no-store
-		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: https://mc-heads.net; font-src 'self'; connect-src 'self' https://api.modrinth.com; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-		rewrite * /index.html
-		templates
-		file_server
+		root * /srv
+		encode zstd gzip
+
+		header {
+			-Server
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy same-origin
+			Cross-Origin-Opener-Policy same-origin
+			Cross-Origin-Resource-Policy same-origin
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		}
+
+		# Ready only while there is an app to serve; the page itself goes out only with its CSP, below.
+		@app file /index.html
+		handle /healthz {
+			respond @app 200
+			respond 503
+		}
+
+		# Vite hashes these names, so a file never changes under one and browsers keep it a year. A name the next release has,
+		# asked of a pod that still runs this one, is not kept: the browser asks again.
+		handle /assets/* {
+			@built file
+			@unknown not file
+			header @built Cache-Control "public, max-age=31536000, immutable"
+			header @unknown Cache-Control no-store
+			respond @unknown 404
+			file_server
+		}
+
+		# The licences of what the pages carry of others (D-0360).
+		handle /third-party.txt {
+			header Cache-Control no-cache
+			file_server
+		}
+
+		# Every other path is one of the app's routes. Each response gets a fresh nonce in index.html and in the CSP,
+		# so the styles the app inserts load and nothing else inline does (D-0219). Minecraft heads come from mc-heads.net
+		# (D-0235), and the modpack picker reads Modrinth's API (D-0268).
+		handle {
+			header Cache-Control no-store
+			header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: https://mc-heads.net; media-src 'self'; font-src 'self'; connect-src 'self' https://api.modrinth.com; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			rewrite * /index.html
+			templates
+			file_server
+		}
 	}
 }

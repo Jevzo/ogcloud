@@ -45,7 +45,10 @@ export const isInGame = ({ view }: Machine) =>
   view.gameState === "INGAME" || view.gameState === "ENDING";
 
 /** The servers of the screenshots with their players, and `spare` more people who are not online yet. */
-export function firstMachines(spare: number): {
+export function firstMachines(
+  spare: number,
+  banned: (person: Person) => boolean,
+): {
   machines: Machine[];
   away: Person[];
 } {
@@ -62,8 +65,9 @@ export function firstMachines(spare: number): {
   const proxies = machines.filter(isProxy);
   const backends = machines.filter((machine) => !isProxy(machine));
   const online = backends.reduce((sum, { view }) => sum + view.players, 0);
-  const crowd = crowdOf(online + spare);
-  const away = crowd.splice(online);
+  const people = crowdOf(online + spare);
+  const crowd = people.filter((person) => !banned(person));
+  const away = [...crowd.splice(online), ...people.filter(banned)];
   crowd.forEach((person, index) => {
     person.proxyId = proxies[index % proxies.length]?.view.id ?? null;
   });

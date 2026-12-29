@@ -5,6 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { messageOf } from "./errors.ts";
 import { HttpStatus, statusOf } from "./http.ts";
+import { CHAT_RULE_LIST } from "./navigation.ts";
 
 /** A list whose entries have pages of their own; its path and its texts go by this name. */
 type Area =
@@ -13,6 +14,10 @@ type Area =
   | "players"
   | "permissions"
   | "npcs"
+  | "portals"
+  | "moderation"
+  | "chatRules"
+  | "cases"
   | "users"
   | "roles"
   | "clients";
@@ -52,7 +57,10 @@ export function DetailFallback({
   const { t } = useTranslation("web");
   const gone = missing || statusOf(query.error) === HttpStatus.NOT_FOUND;
   const back = (
-    <Link to={`/${area}`} className="font-label text-accent">
+    <Link
+      {...(area === "chatRules" ? CHAT_RULE_LIST : { to: `/${area}` })}
+      className="font-label text-accent"
+    >
       {t(`${area}.detail.back`)}
     </Link>
   );

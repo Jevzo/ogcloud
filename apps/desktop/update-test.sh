@@ -32,6 +32,7 @@ case $(uname -s) in
     log=$HOME/Library/Logs/io.ogwars.cloud.desktop/OgCloud.log
     stop() { pkill -x ogcloud-desktop || true; }
     install_package() { tar -xzf "$1" -C "$work"; }
+    licences() { echo "$work/OgCloud.app/Contents/Resources/licenses"; }
     start() { open "$work/OgCloud.app"; }
     press() { osascript apps/desktop/press-update.applescript; }
     picture() { screencapture -x "$1"; }
@@ -47,6 +48,15 @@ case $(uname -s) in
         *) app=$work/OgCloud.AppImage && cp "$1" "$app" && chmod +x "$app" ;;
       esac
     }
+    licences() {
+      case $app in
+        *.AppImage)
+          (cd "$work" && "$app" --appimage-extract >/dev/null)
+          echo "$work/squashfs-root/usr/lib/OgCloud/licenses"
+          ;;
+        *) echo /usr/lib/OgCloud/licenses ;;
+      esac
+    }
     start() { APPIMAGE_EXTRACT_AND_RUN=1 "$app" >/dev/null 2>&1 & }
     press() {
       xdotool windowfocus --sync "$(xdotool search --onlyvisible --name '^OgCloud$' | head -n 1)"
@@ -59,6 +69,7 @@ case $(uname -s) in
     running() { tasklist //V; }
     stop() { taskkill //F //IM ogcloud-desktop.exe >/dev/null 2>&1 || true; }
     install_package() { "$1" //S; }
+    licences() { echo "$LOCALAPPDATA/OgCloud/licenses"; }
     start() { "$LOCALAPPDATA/OgCloud/ogcloud-desktop.exe" >/dev/null 2>&1 & }
     script() { powershell -NoProfile -ExecutionPolicy Bypass -File "$@"; }
     press() { script apps/desktop/press-update.ps1; }
@@ -110,6 +121,12 @@ for kind in "${kinds[@]}"; do
   stop
   rm -f "$log"
   install_package "$packages/$OLD/ogcloud-desktop-$OLD-$kind"
+  texts=$(licences)
+  expected=(LICENSE THIRD-PARTY.txt THIRD-PARTY-PAGES.txt)
+  [[ $kind != *.AppImage ]] || expected+=(SYSTEM-PACKAGES.txt THIRD-PARTY-APPIMAGE.txt)
+  for text in "${expected[@]}"; do
+    [[ -s $texts/$text ]] || fail "$kind has no $text"
+  done
   start
   says "OgCloud $OLD starts" "$BUTTON_WAIT"
   says "Version $NEW is there" "$BUTTON_WAIT"

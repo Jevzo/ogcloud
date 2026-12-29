@@ -4,15 +4,8 @@ name: GHCR cleanup
 # release, and untagged images are deleted unless a kept one refers to them (architectures, attestations, signatures).
 # What is younger than 3 days always stays.
 on:
-  # GitHub runs schedules only from the default branch; until v2 is main, main's pointer workflow calls this (D-0199).
   schedule:
     - cron: "23 4 * * 1"
-  workflow_call:
-    inputs:
-      dry_run:
-        description: Only log what would be deleted
-        type: boolean
-        default: false
   workflow_dispatch:
     inputs:
       dry_run:
@@ -39,7 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: v2
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - id: packages

@@ -2,15 +2,19 @@ package io.ogwars.cloud.api.events
 
 import io.ogwars.cloud.api.jobs.JobManagement
 import io.ogwars.cloud.contracts.events.v1.AlertRaised
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.JobProgress
 import io.ogwars.cloud.contracts.events.v1.ScalingDecided
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
+import io.ogwars.cloud.domain.audit.Actor
+import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.scaling.ScalingAction
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.store.JobStore
+import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.livestate.toDomain
 import io.ogwars.cloud.messaging.KafkaComponents
@@ -18,6 +22,7 @@ import io.ogwars.cloud.messaging.KafkaTopics
 import io.ogwars.cloud.messaging.ListenerContainers
 import io.ogwars.cloud.messaging.NonRetryableEventException
 import io.ogwars.cloud.messaging.protobufContainer
+import io.ogwars.cloud.messaging.toUuid
 import com.google.protobuf.Message
 import com.google.protobuf.Parser
 import org.springframework.stereotype.Component
@@ -64,6 +69,11 @@ data class AlertEvent(
     val attributes: Map<String, String>,
 )
 
+/** `case`: a case was opened, changed or deleted (D-0363). */
+data class CaseEvent(
+    val caseId: UUID,
+)
+
 /**
  * Feeds this replica's live-update streams from Kafka (D-0105): a consumer group of its own per topic sees every
  * record from now on and commits nothing, so it disappears with the replica.
@@ -73,6 +83,7 @@ class LiveEventFeed(
     private val components: KafkaComponents,
     private val events: LiveEvents,
     private val jobs: JobStore,
+    private val users: WebUserStore,
     ids: IdGenerator,
 ) : ListenerContainers() {
     private val replica = ids.next()
@@ -82,6 +93,7 @@ class LiveEventFeed(
             container(KafkaTopics.JOB_PROGRESS, "jobs", JobProgress.parser(), ::job),
             container(KafkaTopics.SCALING_DECIDED, "scaling", ScalingDecided.parser(), ::scaling),
             container(KafkaTopics.ALERT_RAISED, "alerts", AlertRaised.parser(), ::alert),
+            container(KafkaTopics.CASE_CHANGED, "cases", CaseChanged.parser(), ::case),
         )
 
     private fun server(event: ServerLifecycleChanged) =
@@ -126,6 +138,17 @@ class LiveEventFeed(
             AlertEvent(event.subjectId, event.severity.toApi(), event.kind, event.attributesMap),
             ApiPermission.OVERVIEW_READ.scope,
         )
+
+    // Whoever a case is about must not learn of it, not even that something changed.
+    private fun case(event: CaseChanged) {
+        val subject = users.findByLinkedPlayer(event.playerUuid.toUuid("player_uuid"))?.value
+        events.publish(
+            "case",
+            CaseEvent(event.caseId.toUuid("case_id")),
+            ApiPermission.MODERATION_READ.scope,
+            except = subject?.let { Actor(ActorType.USER, it.id.toString()) },
+        )
+    }
 
     // Unspecified or unknown values come from a newer or broken producer; the broadcast skips the record.
     private fun ProtoAlertSeverity.toApi(): AlertSeverity =

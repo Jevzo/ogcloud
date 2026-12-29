@@ -11,6 +11,7 @@ description: Where to look first, and what the usual problems mean.
 
    ```sh
    kubectl -n ogcloud get pods
+   kubectl -n ogcloud-edge get pods
    kubectl -n ogcloud-servers get pods
    ```
 
@@ -26,6 +27,7 @@ description: Where to look first, and what the usual problems mean.
    | `deployment/ogcloud-api` | The dashboard and signing in |
    | `deployment/ogcloud-gateway` | Plugins that have no connection |
    | `deployment/ogcloud-loadbalancer` | Players who do not get as far as a proxy |
+   | `deployment/ogcloud-web`, with `-n ogcloud-edge` | A dashboard that does not open at all |
 
 A game server's own log is in its pod: `kubectl -n ogcloud-servers logs -f <pod> -c server`. When the server ends, also in a crash, pod
 and log are gone at once. The [monitoring](/run/monitoring/) keeps every log for 14 days.

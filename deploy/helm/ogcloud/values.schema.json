@@ -18,7 +18,10 @@
     "namespaces": {
       "type": "object",
       "additionalProperties": false,
-      "properties": { "servers": { "type": "string", "minLength": 1 } }
+      "properties": {
+        "servers": { "type": "string", "minLength": 1 },
+        "edge": { "type": "string", "minLength": 1 }
+      }
     },
     "platformNodes": {
       "description": "The nodes that may run the platform; from three on, a majority of each store survives losing one.",
@@ -408,12 +411,46 @@
         "auditLog": { "$ref": "#/definitions/duration" },
         "scalingLog": { "$ref": "#/definitions/duration" },
         "finishedJobs": { "$ref": "#/definitions/duration" },
+        "addressFingerprints": { "$ref": "#/definitions/duration" },
         "backups": {
           "description": "Days, such as 14d.",
           "type": "string",
           "pattern": "^[1-9][0-9]*d$"
         },
         "jobTtlSeconds": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "moderation": {
+      "description": "Players' reports and the cases they become (D-0363).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reports": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allowed": { "type": "integer", "minimum": 1 },
+            "window": { "$ref": "#/definitions/duration" },
+            "reportableFor": { "$ref": "#/definitions/duration" }
+          }
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxSize": { "$ref": "#/definitions/dataSize" },
+            "maxPerCase": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "secondAccounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "maxAccounts": { "type": "integer", "minimum": 2 }
+          }
+        },
+        "caseFreedAfter": { "$ref": "#/definitions/duration" }
       }
     },
     "edge": {
@@ -545,6 +582,11 @@
             "port": { "type": "integer" },
             "publicHost": { "type": "string" }
           }
+        },
+        "proxy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "resources": { "$ref": "#/definitions/resources" } }
         }
       }
     }

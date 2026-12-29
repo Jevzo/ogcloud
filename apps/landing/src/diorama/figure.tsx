@@ -19,6 +19,9 @@ interface FigureProps {
   still: boolean;
 }
 
+/** The one player of the network whose name shows. */
+export const THORSTEN = "TestoThorsten";
+
 const onDrawing = (point: Point) => project(point, ISLAND_HEIGHT);
 const moveTo = ({ x, y }: Point) =>
   `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
@@ -62,7 +65,7 @@ export const Figure = memo(function Figure({
     <g ref={group} style={{ transform: moveTo(onDrawing(standing(place))) }}>
       <g className={walking && !still ? "walking" : undefined}>
         <Body look={player.look} />
-        {player.isThorsten && <NameTag name="TestoThorsten" />}
+        {player.isThorsten && <NameTag name={THORSTEN} />}
       </g>
     </g>
   );
@@ -94,7 +97,7 @@ const PARTS = [
   { part: "hair", z: 1.36, width: 0.48, depth: 0.48, height: 0.13 },
 ] as const;
 
-const Body = memo(function Body({ look }: { look: number }) {
+export const Body = memo(function Body({ look }: { look: number }) {
   return (
     <g className={`look-${look}`}>
       {PARTS.map(({ part, z, width, depth, height }) => (
@@ -115,10 +118,15 @@ const Body = memo(function Body({ look }: { look: number }) {
   );
 });
 
-function NameTag({ name }: { name: string }) {
+/** How far the game's typeface moves on for each letter at the size of a name tag, and the room around a name. */
+const LETTER = 10;
+const TAG_PADDING = 6;
+
+export function NameTag({ name }: { name: string }) {
+  const width = name.length * LETTER + TAG_PADDING;
   return (
-    <g className="name-tag">
-      <rect x="-68" y="-58" width="136" height="22" />
+    <g className={name === THORSTEN ? "name-tag name-tag-known" : "name-tag"}>
+      <rect x={-width / 2} y="-58" width={width} height="22" />
       <text y="-42" textAnchor="middle">
         {name}
       </text>

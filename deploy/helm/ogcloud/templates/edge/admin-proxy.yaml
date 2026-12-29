@@ -1,0 +1,53 @@
+{{- /*
+Passes the admin UIs on, since Traefik reaches nothing outside the edge namespace (D-0376). It is a Deployment of its
+own, so that the public dashboard's server has no way to Infisical.
+*/}}
+{{- if or .Values.admin.gateway.enabled (include "ogcloud.grafanaSso" .) }}
+{{- $labels := dict "root" . "component" "admin-proxy" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ogcloud-admin-proxy
+  namespace: {{ include "ogcloud.edgeNamespace" . }}
+  labels:
+    {{- include "ogcloud.componentLabels" $labels | nindent 4 }}
+data:
+  Caddyfile: |
+    {{- include "ogcloud.adminProxyConfig" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ogcloud-admin-proxy
+  namespace: {{ include "ogcloud.edgeNamespace" . }}
+  labels:
+    {{- include "ogcloud.componentLabels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "ogcloud.selector" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ogcloud.selector" $labels | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "ogcloud.adminProxyConfig" . | sha256sum }}
+    spec:
+      {{- include "ogcloud.platformPod" (dict "root" . "service" "admin-proxy") | nindent 6 }}
+      containers:
+        - name: admin-proxy
+          {{- include "ogcloud.caddyContainer" (dict "root" . "resources" .Values.admin.proxy.resources) | nindent 10 }}
+          volumeMounts:
+            {{- include "ogcloud.commonMounts" . | nindent 12 }}
+            - name: config
+              mountPath: /etc/caddy
+              readOnly: true
+      volumes:
+        {{- include "ogcloud.commonVolumes" . | nindent 8 }}
+        - name: config
+          configMap:
+            name: ogcloud-admin-proxy
+---
+{{ include "ogcloud.caddyService" $labels }}
+{{- end }}

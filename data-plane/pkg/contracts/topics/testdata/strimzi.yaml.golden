@@ -28,6 +28,7 @@ spec:
   replicas: {{ .Values.kafka.replicationFactor }}
   config:
     retention.ms: "43200000"
+    segment.ms: "14400000"
 ---
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic

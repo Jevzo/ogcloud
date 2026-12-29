@@ -1,9 +1,9 @@
 package io.ogwars.cloud.node.core.runtime
 
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.GameState
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
-import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.node.v1.Delivery
@@ -15,6 +15,9 @@ import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.node.client.DeliveryOutcome
 import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
+import io.ogwars.cloud.node.core.moderation.MuteGuard
+import io.ogwars.cloud.node.core.moderation.PunishmentTexts
+import io.ogwars.cloud.node.core.moderation.TypedCommand
 import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.query.NodeQueries
@@ -22,7 +25,9 @@ import io.ogwars.cloud.node.core.sdk.LiveChannelHub
 import io.ogwars.cloud.node.core.state.NetworkState
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.Visibility
 import io.ogwars.cloud.sdk.OgCloudNode
+import java.time.Clock
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -44,11 +49,19 @@ abstract class NodeRuntime(
     val texts: StoredTexts,
     private val scheduler: ScheduledExecutorService,
     protected val callbacks: Executor,
+    protected val clock: Clock,
     sessionOf: (SessionListener) -> NodeSession,
 ) : AutoCloseable {
     protected val log: System.Logger = System.getLogger(javaClass.name)
     val network = NetworkState()
-    val permissions = PermissionCache(queries)
+    val permissions = PermissionCache(queries, clock)
+    protected val punishments = PunishmentTexts(messages, texts, network, clock)
+
+    /** What muted players may not write here (D-0364). */
+    val mutes = MuteGuard(permissions, network, punishments, clock)
+
+    /** Who hides here, and who sees them all the same (D-0363). */
+    val visibility = Visibility(permissions)
     protected val session: NodeSession = sessionOf(Listener())
     internal val live = LiveChannelHub(session, callbacks)
 
@@ -62,7 +75,8 @@ abstract class NodeRuntime(
     fun start() {
         session.start()
         every(HEARTBEAT, "heartbeat", task = ::heartbeat)
-        every(RANK_RETRY, "rank retry") { permissions.reloadPending().whenComplete(::reloaded) }
+        every(ARRIVAL_RETRY, "arrivals' rank retry") { permissions.reloadArrivals().whenComplete(::retried) }
+        every(RANK_RETRY, "rank retry") { permissions.reloadPending().whenComplete(::retried) }
         every(RANK_REFRESH, "rank refresh") { permissions.reloadAll().whenComplete(::reloaded) }
         startTasks()
     }
@@ -71,6 +85,31 @@ abstract class NodeRuntime(
         tasks.forEach { it.cancel(false) }
         session.close()
     }
+
+    /**
+     * [command] addressed to nobody, if [player] whispers with it to somebody they cannot see: the server then answers in
+     * its own words, as for any player who is not here (D-0363).
+     */
+    fun toNobody(
+        player: UUID,
+        command: String,
+    ): String? {
+        val (label, recipient, message) = WHISPER.matchEntire(command)?.destructured ?: return null
+        // Other plugins ask the server whom a player sees.
+        if (!TypedCommand(label).isMinecraftsWhisper) return null
+        val unseen = platform.onlinePlayers().any { it.isCalled(recipient) && !visibility.sees(player, it.uuid) }
+        return if (unseen) "$label$NOBODY$message" else null
+    }
+
+    /** Minecraft takes a player's id in place of the name, and both in quotes. */
+    private fun OnlinePlayer.isCalled(typed: String): Boolean {
+        val given = typed.trim('"', '\'')
+        return name.equals(given, ignoreCase = true) || uuid == runCatching { UUID.fromString(given) }.getOrNull()
+    }
+
+    /** Whom players know to be here; hidden moderators count nowhere. */
+    protected fun visiblePlayers(): List<OnlinePlayer> =
+        platform.onlinePlayers().filterNot { visibility.isHidden(it.uuid) }
 
     /** A joined player's rank: the proxy passes the profile its login returned, a backend loads it. */
     protected fun loadRank(
@@ -92,10 +131,13 @@ abstract class NodeRuntime(
                 }
 
                 else -> {
-                    platform.ranksChanged(setOf(player))
+                    ranksChanged(setOf(player))
                 }
             }
         }
+
+    /** These players' ranks, or what they may not do, were loaded or changed. */
+    protected open fun ranksChanged(players: Set<UUID>) = platform.ranksChanged(players)
 
     /** Runs [task] every [interval]; a failure is logged and the next run still happens. */
     protected fun every(
@@ -125,11 +167,26 @@ abstract class NodeRuntime(
 
     protected open fun permissionGroupChanged(update: PermissionGroupUpdated) = Unit
 
-    protected open fun npcChanged(update: NpcUpdated) = Unit
+    protected open fun npcsChanged() = Unit
 
-    /** Deliveries only some node types get: transfers and link codes go to proxies (D-0116). */
+    protected open fun portalsChanged() = Unit
+
+    protected open fun chatRulesChanged() = Unit
+
+    /** A case was opened or changed (D-0363); only proxies hear of it. */
+    protected open fun caseChanged(change: CaseChanged) = Unit
+
+    /** Deliveries only some node types get: transfers, link codes and moderators' answers go to proxies (D-0116). */
     protected open fun deliverOther(delivery: Delivery): CompletableFuture<DeliveryOutcome> =
         CompletableFuture.completedFuture(DeliveryOutcome(false, "not for ${identity.groupType}"))
+
+    /** Whatever failed before a retry was logged then. */
+    private fun retried(
+        players: Set<UUID>?,
+        error: Throwable?,
+    ) {
+        if (error == null) reloaded(players, null) else log.log(System.Logger.Level.DEBUG, "Ranks still missing", error)
+    }
 
     private fun reloaded(
         players: Set<UUID>?,
@@ -138,7 +195,7 @@ abstract class NodeRuntime(
         if (error != null) {
             log.log(System.Logger.Level.WARNING, "Could not reload ranks", error)
         } else if (!players.isNullOrEmpty()) {
-            platform.ranksChanged(players)
+            ranksChanged(players)
         }
     }
 
@@ -148,7 +205,7 @@ abstract class NodeRuntime(
         val heartbeat =
             Heartbeat
                 .newBuilder()
-                .setPlayers(sample.players)
+                .setPlayers(visiblePlayers().size)
                 .setMaxPlayers(identity.maxPlayers)
                 .setTps(sample.tps)
                 .setMspt(sample.mspt)
@@ -182,7 +239,15 @@ abstract class NodeRuntime(
             }
 
             NodeBroadcast.UpdateCase.NPC -> {
-                npcChanged(event.npc)
+                npcsChanged()
+            }
+
+            NodeBroadcast.UpdateCase.PORTALS -> {
+                portalsChanged()
+            }
+
+            NodeBroadcast.UpdateCase.CHAT_RULES -> {
+                chatRulesChanged()
             }
 
             NodeBroadcast.UpdateCase.UPDATE_NOT_SET, null -> {
@@ -220,6 +285,8 @@ abstract class NodeRuntime(
 
         override fun deliver(delivery: Delivery) = this@NodeRuntime.deliver(delivery)
 
+        override fun caseChanged(change: CaseChanged) = this@NodeRuntime.caseChanged(change)
+
         override fun liveMessage(message: LiveChannelDelivery) = live.deliver(message)
 
         override fun disconnected(cause: Throwable?) {
@@ -228,8 +295,18 @@ abstract class NodeRuntime(
     }
 
     private companion object {
+        /** The command, whom to and what; without a message the server explains the command, whoever is named. */
+        val WHISPER = Regex("""(/?\s*\S+\s+)(\S+)(\s+\S.*)""")
+
+        /** What no player can be called, and every server takes as a name. */
+        const val NOBODY = "-"
         val HEARTBEAT: Duration = Duration.ofSeconds(5)
-        val RANK_RETRY: Duration = Duration.ofSeconds(30)
+
+        /** A player's session names their new server a moment after they came. */
+        val ARRIVAL_RETRY: Duration = Duration.ofSeconds(1)
+
+        /** Often, since a mute counts only once it is known (D-0364). */
+        val RANK_RETRY: Duration = Duration.ofSeconds(5)
         val RANK_REFRESH: Duration = Duration.ofMinutes(5)
     }
 }

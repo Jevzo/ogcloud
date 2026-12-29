@@ -5,6 +5,7 @@ import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.audit.AuditEntry
 import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.privacy.Mentions
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.store.AuditLogStore
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -61,6 +62,7 @@ class JdbcAuditLogStore(
         match("target_id = :targetId", "targetId" to filter.targetId)
         match("occurred_at >= :from", "from" to filter.from?.toTimestamp())
         match("occurred_at < :until", "until" to filter.until?.toTimestamp())
+        match(NOT_ABOUT, "keptFrom" to filter.keptFrom?.toString())
         return jdbc
             .sql("select * from audit_log where ${conditions.joinToString(" and ")} order by id desc limit :limit")
             .params(params)
@@ -68,11 +70,8 @@ class JdbcAuditLogStore(
             .list()
     }
 
-    override fun about(
-        identifier: String,
-        names: Set<String>,
-    ): List<AuditEntry> {
-        val person = Mentions(identifier, names)
+    override fun about(person: Person): List<AuditEntry> {
+        val mentions = Mentions(person)
         return jdbc
             .sql(
                 """
@@ -80,12 +79,13 @@ class JdbcAuditLogStore(
                 where target_id = :id or (actor_type in ($PERSONS) and actor_id = :id) or $HOLDS_A_TERM
                 order by id desc
                 """.trimIndent(),
-            ).param("id", identifier)
-            .param("terms", person.terms)
+            ).param("id", person.identifier)
+            .param("terms", mentions.terms)
             .query(auditEntry)
             .list()
             .filter { entry ->
-                identifier in listOf(entry.targetId, entry.actor.id) || person.areIn(entry.metadata)
+                person.identifier in listOf(entry.targetId, entry.actor.id) ||
+                    mentions.areIn(entry.metadata, entry.occurredAt)
             }
     }
 
@@ -101,4 +101,18 @@ class JdbcAuditLogStore(
                 metadata = json.readStringMap(rs.getString("metadata")),
             )
         }
+
+    private companion object {
+        /** A case that is gone is known by the entry of its end. */
+        val NOT_ABOUT =
+            """
+            not (target_type = 'cases' and (
+                exists (select 1 from cases c
+                    where c.player_uuid = cast(:keptFrom as uuid) and cast(c.id as text) = audit_log.target_id)
+                or exists (select 1 from audit_log ended
+                    where ended.target_type = 'cases' and ended.target_id = audit_log.target_id
+                        and ended.metadata ->> '${AuditFilter.PLAYER}' = :keptFrom)))
+            and not (target_id = :keptFrom and action like '%/notes%')
+            """.trimIndent()
+    }
 }

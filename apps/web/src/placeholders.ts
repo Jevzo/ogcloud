@@ -1,11 +1,15 @@
 import type {
   AuditEntryView,
+  CaseDetailsView,
+  CaseView,
+  ChatRuleView,
   GroupOverview,
   GroupView,
   JobView,
   LoadHistoryView,
   LoginView,
   MeView,
+  ModerationSettingsView,
   NetworkSettingsView,
   NpcView,
   OAuthClientView,
@@ -13,7 +17,11 @@ import type {
   OverviewView,
   PasskeyView,
   PermissionGroupView,
+  PlayerNoteView,
   PlayerView,
+  PortalView,
+  PunishmentTemplateView,
+  PunishmentView,
   RoleView,
   RuntimeProfileView,
   ScalingLogView,
@@ -151,6 +159,150 @@ export const placeholderNpc: NpcView = {
   version: 0,
 };
 
+export const placeholderPortal: PortalView = {
+  id: ID,
+  groupId: "lobby",
+  settings: {
+    name: "bedwars",
+    targetGroupId: "bedwars",
+    routingStrategy: null,
+  },
+  place: {
+    kind: "NETHER_X",
+    world: "world",
+    x: 0,
+    y: 64,
+    z: 0,
+    rows: ["###", "###", "###"],
+  },
+  version: 0,
+};
+
+const MODERATOR = { actor: USER, name: "admin" };
+
+export const placeholderPunishment: PunishmentView = {
+  id: ID,
+  number: 1000,
+  playerUuid: ID,
+  playerName: "PlayerName",
+  kind: "MUTE",
+  reason: "Spam",
+  templateId: ID,
+  step: 1,
+  issuedAt: AT,
+  issuedBy: MODERATOR,
+  endsAt: "2026-01-02T00:00:00Z",
+  liftedAt: null,
+  liftedBy: null,
+  running: true,
+};
+
+export const placeholderPunishmentTemplate: PunishmentTemplateView = {
+  id: ID,
+  settings: {
+    name: "Spam",
+    kind: "MUTE",
+    message: null,
+    steps: [{ durationSeconds: 3_600 }, { durationSeconds: 86_400 }],
+  },
+  version: 0,
+};
+
+export const placeholderChatRule: ChatRuleView = {
+  id: ID,
+  settings: {
+    name: "Swearing",
+    enabled: true,
+    kind: "WORDS",
+    words: ["first", "second", "third"],
+    allowedAddresses: [],
+    repeatSeconds: null,
+    capitalPercent: null,
+    capitalLetters: null,
+    punishment: null,
+  },
+  version: 0,
+};
+
+export const placeholderNote: PlayerNoteView = {
+  id: ID,
+  playerUuid: ID,
+  text: "Was asked about this before",
+  writtenBy: MODERATOR,
+  writtenAt: AT,
+};
+
+export const placeholderModeration: ModerationSettingsView = {
+  settings: {
+    muteMessage: "<red>You cannot write",
+    kickMessage: "<red>You were kicked",
+    banMessage: "<red>You are banned",
+    permanentText: "permanent",
+    mutedCommands: ["reply"],
+    reportReasons: ["Cheating", "Insults", "Spam"],
+  },
+  version: 0,
+};
+
+export const placeholderCase: CaseView = {
+  id: ID,
+  number: 100,
+  playerUuid: ID,
+  playerName: "PlayerName",
+  state: "TAKEN",
+  reports: 2,
+  reasons: ["Insults", "Spam"],
+  openedAt: AT,
+  holder: MODERATOR,
+  mine: false,
+  takenAt: AT,
+  closedAt: null,
+  closedBy: null,
+  outcome: null,
+};
+
+export const placeholderCaseDetails: CaseDetailsView = {
+  case: placeholderCase,
+  reports: placeholderRows(
+    {
+      id: ID,
+      reporterUuid: ID,
+      reporterName: "Reporter",
+      reason: "Insults",
+      reportedAt: AT,
+    },
+    2,
+  ),
+  chat: placeholderRows(
+    {
+      id: ID,
+      serverName: "lobby-000000",
+      playerUuid: ID,
+      playerName: "PlayerName",
+      recipientName: null,
+      text: "What somebody wrote",
+      saidAt: AT,
+    },
+    5,
+  ),
+  chatPending: false,
+  files: placeholderRows(
+    {
+      id: ID,
+      name: "Screenshot.png",
+      type: "PNG",
+      sizeBytes: 0,
+      addedBy: MODERATOR,
+      addedAt: AT,
+    },
+    2,
+  ),
+  fileLimits: { maxSizeBytes: 0, maxFiles: 1 },
+  comments: [
+    { id: ID, text: "Talked to them", writtenBy: MODERATOR, writtenAt: AT },
+  ],
+};
+
 export const placeholderScaling: ScalingLogView = {
   id: ID,
   occurredAt: AT,
@@ -264,6 +416,8 @@ export const placeholderNetwork: NetworkSettingsView = {
     tablistHeader: "",
     tablistFooter: "",
     maintenanceKickMessage: "",
+    timeZone: "UTC",
+    dateFormat: "YEAR_MONTH_DAY",
   },
   eulaAcceptedAt: AT,
   version: 0,

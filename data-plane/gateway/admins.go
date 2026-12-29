@@ -10,6 +10,7 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/nodeerrors"
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
+	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/permissionnodes"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
@@ -21,8 +22,8 @@ var (
 )
 
 // actingAdmin checks an in-game admin command (D-0115, D-0117, D-0129, D-0132): the player must be connected
-// through the proxy, or play on the backend, that sent it and hold permission.
-func (s *Service) actingAdmin(ctx context.Context, sender *Session, playerUUID, permission string) error {
+// through the proxy, or play on the backend, that sent it and hold every one of permissions.
+func (s *Service) actingAdmin(ctx context.Context, sender *Session, playerUUID string, permissions []string) error {
 	player, err := s.State.Session(ctx, playerUUID)
 	if err != nil {
 		return fmt.Errorf("session of %s: %w", playerUUID, err)
@@ -34,21 +35,31 @@ func (s *Service) actingAdmin(ctx context.Context, sender *Session, playerUUID, 
 	if player == nil || where != sender.Peer.ServerID {
 		return errPlayerElsewhere
 	}
-	// A missing read model is an outage, not a group without permissions; either way the command is refused.
-	group := &nodev1.PermissionGroup{}
-	if err := s.readModel(ctx, valkeykeys.ReadModelPermissionGroup, player.GetPermissionGroupId(), group); err != nil {
-		return fmt.Errorf("permission group of %s: %w", playerUUID, err)
+	group, err := s.rankOf(ctx, player)
+	if err != nil {
+		return err
 	}
-	if !grants(group, permission) {
-		return errNotPermitted
+	for _, permission := range permissions {
+		if !grants(group, permission) {
+			return errNotPermitted
+		}
 	}
 	return nil
 }
 
+// rankOf is an online player's permission group. A missing read model is an outage, not a group without permissions.
+func (s *Service) rankOf(ctx context.Context, player *internalv1.PlayerSession) (*nodev1.PermissionGroup, error) {
+	group := &nodev1.PermissionGroup{}
+	if err := s.readModel(ctx, valkeykeys.ReadModelPermissionGroup, player.GetPermissionGroupId(), group); err != nil {
+		return nil, fmt.Errorf("permission group of %s: %w", player.GetPlayerUuid(), err)
+	}
+	return group, nil
+}
+
 // adminCheck runs actingAdmin and reduces the outcome to a reason the node may see: the player is elsewhere or
-// lacks the permission, or the check itself failed, which is logged and reported as unavailable.
-func (s *Service) adminCheck(ctx context.Context, sender *Session, playerUUID, permission string) error {
-	err := s.actingAdmin(ctx, sender, playerUUID, permission)
+// lacks a permission, or the check itself failed, which is logged and reported as unavailable.
+func (s *Service) adminCheck(ctx context.Context, sender *Session, playerUUID string, permissions ...string) error {
+	err := s.actingAdmin(ctx, sender, playerUUID, permissions)
 	if err == nil || errors.Is(err, errPlayerElsewhere) || errors.Is(err, errNotPermitted) {
 		return err
 	}

@@ -1,6 +1,7 @@
 package io.ogwars.cloud.vanilla
 
 import net.minecraft.resources.Identifier
+import net.minecraft.world.level.Level
 
 /**
  * The world names OgCloud uses on Fabric and NeoForge (D-0270): vanilla's three dimensions under Paper's names, so
@@ -14,6 +15,8 @@ object WorldNames {
             Identifier.withDefaultNamespace("the_end") to "world_the_end",
         )
     private val dimensions = paperNames.entries.associate { (dimension, name) -> name to dimension }
+
+    fun of(level: Level): String = name(level.dimension().identifier())
 
     fun name(dimension: Identifier): String = paperNames[dimension] ?: dimension.toString()
 

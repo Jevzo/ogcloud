@@ -1,24 +1,40 @@
 import type {
+  AssignCaseRequest,
+  CloseCaseRequest,
   ConsoleCommandRequest,
+  CreateCaseCommentRequest,
+  CreateChatRuleRequest,
   CreateGroupRequest,
   CreatePermissionGroupRequest,
+  CreatePlayerNoteRequest,
+  CreatePunishmentTemplateRequest,
+  LiftRequest,
   MaintenanceRequest,
   ModrinthImportRequest,
   PromoteRequest,
+  PunishRequest,
   RequestServerRequest,
   RestartRequest,
   SetRankRequest,
+  ShortenRequest,
   SignInRulesView,
   TextPreviewRequest,
+  TransferAllRequest,
   TransferRequest,
+  TryChatRuleRequest,
+  UpdateChatRuleRequest,
   UpdateGroupRequest,
+  UpdateModerationSettingsRequest,
   UpdateNetworkSettingsRequest,
   UpdateNpcRequest,
   UpdatePermissionGroupRequest,
+  UpdatePortalRequest,
+  UpdatePunishmentTemplateRequest,
 } from "@ogcloud/api-client";
 import * as api from "@ogcloud/api-client";
 import { delay, HttpResponse, http } from "msw";
 import { HttpStatus } from "../http.ts";
+import { attemptOf } from "../mocks/chat-filter.ts";
 import * as first from "../mocks/fixtures.ts";
 import { modrinthHandlers } from "../mocks/modrinth.ts";
 import { previewOf } from "../mocks/text.ts";
@@ -36,6 +52,8 @@ const REFUSED_FILE =
 interface Asked<B> {
   /** What the address names: a server, a group, a player … */
   readonly id: string;
+  /** What an address names beside that: a note about a player, a comment on a case or a file. */
+  readonly note: string;
   readonly query: URLSearchParams;
   readonly body: B;
 }
@@ -70,10 +88,18 @@ const actionOf = (method: string, url: string) => {
   const name = url.includes("/templates")
     ? "groupId"
     : (ID_NAMES[url.split("/")[3] ?? ""] ?? "id");
-  return `${method.toUpperCase()} ${url.replace(":id", `{${name}}`)}`;
+  const beside =
+    [
+      ["/comments", "comment"],
+      ["/files", "file"],
+    ].find(([part = ""]) => url.includes(part))?.[1] ?? "id";
+  return `${method.toUpperCase()} ${url.replace(":id", `{${name}}`).replace(":note", `{${beside}}`)}`;
 };
 
-const idOf = ({ id }: { id?: unknown }) => String(id ?? "");
+const named = ({ id, note }: { id?: unknown; note?: unknown }) => ({
+  id: String(id ?? ""),
+  note: String(note ?? ""),
+});
 
 /** One read of the API; the address is the client's own, with ":id" where it names something. */
 const reads = (url: string, answer: (asked: Asked<never>) => unknown) =>
@@ -81,7 +107,7 @@ const reads = (url: string, answer: (asked: Asked<never>) => unknown) =>
     await delay(ANSWER_MS);
     const { searchParams: query } = new URL(request.url);
     try {
-      const asked = { id: idOf(params), query, body: undefined as never };
+      const asked = { ...named(params), query, body: undefined as never };
       return HttpResponse.json(answer(asked) as object);
     } catch (error) {
       return refusalOf(error);
@@ -101,7 +127,7 @@ const changes =
       await delay(ANSWER_MS);
       const text = await request.text();
       const asked: Asked<B> = {
-        id: idOf(params),
+        ...named(params),
         query: new URL(request.url).searchParams,
         body: (text === "" ? undefined : JSON.parse(text)) as B,
       };
@@ -115,6 +141,142 @@ const changes =
         return refusalOf(error);
       }
     });
+
+/** Punishments, their templates and texts, and notes about players (D-0364). */
+function moderationHandlers(
+  network: DemoNetwork,
+  change: ReturnType<typeof changes>,
+) {
+  const { moderation } = network;
+  return [
+    reads(api.getPunishmentListUrl(), ({ query }) =>
+      page(moderation.punishments(query), query),
+    ),
+    reads(api.getPunishmentGetUrl(":id"), ({ id }) =>
+      moderation.punishment(id),
+    ),
+    reads(api.getPunishmentChoicesUrl(":id"), ({ id }) =>
+      moderation.choices(id),
+    ),
+    change<PunishRequest>(
+      "post",
+      api.getPunishmentCreateUrl(":id"),
+      ({ id, body }) => network.punish(id, body),
+    ),
+    change<LiftRequest>(
+      "post",
+      api.getPunishmentLiftUrl(":id"),
+      ({ id, body }) => moderation.lift(id, body.kind),
+      ({ body }) => ({ kind: body.kind }),
+    ),
+    change<ShortenRequest>(
+      "put",
+      api.getPunishmentShortenUrl(":id"),
+      ({ id, body }) => moderation.shorten(id, body.endsAt),
+    ),
+    reads(api.getPunishmentTemplateListUrl(), moderation.templates.list),
+    reads(api.getPunishmentTemplateGetUrl(":id"), ({ id }) =>
+      moderation.templates.get(id),
+    ),
+    change<CreatePunishmentTemplateRequest>(
+      "post",
+      api.getPunishmentTemplateCreateUrl(),
+      ({ body }) => moderation.templates.create(body.settings),
+    ),
+    change<UpdatePunishmentTemplateRequest>(
+      "put",
+      api.getPunishmentTemplateUpdateUrl(":id"),
+      ({ id, body }) => moderation.templates.update(id, body.settings),
+    ),
+    change("delete", api.getPunishmentTemplateDeleteUrl(":id"), ({ id }) =>
+      moderation.deleteTemplate(id),
+    ),
+    reads(api.getChatRuleListUrl(), moderation.chatRules.list),
+    reads(api.getChatRuleGetUrl(":id"), ({ id }) =>
+      moderation.chatRules.get(id),
+    ),
+    http.post<never, TryChatRuleRequest>(
+      `*${api.getChatRuleAttemptUrl()}`,
+      async ({ request }) => HttpResponse.json(attemptOf(await request.json())),
+    ),
+    change<CreateChatRuleRequest>(
+      "post",
+      api.getChatRuleCreateUrl(),
+      ({ body }) => moderation.chatRules.create(body.settings),
+    ),
+    change<UpdateChatRuleRequest>(
+      "put",
+      api.getChatRuleUpdateUrl(":id"),
+      ({ id, body }) => moderation.chatRules.update(id, body.settings),
+    ),
+    change("delete", api.getChatRuleDeleteUrl(":id"), ({ id }) =>
+      moderation.chatRules.delete(id),
+    ),
+    reads(api.getModerationSettingGetUrl(), moderation.settings),
+    change<UpdateModerationSettingsRequest>(
+      "put",
+      api.getModerationSettingUpdateUrl(),
+      ({ body }) => moderation.updateSettings(body.settings),
+    ),
+    reads(api.getSecondAccountListUrl(":id"), ({ id }) =>
+      moderation.secondAccounts(id),
+    ),
+    reads(api.getNoteListUrl(":id"), ({ id }) => moderation.notes(id)),
+    change<CreatePlayerNoteRequest>(
+      "post",
+      api.getNoteCreateUrl(":id"),
+      ({ id, body }) => moderation.addNote(id, body.text),
+    ),
+    change("delete", api.getNoteDeleteUrl(":id", ":note"), ({ note }) =>
+      moderation.deleteNote(note),
+    ),
+  ];
+}
+
+/** What players reported each other for, and the work on it (D-0363). */
+function caseHandlers(
+  network: DemoNetwork,
+  change: ReturnType<typeof changes>,
+) {
+  const { cases } = network;
+  return [
+    reads(api.getCaseListUrl(), ({ query }) => page(cases.list(query), query)),
+    // Before one case, whose address would take "counts" for an id.
+    reads(api.getCaseCountsUrl(), cases.counts),
+    reads(api.getCaseAssigneesUrl(":id"), cases.assignees),
+    reads(api.getCaseGetUrl(":id"), ({ id }) => cases.get(id)),
+    change("post", api.getCaseTakeUrl(":id"), ({ id }) => cases.take(id)),
+    change("post", api.getCaseReleaseUrl(":id"), ({ id }) => cases.release(id)),
+    change<AssignCaseRequest>(
+      "post",
+      api.getCaseAssignUrl(":id"),
+      ({ id, body }) => cases.assign(id, body.assignee),
+      ({ body }) => ({ assignee: body.assignee }),
+    ),
+    change<CloseCaseRequest>(
+      "post",
+      api.getCaseCloseUrl(":id"),
+      ({ id, body }) => cases.close(id, body),
+      ({ body }) => ({ outcome: body.outcome }),
+    ),
+    change<CreateCaseCommentRequest>(
+      "post",
+      api.getCaseCommentUrl(":id"),
+      ({ id, body }) => cases.comment(id, body.text),
+    ),
+    change(
+      "delete",
+      api.getCaseDeleteCommentUrl(":id", ":note"),
+      ({ id, note }) => cases.deleteComment(id, note),
+    ),
+    change("delete", api.getCaseDeleteFileUrl(":id", ":note"), ({ id, note }) =>
+      cases.deleteFile(id, note),
+    ),
+    change("delete", api.getCaseDeleteUrl(":id"), ({ id }) =>
+      network.deleteCase(id),
+    ),
+  ];
+}
 
 /** The API as the demo has it: reads and the changes it plays along with, and a kind word for everything else. */
 export function handlersOf(network: DemoNetwork) {
@@ -149,7 +311,7 @@ export function handlersOf(network: DemoNetwork) {
     change("post", api.getServerKillUrl(":id"), ({ id }) =>
       network.killServer(id),
     ),
-    change<TransferRequest>(
+    change<TransferAllRequest>(
       "post",
       api.getServerTransferAllUrl(":id"),
       ({ id, body }) => network.transferAll(id, body),
@@ -185,6 +347,7 @@ export function handlersOf(network: DemoNetwork) {
       api.getTemplateUploadUrl(":id"),
       api.getImportUploadUrl(":id"),
       api.getImportServerPackUrl(":id"),
+      "/api/v1/cases/:id/files",
     ].map((url) =>
       http.post(`*${url}`, async () => {
         await delay(ANSWER_MS);
@@ -235,6 +398,8 @@ export function handlersOf(network: DemoNetwork) {
       api.getPlayerTransferUrl(":id"),
       ({ id, body }) => network.transfer(id, body),
     ),
+    ...moderationHandlers(network, change),
+    ...caseHandlers(network, change),
 
     reads(api.getPermissionGroupListUrl(), network.ranks),
     reads(api.getPermissionGroupGetUrl(":id"), ({ id }) => network.rank(id)),
@@ -294,6 +459,19 @@ export function handlersOf(network: DemoNetwork) {
     ),
     change("delete", api.getNpcDeleteUrl(":id"), ({ id }) =>
       network.deleteNpc(id),
+    ),
+
+    reads(api.getPortalListUrl(), ({ query }) =>
+      network.portals(query.get("groupId")),
+    ),
+    reads(api.getPortalGetUrl(":id"), ({ id }) => network.portal(id)),
+    change<UpdatePortalRequest>(
+      "put",
+      api.getPortalUpdateUrl(":id"),
+      ({ id, body }) => network.updatePortal(id, body.settings),
+    ),
+    change("delete", api.getPortalDeleteUrl(":id"), ({ id }) =>
+      network.deletePortal(id),
     ),
 
     reads(api.getLogAuditUrl(), ({ query }) =>

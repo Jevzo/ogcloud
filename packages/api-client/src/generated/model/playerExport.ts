@@ -5,11 +5,37 @@
  * OpenAPI spec version: v1
  */
 import type { AuditEntryView } from './auditEntryView.ts';
+import type { CaseChatLineView } from './caseChatLineView.ts';
+import type { CaseCommentView } from './caseCommentView.ts';
+import type { CaseFileView } from './caseFileView.ts';
+import type { CaseReportView } from './caseReportView.ts';
+import type { CaseView } from './caseView.ts';
+import type { FormerNameView } from './formerNameView.ts';
+import type { JoinedAddressView } from './joinedAddressView.ts';
+import type { MentionView } from './mentionView.ts';
+import type { ModerationExport } from './moderationExport.ts';
+import type { PlayerNoteView } from './playerNoteView.ts';
 import type { PlayerView } from './playerView.ts';
+import type { PunishmentView } from './punishmentView.ts';
 
 export interface PlayerExport {
-  player: PlayerView;
+  player?: PlayerView | null;
+  formerNames: FormerNameView[];
+  addresses: JoinedAddressView[];
   /** @nullable */
   linkedUserId?: string | null;
+  reportNotices: boolean;
+  /** @nullable */
+  hiddenSince?: string | null;
+  punishments: PunishmentView[];
+  notes: PlayerNoteView[];
+  cases: CaseView[];
+  caseFiles: CaseFileView[];
+  caseComments: CaseCommentView[];
+  reports: CaseReportView[];
+  heldBack: CaseReportView[];
+  chat: CaseChatLineView[];
+  moderation: ModerationExport;
+  mentions: MentionView[];
   auditEntries: AuditEntryView[];
 }

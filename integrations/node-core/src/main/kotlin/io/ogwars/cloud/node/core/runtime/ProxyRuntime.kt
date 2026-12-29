@@ -1,12 +1,16 @@
 package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.PermissionNodes
+import io.ogwars.cloud.contracts.events.v1.AdminOutcome
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.GroupType
+import io.ogwars.cloud.contracts.events.v1.HiddenArrival
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerConnected
 import io.ogwars.cloud.contracts.events.v1.PlayerDisconnected
 import io.ogwars.cloud.contracts.events.v1.PlayerSwitched
+import io.ogwars.cloud.contracts.events.v1.Punishment
 import io.ogwars.cloud.contracts.events.v1.RoutingStrategy
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.events.v1.SnapshotPlayer
@@ -22,7 +26,14 @@ import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.node.client.DeliveryOutcome
 import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
+import io.ogwars.cloud.node.core.command.CaseCommands
+import io.ogwars.cloud.node.core.command.ChatNote
+import io.ogwars.cloud.node.core.command.CommandTree
+import io.ogwars.cloud.node.core.command.ModerationCommands
 import io.ogwars.cloud.node.core.command.ProxyCommands
+import io.ogwars.cloud.node.core.command.ReportCommand
+import io.ogwars.cloud.node.core.moderation.ChatWatch
+import io.ogwars.cloud.node.core.moderation.runsAt
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.routing.Destination
 import io.ogwars.cloud.node.core.routing.Route
@@ -30,14 +41,19 @@ import io.ogwars.cloud.node.core.routing.Router
 import io.ogwars.cloud.node.core.sdk.ProxyApi
 import io.ogwars.cloud.node.core.state.Backend
 import io.ogwars.cloud.node.core.state.ServerDirectory
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.ogwars.cloud.sdk.OgCloudProxy
 import io.ogwars.cloud.text.RichText
+import com.google.protobuf.ByteString
+import java.net.InetAddress
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -68,12 +84,12 @@ class ProxyRuntime(
     texts: StoredTexts,
     scheduler: ScheduledExecutorService,
     callbacks: Executor,
-    private val clock: Clock,
+    clock: Clock,
     sessionOf: (SessionListener) -> NodeSession,
-) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, sessionOf) {
+) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, clock, sessionOf) {
     val directory = ServerDirectory(platform)
     val router = Router(directory, network)
-    override val api: OgCloudProxy = ProxyApi(identity, queries, session, messages, live, ready, callbacks)
+    override val api: OgCloudProxy = ProxyApi(identity, queries, session, messages, live, ready, callbacks, mutes)
 
     // The other proxies' players per backend: the network's count from the backends' heartbeats (D-0142), less this
     // proxy's own players there at the time, which it counts live instead (D-0176).
@@ -105,8 +121,14 @@ class ProxyRuntime(
 
     // The backends that broke off on a player, one after another; forgotten a while after the last one.
     private val failures = ConcurrentHashMap<UUID, Failures>()
+
+    // The mute each player here was told of, if any, so they hear of a new one and of its end only once.
+    private val toldMutes = ConcurrentHashMap<UUID, Optional<Punishment>>()
     private val routing = ReentrantLock()
     private val refreshFailing = AtomicBoolean()
+
+    // The server each hidden moderator is on their way to, and beside whom they want to stand there (D-0363).
+    private val besides = ConcurrentHashMap<UUID, Pair<String, UUID>>()
 
     private data class EnRoute(
         val backendId: String,
@@ -118,22 +140,45 @@ class ProxyRuntime(
         val last: Instant,
     )
 
+    private val cases =
+        CaseCommands(messages, queries, session, visibility, ::seenBy, platform::hasPermission)
+
+    private val moderation = ModerationCommands(messages, punishments, queries, cases, session, ::seenBy, clock)
+
+    /** What players write, for the adapter to tell (D-0365). */
+    val chat =
+        ChatWatch(mutes, network, clock) { lines ->
+            session.send(SessionRequest.newBuilder().setChat(lines).build())
+        }
+
+    /** `/report`, for the adapter to register. */
+    val reports = ReportCommand(messages, session, network, chat, ::seenBy)
+
     /** `/ogcloud`, for the adapter to register. */
     val commands =
-        ProxyCommands(
+        CommandTree(
             messages,
-            texts,
-            queries,
-            session,
-            network,
-            directory,
-            platform::onlinePlayers,
-            { permissionGroups },
-            clock,
-        ).tree
+            ProxyCommands(
+                messages,
+                texts,
+                queries,
+                session,
+                network,
+                directory,
+                ::seenBy,
+                visibility::isTeam,
+                { permissionGroups },
+                clock,
+            ).subcommands + moderation.subcommands + cases.subcommands,
+            Message.INFO,
+        )
+
+    /** This proxy's players as [viewer] knows them; the console, null, knows everybody. */
+    private fun seenBy(viewer: UUID?): List<OnlinePlayer> =
+        platform.onlinePlayers().filter { viewer == null || visibility.sees(viewer, it.uuid) }
 
     /** Everybody online on the network, this proxy's players counted live. */
-    val networkPlayers: Int get() = playersElsewhere + platform.onlinePlayers().size
+    val networkPlayers: Int get() = playersElsewhere + visiblePlayers().size
 
     /**
      * Refuses players while this proxy is full (D-0134), else asks the controller and loads the rank. With the
@@ -143,10 +188,11 @@ class ProxyRuntime(
     fun login(
         player: UUID,
         name: String,
+        address: InetAddress?,
         bypass: () -> Boolean,
     ): CompletableFuture<LoginDecision> {
         // A player who logs in again takes over their own place.
-        if (platform.onlinePlayers().count { it.uuid != player } >= identity.maxPlayers) {
+        if (visiblePlayers().count { it.uuid != player } >= identity.maxPlayers) {
             return CompletableFuture.completedFuture(LoginDecision.Denied(messages.text(Message.KICK_PROXY_FULL)))
         }
         val settings = network.settings
@@ -158,14 +204,17 @@ class ProxyRuntime(
                 .newBuilder()
                 .setPlayerUuid(player.toString())
                 .setPlayerName(name)
+                .apply { address?.let { setClientAddress(ByteString.copyFrom(it.address)) } }
                 .build()
         return queries
             .resolveLogin(request)
             .thenCompose { response ->
-                if (!response.allowed) {
-                    CompletableFuture.completedFuture(LoginDecision.Denied(texts.parse(response.kickMessage)))
-                } else {
+                if (response.allowed) {
                     loadRank(player, response.profile).thenApply { admit(bypass) }
+                } else {
+                    val banned = response.takeIf { it.hasBan() }?.let { punishments.of(it.ban, name) }
+                    val message = banned ?: texts.parse(response.kickMessage)
+                    CompletableFuture.completedFuture(LoginDecision.Denied(message))
                 }
             }.exceptionally { error ->
                 log.log(System.Logger.Level.WARNING, "The login of $name ($player) failed", error)
@@ -228,6 +277,15 @@ class ProxyRuntime(
         backendId: String,
     ): Boolean = directory[backendId]?.let { !isClosedTo(player, it.groupId) } ?: true
 
+    /** What [backendId] has to know of a player who is about to go there, if they hide (D-0363). */
+    fun hiddenLogin(
+        player: UUID,
+        backendId: String,
+    ): HiddenLogin? =
+        visibility.hiddenSince(player)?.let { since ->
+            HiddenLogin(since, besides[player]?.takeIf { it.first == backendId }?.second)
+        }
+
     fun joined(
         player: UUID,
         name: String,
@@ -235,8 +293,8 @@ class ProxyRuntime(
         // Left over from an older connection that this one replaced.
         settled.remove(player)
         report(player) { setConnected(PlayerConnected.newBuilder().setPlayerName(name)) }
-        // Maintenance that began during the login found nobody here to disconnect.
-        maintenanceKick()?.takeUnless { bypass(player) }?.let { platform.kick(player, it) }
+        // Maintenance or a ban that began during the login found nobody here to disconnect.
+        (maintenanceKick()?.takeUnless { bypass(player) } ?: banKick(player))?.let { platform.kick(player, it) }
     }
 
     /** What players without the bypass read while the network or this proxy's group is closed; null while it is open. */
@@ -246,6 +304,14 @@ class ProxyRuntime(
             network.inMaintenance(identity.groupId) -> messages.text(Message.KICK_GROUP_MAINTENANCE)
             else -> null
         }
+
+    /** What a player reads whose ban runs. */
+    private fun banKick(player: UUID): RichText? =
+        permissions
+            .rank(player)
+            ?.profile
+            ?.takeIf { it.hasBan() && it.ban.runsAt(clock.instant()) }
+            ?.let { punishments.of(it.ban, it.playerName) }
 
     fun switched(
         player: UUID,
@@ -273,6 +339,8 @@ class ProxyRuntime(
         enRoute.remove(player)
         failures.remove(player)
         permissions.unload(player)
+        visibility.forget(player)
+        toldMutes.remove(player)
         report(player) { setDisconnected(PlayerDisconnected.getDefaultInstance()) }
     }
 
@@ -282,9 +350,46 @@ class ProxyRuntime(
         destination: Destination,
     ): Route = sending(player) { full, players -> router.route(destination, bypass(player), full, players) }
 
+    /** `/hub`: brings a player to the default group from wherever they are (D-0362). */
+    fun toDefaultGroup(player: UUID) {
+        val here = platform.onlinePlayers().firstOrNull { it.uuid == player } ?: return
+        val group = network.settings.defaultGroupId
+        if (here.serverId?.let { directory[it] }?.groupId == group) {
+            platform.message(player, messages.text(Message.HUB_THERE))
+        } else {
+            move(listOf(here), Destination.Group(group)).whenComplete { _, error ->
+                error?.let { log.log(System.Logger.Level.WARNING, "Bringing $player to the default group failed", it) }
+            }
+        }
+    }
+
     override fun startTasks() {
         every(SNAPSHOT, "player snapshot", task = ::snapshot)
+        every(CHAT, "chat watch", task = chat::flush)
         every(SERVERS, "server refresh", task = ::refreshServers)
+        every(TEMPLATES, "punishment template refresh", task = moderation::refreshTemplates)
+    }
+
+    override fun ranksChanged(players: Set<UUID>) {
+        super.ranksChanged(players)
+        players.forEach { player ->
+            banKick(player)?.let { platform.kick(player, it) }
+            tellOfMute(player)
+        }
+    }
+
+    /** Whoever is muted while they play reads it at once, and hears when somebody lifts it; one joining does not. */
+    private fun tellOfMute(player: UUID) {
+        val now = clock.instant()
+        val profile = permissions.rank(player)?.profile ?: return
+        val mute = profile.takeIf { it.hasMute() && it.mute.runsAt(now) }?.mute
+        val told = toldMutes.put(player, Optional.ofNullable(mute)) ?: return
+        val before = told.orElse(null)
+        when {
+            mute?.number == before?.number -> Unit
+            mute != null -> platform.message(player, punishments.of(mute, profile.playerName))
+            before?.runsAt(now) == true -> platform.message(player, messages.text(Message.PUNISHMENT_MUTE_OVER))
+        }
     }
 
     override fun welcomed(welcome: Welcome) {
@@ -321,6 +426,7 @@ class ProxyRuntime(
                 permissionGroups.addAll(ids)
             }
         }
+        moderation.refreshTemplates()
         // Joins, switches and leaves reported while the session was gone never arrived.
         snapshot()
     }
@@ -389,6 +495,7 @@ class ProxyRuntime(
         when (delivery.actionCase) {
             Delivery.ActionCase.TRANSFER -> transfer(delivery.transfer)
             Delivery.ActionCase.LINK_CODE -> linkCode(delivery.linkCode.playerUuid, delivery.linkCode.code)
+            Delivery.ActionCase.ADMIN_OUTCOME -> adminOutcome(delivery.adminOutcome)
             else -> outcome(false, "not for a proxy")
         }
 
@@ -432,9 +539,18 @@ class ProxyRuntime(
                 outcome(true)
             }
 
+            TransferRequested.DestinationCase.PUNISHMENT -> {
+                players.forEach { platform.kick(it.uuid, punishments.of(request.punishment, it.name)) }
+                outcome(true)
+            }
+
             TransferRequested.DestinationCase.SERVER_ID -> {
                 val backend = directory[request.serverId] ?: return outcome(false, "unknown server")
-                move(players, Destination.Server(backend))
+                if (request.hasHiddenArrival()) {
+                    bringBeside(players.first(), backend, request.hiddenArrival)
+                } else {
+                    move(players, Destination.Server(backend))
+                }
             }
 
             TransferRequested.DestinationCase.GROUP_ID -> {
@@ -451,8 +567,43 @@ class ProxyRuntime(
     private fun linkCode(
         player: String,
         code: String,
+    ): CompletableFuture<DeliveryOutcome> =
+        tell(UUID.fromString(player), messages.text(Message.LINK_CODE, "code" to code))
+
+    private fun adminOutcome(outcome: AdminOutcome): CompletableFuture<DeliveryOutcome> {
+        val player = UUID.fromString(outcome.playerUuid)
+        val note = cases.answer(outcome) ?: ChatNote(moderation.answer(outcome))
+        return tell(player, note.text, note.actions)
+    }
+
+    /**
+     * The team reads of reports, but never whom they are about, nor who switched that off (D-0363). Whoever caused it has
+     * their own answer.
+     */
+    override fun caseChanged(change: CaseChanged) {
+        if (change.newsCase == CaseChanged.NewsCase.NEWS_NOT_SET) return
+        val assigned = if (change.hasAssigned()) change.assigned.playerUuid else null
+        platform
+            .onlinePlayers()
+            .filter { player ->
+                val uuid = player.uuid.toString()
+                val meant = if (assigned != null) uuid == assigned else showsReports(player.uuid)
+                meant && uuid != change.playerUuid && uuid != change.metadata.actor.playerUuid
+            }.forEach { player ->
+                cases.news(change, player.uuid)?.let { platform.message(player.uuid, it.text, it.actions) }
+            }
+    }
+
+    private fun showsReports(player: UUID) =
+        platform.hasPermission(player, PermissionNodes.MOD_REPORTS) &&
+            permissions.rank(player)?.profile?.reportNoticesOff != true
+
+    private fun tell(
+        player: UUID,
+        text: RichText,
+        actions: List<ChatAction> = emptyList(),
     ): CompletableFuture<DeliveryOutcome> {
-        val shown = platform.message(UUID.fromString(player), messages.text(Message.LINK_CODE, "code" to code))
+        val shown = platform.message(player, text, actions)
         return outcome(shown, if (shown) "" else "player not here")
     }
 
@@ -464,7 +615,7 @@ class ProxyRuntime(
     }
 
     // A player stays on their backend, or goes on to the one they are on their way to, when a move finds no room for them
-    // (D-0176) or leads into a group in maintenance, which they are told (D-0325); the delivery reports both.
+    // (D-0176) or leads into a group in maintenance (D-0325). They are told, and the delivery reports both.
     private fun move(
         players: List<OnlinePlayer>,
         destination: Destination,
@@ -475,6 +626,7 @@ class ProxyRuntime(
             admitted
                 .map { it.uuid to route(it.uuid, destination) }
                 .partition { (_, route) -> route == Route.NoRoom }
+        unplaced.forEach { (player, _) -> platform.message(player, messages.text(Message.SWITCH_NO_ROOM)) }
         val moves = placed.map { (player, route) -> apply(player, route) }
         return CompletableFuture.allOf(*moves.toTypedArray()).thenApply {
             val counts =
@@ -488,6 +640,25 @@ class ProxyRuntime(
                     "$count of ${players.size} players $what"
                 }
             DeliveryOutcome(problems.isEmpty(), problems.joinToString())
+        }
+    }
+
+    /** A moderator goes to somebody, hidden, however full that server is (D-0363). */
+    private fun bringBeside(
+        player: OnlinePlayer,
+        backend: Backend,
+        arrival: HiddenArrival,
+    ): CompletableFuture<DeliveryOutcome> {
+        visibility.hide(player.uuid, arrival.profileVersion)
+        if (isClosedTo(player.uuid, backend.groupId)) {
+            platform.message(player.uuid, messages.text(Message.SWITCH_GROUP_MAINTENANCE))
+            return outcome(false, "may not enter during maintenance")
+        }
+        besides[player.uuid] = backend.id to UUID.fromString(arrival.besidePlayerUuid)
+        return connect(player.uuid, backend).thenApply { arrived ->
+            besides.remove(player.uuid)
+            if (!arrived) platform.message(player.uuid, messages.text(Message.CASE_JOIN_FAILED))
+            DeliveryOutcome(arrived, if (arrived) "" else "did not get there")
         }
     }
 
@@ -573,7 +744,7 @@ class ProxyRuntime(
     /** The network's servers as the gateway lists them now: who plays where, and this proxy's own name. */
     private fun listed(servers: List<ServerInfo>) {
         servers.firstOrNull { it.serverId == identity.serverId }?.let { displayName = it.displayName }
-        val mine = platform.onlinePlayers().groupingBy { it.serverId }.eachCount()
+        val mine = visiblePlayers().groupingBy { it.serverId }.eachCount()
         otherProxies = servers.associate { it.serverId to (it.players - (mine[it.serverId] ?: 0)).coerceAtLeast(0) }
         playersElsewhere =
             servers
@@ -614,8 +785,13 @@ class ProxyRuntime(
         val online = platform.onlinePlayers()
         val where = online.associate { it.uuid to it.serverId }
         enRoute.entries.removeIf { (player, route) -> route.since < oldest || where[player] == route.backendId }
-        val here = online.groupingBy { it.serverId }.eachCount()
-        val coming = enRoute.values.groupingBy { it.backendId }.eachCount()
+        val here = online.filterNot { visibility.isHidden(it.uuid) }.groupingBy { it.serverId }.eachCount()
+        val coming =
+            enRoute
+                .filterKeys { !visibility.isHidden(it) }
+                .values
+                .groupingBy { it.backendId }
+                .eachCount()
         return { backend -> (here[backend.id] ?: 0) + (coming[backend.id] ?: 0) }
     }
 
@@ -625,6 +801,8 @@ class ProxyRuntime(
     private companion object {
         val SNAPSHOT: Duration = Duration.ofSeconds(60)
         val SERVERS: Duration = Duration.ofSeconds(5)
+        val CHAT: Duration = Duration.ofSeconds(1)
+        val TEMPLATES: Duration = Duration.ofMinutes(1)
 
         // Longer than a backend takes to accept a player.
         val EN_ROUTE: Duration = Duration.ofSeconds(15)

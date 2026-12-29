@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	// namedFailures is how many versions that could not be copied an error names.
+	// namedFailures is how many that could not be copied an error names.
 	namedFailures = 5
 	// partsAtOnce are copied side by side, each held in memory.
 	partsAtOnce = 8
@@ -155,7 +155,7 @@ func partsOf(ctx context.Context, bucket *Bucket, group string) (map[templatepar
 
 // backgroundSaves returns which copies are background saves, for the groups that have one whose source is gone; nobody
 // asks about the others.
-func (t Templates) backgroundSaves(ctx context.Context, source, copies []Object) (map[string]bool, error) {
+func (c Cluster) backgroundSaves(ctx context.Context, source, copies []Object) (map[string]bool, error) {
 	kept := byKey(source)
 	groups := map[string]bool{}
 	for _, copied := range copies {
@@ -168,7 +168,7 @@ func (t Templates) backgroundSaves(ctx context.Context, source, copies []Object)
 		if !isList(copied.Key) || !groups[groupOf(copied.Key)] {
 			continue
 		}
-		_, inBackground, err := readList(ctx, t.Target, copied.Key)
+		_, inBackground, err := readList(ctx, c.Target, copied.Key)
 		// One that cannot be read stays for the retention, like any other version.
 		if err != nil && !errors.Is(err, templateparts.ErrManifest) {
 			return nil, err
@@ -194,8 +194,8 @@ func unfinishedGroups(source, copies []Object) map[string]bool {
 
 // pruneParts deletes the parts that no list of theirs names any more, in the groups that just lost a version and in
 // those that have none left, but for the unfinished ones.
-func (t Templates) pruneParts(ctx context.Context, unfinished map[string]bool, pruned []string) error {
-	left, err := t.Target.List(ctx, templateobjects.Prefix)
+func (c Cluster) pruneParts(ctx context.Context, unfinished map[string]bool, pruned []string) error {
+	left, err := c.Target.List(ctx, templateobjects.Prefix)
 	if err != nil {
 		return err
 	}
@@ -205,7 +205,7 @@ func (t Templates) pruneParts(ctx context.Context, unfinished map[string]bool, p
 			lists[groupOf(copied.Key)] = append(lists[groupOf(copied.Key)], copied.Key)
 		}
 	}
-	groups, err := t.Target.folders(ctx, templateobjects.PartsPrefix)
+	groups, err := c.Target.folders(ctx, templateobjects.PartsPrefix)
 	if err != nil {
 		return err
 	}
@@ -214,23 +214,23 @@ func (t Templates) pruneParts(ctx context.Context, unfinished map[string]bool, p
 		if unfinished[group] || !lost && len(lists[group]) > 0 {
 			continue
 		}
-		if err := t.prunePartsOf(ctx, group, lists[group]); err != nil {
+		if err := c.prunePartsOf(ctx, group, lists[group]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (t Templates) prunePartsOf(ctx context.Context, group string, lists []string) error {
-	unnamed, err := partsOf(ctx, t.Target, group)
+func (c Cluster) prunePartsOf(ctx context.Context, group string, lists []string) error {
+	unnamed, err := partsOf(ctx, c.Target, group)
 	if err != nil {
 		return err
 	}
 	for _, list := range lists {
-		named, _, err := readList(ctx, t.Target, list)
+		named, _, err := readList(ctx, c.Target, list)
 		if errors.Is(err, templateparts.ErrManifest) {
 			// Its version may come from a newer OgCloud, which knows what it needs.
-			t.Logger.Warn("kept every part of a group with a list that cannot be read", slog.String("list", list), slog.Any("error", err))
+			c.Logger.Warn("kept every part of a group with a list that cannot be read", slog.String("list", list), slog.Any("error", err))
 			return nil
 		}
 		if err != nil {
@@ -244,7 +244,7 @@ func (t Templates) prunePartsOf(ctx context.Context, group string, lists []strin
 	for sum := range unnamed {
 		keys = append(keys, templateparts.Key(group, sum))
 	}
-	return t.Target.delete(ctx, keys)
+	return c.Target.delete(ctx, keys)
 }
 
 // readList returns the parts a stored list names and whether it is a background save's.
