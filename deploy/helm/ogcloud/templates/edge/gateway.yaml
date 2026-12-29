@@ -1,7 +1,7 @@
 {{- /*
 The public edge (D-0024): one hostname for web and API (D-0098). HTTP only redirects; admin surfaces never
 attach here, they get the internal Gateway (T-0603, D-0045), except Grafana at a public host of its own on a private
-test cluster (D-0236).
+test cluster (D-0236). All of it stands in the edge namespace, the only one Traefik reads (D-0376).
 */}}
 {{- $grafanaHost := "" }}
 {{- if .Values.admin.grafana.publicHost }}
@@ -11,7 +11,7 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: ogcloud-public
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "ogcloud.edgeNamespace" . }}
   labels:
     {{- include "ogcloud.labels" . | nindent 4 }}
 spec:
@@ -31,7 +31,7 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: ogcloud-public
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "ogcloud.edgeNamespace" . }}
   labels:
     {{- include "ogcloud.labels" . | nindent 4 }}
 spec:
@@ -80,7 +80,7 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: ogcloud-https-redirect
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "ogcloud.edgeNamespace" . }}
   labels:
     {{- include "ogcloud.labels" . | nindent 4 }}
 spec:
@@ -103,37 +103,12 @@ spec:
             scheme: https
             statusCode: 301
 ---
-{{- /* Everything the API serves (D-0098); the web app takes the rest. */}}
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: ogcloud-api
-  namespace: {{ .Release.Namespace }}
-  labels:
-    {{- include "ogcloud.componentLabels" (dict "root" . "component" "api") | nindent 4 }}
-spec:
-  parentRefs:
-    - name: ogcloud-public
-      sectionName: https
-  hostnames:
-    - {{ include "ogcloud.publicHost" . }}
-  rules:
-    - matches:
-        {{- range $path := list "/api" "/oauth2" "/.well-known" "/login" "/webauthn" }}
-        - path:
-            type: PathPrefix
-            value: {{ $path }}
-        {{- end }}
-      backendRefs:
-        - name: ogcloud-api
-          port: 8080
----
-{{- /* The dashboard takes every other path; Gateway API prefers the API's longer prefixes (D-0098, D-0214). */}}
+{{- /* The dashboard's server takes every path and passes the API's on (D-0098, D-0214). */}}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: ogcloud-web
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "ogcloud.edgeNamespace" . }}
   labels:
     {{- include "ogcloud.componentLabels" (dict "root" . "component" "web") | nindent 4 }}
 spec:

@@ -1,44 +1,32 @@
-{{- /* The dashboard (D-0214): Caddy serves the web app's build with the CSP and security headers (D-0219). */}}
+{{- /*
+The dashboard (D-0214): Caddy serves the web app's build with the CSP and security headers (D-0219), and passes the
+API's paths on to it, beside Traefik's routes in the edge namespace (D-0376).
+*/}}
+{{- $labels := dict "root" . "component" "web" }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: ogcloud-web
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "ogcloud.edgeNamespace" . }}
   labels:
-    {{- include "ogcloud.componentLabels" (dict "root" . "component" "web") | nindent 4 }}
+    {{- include "ogcloud.componentLabels" $labels | nindent 4 }}
 spec:
   replicas: {{ .Values.web.replicas }}
   selector:
     matchLabels:
-      {{- include "ogcloud.selector" (dict "root" . "component" "web") | nindent 6 }}
+      {{- include "ogcloud.selector" $labels | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "ogcloud.selector" (dict "root" . "component" "web") | nindent 8 }}
+        {{- include "ogcloud.selector" $labels | nindent 8 }}
     spec:
       {{- include "ogcloud.platformPod" (dict "root" . "service" "web") | nindent 6 }}
       containers:
         - name: web
-          image: {{ include "ogcloud.image" (dict "root" . "name" "web") }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
-          ports:
-            - name: http
-              containerPort: 8080
-          readinessProbe:
-            httpGet:
-              path: /healthz
-              port: http
-            periodSeconds: 10
-          livenessProbe:
-            httpGet:
-              path: /healthz
-              port: http
-            periodSeconds: 20
-          {{- include "ogcloud.preStop" . | nindent 10 }}
-          securityContext:
-            {{- include "ogcloud.containerSecurity" . | nindent 12 }}
-          resources:
-            {{- toYaml .Values.web.resources | nindent 12 }}
+          {{- include "ogcloud.caddyContainer" (dict "root" . "resources" .Values.web.resources) | nindent 10 }}
+          env:
+            - name: OGCLOUD_API_ADDRESS
+              value: ogcloud-api.{{ .Release.Namespace }}.svc:8080
           volumeMounts:
             - name: tmp
               mountPath: /tmp
@@ -46,17 +34,4 @@ spec:
         - name: tmp
           emptyDir: {}
 ---
-apiVersion: v1
-kind: Service
-metadata:
-  name: ogcloud-web
-  namespace: {{ .Release.Namespace }}
-  labels:
-    {{- include "ogcloud.componentLabels" (dict "root" . "component" "web") | nindent 4 }}
-spec:
-  selector:
-    {{- include "ogcloud.selector" (dict "root" . "component" "web") | nindent 4 }}
-  ports:
-    - name: http
-      port: 8080
-      targetPort: http
+{{ include "ogcloud.caddyService" $labels }}

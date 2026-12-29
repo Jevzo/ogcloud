@@ -6,6 +6,7 @@ address, since the API server calls it from its node.
 {{- $np := .Values.networkPolicies }}
 {{- if $np.platformNamespaces }}
 {{- $certManager := .Values.certManager.namespace }}
+{{- $edge := include "ogcloud.edgeNamespace" . }}
 ---
 {{ include "ogcloud.np.closed" (dict "root" . "namespace" $certManager) }}
     {{- include "ogcloud.np.anyone" (list 10250 6443) | nindent 4 }}
@@ -48,22 +49,9 @@ address, since the API server calls it from its node.
   egress:
     {{- include "ogcloud.np.closedEgress" . | nindent 4 }}
     - to:
-        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: api") | nindent 8 }}
-        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: web") | nindent 8 }}
+        {{- include "ogcloud.np.namespace" $edge | nindent 8 }}
       ports:
         - {protocol: TCP, port: 8080}
-    {{- if .Values.admin.gateway.enabled }}
-    - to:
-        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: infisical") | nindent 8 }}
-      ports:
-        - {protocol: TCP, port: 8443}
-    {{- end }}
-    {{- if .Values.monitoring.enabled }}
-    - to:
-        {{- include "ogcloud.np.namespace" $np.namespaces.monitoring | nindent 8 }}
-      ports:
-        - {protocol: TCP, port: 3000}
-    {{- end }}
 {{- if .Values.monitoring.enabled }}
 ---
 {{ include "ogcloud.np.closed" (dict "root" . "namespace" $np.namespaces.monitoring) }}
@@ -74,7 +62,7 @@ address, since the API server calls it from its node.
       ports:
         - {protocol: TCP, port: 4318}
     - from:
-        {{- include "ogcloud.np.namespace" $np.namespaces.traefik | nindent 8 }}
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: admin-proxy" "namespace" $edge) | nindent 8 }}
       ports:
         - {protocol: TCP, port: 3000}
   egress:

@@ -61,4 +61,4 @@ spec:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: In
-          values: [{{ .Release.Namespace }}, {{ include "ogcloud.serversNamespace" . }}]
+          values: [{{ .Release.Namespace }}, {{ include "ogcloud.serversNamespace" . }}, {{ include "ogcloud.edgeNamespace" . }}]

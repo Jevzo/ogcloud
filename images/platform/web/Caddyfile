@@ -30,6 +30,8 @@
 			lb_try_duration 3s
 			transport http {
 				dial_timeout 3s
+				# Shorter than the API's own minute, or a connection it just closed would lose a call.
+				keepalive 30s
 			}
 		}
 	}

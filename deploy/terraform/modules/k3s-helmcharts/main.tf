@@ -105,6 +105,8 @@ locals {
       # Its name sorts first, so it exists before a chart's first pod, which takes the default class only then (D-0299).
       "cluster-priority-class.yaml" = file("${path.module}/../../../priority-class.yaml")
       "namespace.yaml"              = yamlencode(local.namespace)
+      # Traefik's chart binds its role in it (D-0376).
+      "namespace-edge.yaml" = file("${path.module}/../../../edge-namespace.yaml")
     },
     local.platform_documents,
     { "ogcloud-values.yaml" = yamlencode(local.ogcloud_values), "helmchart-ogcloud.yaml" = yamlencode(local.ogcloud) },

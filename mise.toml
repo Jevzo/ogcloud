@@ -317,8 +317,10 @@ for values in "$chart"/ci/*.yaml; do
     | kubeconform -strict -summary -kubernetes-version {{vars.kubernetes}} \
         -cache "$schemas" -schema-location "$location"
 done
-# Every chart in platform-deps.yaml with its values and each target's, cached in build/charts (D-0187).
-OGCLOUD_RENDER_PLATFORM_CHARTS=true go -C data-plane test -count=1 -run TestEveryPlatformChartRendersWithItsValues ./deploytest/
+# Every chart in platform-deps.yaml with its values and each target's, cached in build/charts (D-0187), and what Traefik's
+# release may do, decided by an API server (D-0376).
+OGCLOUD_RENDER_PLATFORM_CHARTS=true go -C data-plane test -count=1 \\
+  -run 'TestEveryPlatformChartRendersWithItsValues|TestTraefikReadsNoSecretsButTheEdges' ./deploytest/
 """
 
 # go.work modules are listed by `go list -m`; `./...` does not span workspace modules.

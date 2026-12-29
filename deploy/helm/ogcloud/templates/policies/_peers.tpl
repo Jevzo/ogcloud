@@ -184,14 +184,39 @@ spec:
     {{- end }}
 {{- end -}}
 
-{{/* Pods of the release, seen from another namespace, by one label: (dict "root" $ "label" "name: value"). */}}
+{{/* Pods of the release, seen from another namespace, by one label: (dict "root" $ "label" "name: value"
+["namespace" name, where not the release's]). */}}
 {{- define "ogcloud.np.releasePods" -}}
 - namespaceSelector:
     matchLabels:
-      kubernetes.io/metadata.name: {{ .root.Release.Namespace }}
+      kubernetes.io/metadata.name: {{ .namespace | default .root.Release.Namespace }}
   podSelector:
     matchLabels:
       {{ .label }}
+{{- end -}}
+
+{{/* One of the edge namespace's Deployments: only Traefik reaches it; the caller adds the egress rules after DNS:
+(dict "root" $ "component" "web"). */}}
+{{- define "ogcloud.np.edge" -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ogcloud-{{ .component }}
+  namespace: {{ include "ogcloud.edgeNamespace" .root }}
+  labels:
+    {{- include "ogcloud.labels" .root | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "ogcloud.selector" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- include "ogcloud.np.namespace" .root.Values.networkPolicies.namespaces.traefik | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    {{- include "ogcloud.np.dns" .root | nindent 4 }}
 {{- end -}}
 
 {{/* Egress from game pods to the gateway in the release namespace. */}}

@@ -10,6 +10,9 @@ image:
 namespaces:
   # Game servers and proxies (D-0056); the platform runs in the release namespace.
   servers: ogcloud-servers
+  # All that Traefik reads and routes to, and nothing else of OgCloud's, since it loads every Secret there (D-0376): the
+  # Gateways, their routes and certificates, the dashboard's server. Traefik's values in platform-deps.yaml name it too.
+  edge: ogcloud-edge
 
 # The nodes that may run the platform. From three on, no two of Kafka's and Valkey's replicas share one, so losing any
 # node leaves a majority, and the services leave a dead node after 1 minute instead of 5.
@@ -264,7 +267,7 @@ api:
       memory: 1Gi
     limits:
       memory: 1536Mi
-  # Tomcat's internal-proxies regex for Traefik's pod addresses (D-0108); k3s pods live in 10.42.0.0/16.
+  # Tomcat's internal-proxies regex for the addresses of Traefik's and the dashboard's pods (D-0108); k3s: 10.42.0.0/16.
   trustedProxies: '10\.42\.\d{1,3}\.\d{1,3}'
   templates:
     maxUploadSize: 20GB
@@ -284,7 +287,8 @@ web:
       cpu: 50m
       memory: 32Mi
     limits:
-      memory: 128Mi
+      # Every open request to the API stays in it too (D-0376).
+      memory: 256Mi
 
 controller:
   replicas: 2
@@ -476,7 +480,7 @@ edge:
     http: 8000
     https: 8443
   tls:
-    # A cert-manager issuer for the public certificate, unless letsEncrypt is on.
+    # A cert-manager issuer for the public certificate, unless letsEncrypt is on; an Issuer stands in namespaces.edge.
     issuer:
       kind: ClusterIssuer
       name: ""
@@ -505,6 +509,14 @@ admin:
     # cluster without the VPN. Empty keeps Grafana off the public Gateway (D-0045); it cannot be used with the internal
     # Gateway.
     publicHost: ""
+  # Caddy, which passes the published ones on, since Traefik reaches nothing outside the edge namespace (D-0376).
+  proxy:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
 
 bootstrap:
   resources:

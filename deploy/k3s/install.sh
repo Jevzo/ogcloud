@@ -167,8 +167,10 @@ ready() {
 ready kafka/ogcloud
 ready cluster.postgresql.cnpg.io/ogcloud-postgres
 # Rollouts, not Available, which the replaced pods still report during an upgrade.
-for workload in $(kubectl -n ogcloud get deployments,statefulsets -o name); do
-  kubectl -n ogcloud rollout status "$workload" --timeout="$(remaining)"
+for namespace in $release_namespaces; do
+  for workload in $(kubectl -n "$namespace" get deployments,statefulsets -o name); do
+    kubectl -n "$namespace" rollout status "$workload" --timeout="$(remaining)"
+  done
 done
 # Listed again each round, not kubectl wait: that follows the pods it found at the start, and one deleted meanwhile
 # keeps it waiting until the timeout.
