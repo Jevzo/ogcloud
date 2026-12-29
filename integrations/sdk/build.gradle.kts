@@ -12,15 +12,13 @@ dependencies {
     "bcv-rt-jvm-cp"(libs.asm.tree)
 }
 
-// What Dokka's pages load for its search and highlighter, which reference/base.ftl leaves out, and its logo.
+// What Dokka's pages load for its search and highlighter, which reference/base.ftl leaves out.
 val unusedInReference =
     listOf(
-        "images/logo-icon.svg",
         "scripts/main.js",
         "scripts/pages.json",
         "scripts/prism.js",
         "scripts/sourceset_dependencies.js",
-        "styles/logo-styles.css",
         "styles/main.css",
         "styles/prism.css",
         "ui-kit/fonts",
@@ -30,13 +28,9 @@ dokka {
     dokkaSourceSets.configureEach {
         includes.from("reference/module.md")
     }
+    // The jar on Maven Central is MIT, so OgCloud's own look joins only the copy in the docs (docs/site/scripts).
     pluginsConfiguration.html {
         templatesDir = layout.projectDirectory.dir("reference")
-        customStyleSheets.from(
-            rootDir.resolve("packages/tokens/src/generated/variables.css"),
-            "reference/reference.css",
-        )
-        customAssets.from(rootDir.resolve("packages/ui/src/assets/mascot-256.png"))
     }
 }
 

@@ -1,4 +1,5 @@
-<#-- Dokka's page in the look of the docs (D-0373), without Dokka's search and highlighter: a few classes need neither. -->
+<#-- Dokka's own page (base.ftl, Apache-2.0) without its search and highlighter, which so few classes do not need (D-0373).
+     The docs put their look into the two files of Dokka's logo. -->
 <!DOCTYPE html>
 <html class="no-js" lang="en">
 <head>
@@ -25,9 +26,13 @@
             };
         })();
     </script>
+    <style>
+        .reference-links { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+        .reference-links a { color: inherit; text-decoration: none; }
+    </style>
     <@template_cmd name="pathToRoot">
-        <link rel="icon" type="image/png" href="${pathToRoot}images/mascot-256.png">
-        <#list ["styles/style.css", "ui-kit/ui-kit.min.css", "styles/variables.css", "styles/reference.css"] as sheet>
+        <link rel="icon" href="${pathToRoot}images/logo-icon.svg">
+        <#list ["styles/style.css", "ui-kit/ui-kit.min.css", "styles/logo-styles.css"] as sheet>
             <link rel="stylesheet" href="${pathToRoot}${sheet}">
         </#list>
         <script>var pathToRoot = "${pathToRoot}";</script>
@@ -41,9 +46,7 @@
 <div class="root">
     <header class="navigation" id="navigation-wrapper">
         <@template_cmd name="pathToRoot">
-            <a class="library-name--link" href="${pathToRoot}index.html">
-                <img src="${pathToRoot}images/mascot-256.png" alt="">OgCloud SDK
-            </a>
+            <a class="library-name--link" href="${pathToRoot}index.html">OgCloud SDK</a>
         </@template_cmd>
         <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle"
                 type="button">Show or hide the contents</button>

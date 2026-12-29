@@ -1,3 +1,6 @@
+import com.vanniktech.maven.publish.tasks.JavadocJar
+import org.gradle.jvm.tasks.Jar
+
 plugins {
     id("ogcloud.kotlin-library")
     // Its reference goes to Central as the -javadoc.jar, and into the docs (D-0373).
@@ -45,6 +48,19 @@ mavenPublishing {
             url = REPOSITORY_URL
             connection = "scm:git:$REPOSITORY_URL.git"
             developerConnection = "scm:git:ssh://git@github.com/$REPOSITORY_OWNER/ogcloud.git"
+        }
+    }
+}
+
+// Gradle's older type, which the publishing plugin's -javadoc.jar has.
+tasks.withType<Jar>().configureEach {
+    // Under the library's name, since OgCloud's plugins unpack it into jars that are under another licence.
+    val license = "LICENSE-ogcloud-${project.name}"
+    metaInf {
+        from(rootDir.resolve("LICENSE-MIT")) { rename { license } }
+        // Dokka's scripts, styles and icons come along with the pages.
+        if (this@configureEach is JavadocJar) {
+            from(rootDir.resolve("data-plane/pkg/notices/texts/Apache-2.0.txt")) { rename { "LICENSE-dokka" } }
         }
     }
 }

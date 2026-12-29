@@ -70,19 +70,7 @@ h2 {
 }
 
 .library-name--link {
-  display: flex;
-  gap: 8px;
-  align-items: center;
   color: inherit;
-}
-
-.library-name--link::before {
-  display: none;
-}
-
-.library-name--link img {
-  width: 28px;
-  height: 28px;
 }
 
 .library-version {
@@ -97,16 +85,8 @@ h2 {
   }
 }
 
-.reference-links {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-left: auto;
-}
-
 .reference-links a {
   color: var(--og-text-2);
-  text-decoration: none;
 }
 
 .reference-links a:hover {

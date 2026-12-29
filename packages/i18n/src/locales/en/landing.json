@@ -247,7 +247,7 @@
     },
     "browser": {
       "title": "What stays in your browser",
-      "text": "How far you scrolled, until you close the tab, and in the docs and the demo whether you chose the light or the dark look. The demo also remembers what you opened through its search. What you type or change there is gone once you load it again. None of it is sent to us."
+      "text": "How far you scrolled, until you close the tab, and in the docs and the demo whether you chose the light or the dark look. The docs' pages about the SDK also remember which parts of their contents are open, until you close the tab, and how wide you made them. The demo also remembers what you opened through its search. What you type or change there is gone once you load it again. None of it is sent to us."
     },
     "mail": {
       "title": "When you write to us",

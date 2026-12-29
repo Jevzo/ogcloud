@@ -49,6 +49,9 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
   `main`, release the next version, and delete the broken release's draft; its tag stays. `v2.0.0-alpha.6` failed this way
   before releases were drafts: Fabric Loom adds a repository on Linux arm64 only, which the build refuses, and CI had
   built the images on amd64 only.
+- **The SDK's job fails after its upload:** look under Deployments in the Portal first, since Central may still publish what it
+  got. Rerun the job once the version is on Maven Central, when it does nothing but let the release go on, or once the Portal
+  says that it failed and you dropped it there.
 - **The release is public, but installed desktop apps hear nothing of it:** rerun the `release` job. It leaves the public
   release alone and writes the branch.
 
@@ -59,9 +62,9 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
 ## Dry run
 
 Start the Release workflow by hand on `main` (`gh workflow run release.yml --ref main`) and approve it. It publishes the
-images and the chart as `0.0.0-dryrun-<commit>`, verifies them, and uploads the SDK to the Central Portal as a
-deployment that is never released: drop it under Deployments in the Portal afterwards. The weekly cleanup deletes the
-dry run's images and chart. The desktop packages, signed and with their `updates.json`, stay with the run as the artifact
+images and the chart as `0.0.0-dryrun-<commit>`, verifies them, and uploads the SDK to the Central Portal, waits until
+Central has checked it, and drops it again: the job is green only if Central would take it. When Central gives no verdict within
+10 minutes, the upload stays under Deployments in the Portal; drop it there. The weekly cleanup deletes the dry run's images and chart. The desktop packages, signed and with their `updates.json`, stay with the run as the artifact
 `signed-desktop`; no release and no installed app sees them.
 
 ## Raising what OgCloud runs on
