@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.1.0](https://github.com/Jevzo/ogcloud/compare/v2.0.0...v2.1.0) (2026-12-30)
+
+
+### Features
+
+* every table scrolls in its own box and loads by itself ([#189](https://github.com/Jevzo/ogcloud/issues/189)) ([5c25459](https://github.com/Jevzo/ogcloud/commit/5c25459cb3f7dc3f468dd8ee75dbc5c7f6f5e0f5))
+* the dashboard gone through page by page ([#187](https://github.com/Jevzo/ogcloud/issues/187)) ([4ec4368](https://github.com/Jevzo/ogcloud/commit/4ec4368fb4248ca5b709b5d8e6e172459f2ebaa5))
+* **web:** a row's actions stand in its menu, drawers go ([fa8bdea](https://github.com/Jevzo/ogcloud/commit/fa8bdea8dd7403a383e7dc78edb29a20a443ef7b))
+* **web:** lists are edited as one box per value ([32f05ab](https://github.com/Jevzo/ogcloud/commit/32f05abd1e938e60776a78ade28d222f04a0360e))
+
+
+### Bug Fixes
+
+* **ui:** the open tab's line lies flat on the divider ([5704616](https://github.com/Jevzo/ogcloud/commit/5704616e1d08eddce42ea6b03aae37f11d5fb0a2))
+* **web:** the page no longer jumps when a menu closes ([f085771](https://github.com/Jevzo/ogcloud/commit/f085771f897156d4711bf63815b6403c844192a7))
+
+
+### Performance Improvements
+
+* **chart:** health checks that start a program are rare ([96afaf4](https://github.com/Jevzo/ogcloud/commit/96afaf46f72292613520f6b3662175eed270d371))
+
 ## [2.0.0](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.18...v2.0.0) (2026-12-29)
 
 
