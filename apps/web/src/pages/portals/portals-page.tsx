@@ -1,4 +1,4 @@
-import type { PortalSettings, PortalView } from "@ogcloud/api-client";
+import type { PortalView } from "@ogcloud/api-client";
 import { usePortalList } from "@ogcloud/api-client/react";
 import { columnsFor, PageHeader } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
@@ -11,17 +11,14 @@ import { GroupLink, RECORD_LINK } from "../../links.tsx";
 import { ListPage } from "../../list-page.tsx";
 import { inFull } from "../../paged.ts";
 import { useCan } from "../../permissions.ts";
+import { placeOf } from "../../place.ts";
 import { placeholderPortal } from "../../placeholders.ts";
 import { RecordList } from "../../record-list.tsx";
 import { GroupFilterBar, useGroupRecords } from "../groups/group-filter.tsx";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
+import { LeadsTo } from "../groups/leads-to.tsx";
 import { useDeletePortal } from "./portal-delete.tsx";
-import {
-  blocksOf,
-  PortalPreview,
-  PortalThumb,
-  placeOf,
-} from "./portal-look.tsx";
+import { blocksOf, PortalPreview, PortalThumb } from "./portal-look.tsx";
 
 const columns = columnsFor<PortalView>();
 
@@ -59,7 +56,12 @@ export function PortalsPage() {
         }),
         columns.accessor("settings.targetGroupId", {
           header: () => t("portals.columns.target"),
-          cell: (cell) => <Target settings={cell.row.original.settings} />,
+          cell: (cell) => (
+            <LeadsTo
+              groupId={cell.getValue()}
+              strategy={cell.row.original.settings.routingStrategy}
+            />
+          ),
         }),
         columns.accessor("place", {
           header: () => t("portals.columns.location"),
@@ -110,7 +112,10 @@ export function PortalsPage() {
                 <GroupLink id={portal.groupId} />
               </DetailRow>
               <DetailRow label={t("portals.columns.target")}>
-                <Target settings={portal.settings} />
+                <LeadsTo
+                  groupId={portal.settings.targetGroupId}
+                  strategy={portal.settings.routingStrategy}
+                />
               </DetailRow>
               <DetailRow label={t("portals.columns.location")}>
                 <Mono>{placeOf(portal.place)}</Mono>
@@ -120,24 +125,5 @@ export function PortalsPage() {
         })}
       />
     </ListPage>
-  );
-}
-
-/** The group a portal leads to, and how its server is picked when not as in the rest of the network. */
-function Target({
-  settings: { targetGroupId, routingStrategy },
-}: {
-  settings: PortalSettings;
-}) {
-  const { t } = useTranslation("web");
-  return (
-    <span className="inline-flex items-baseline gap-2">
-      <GroupLink id={targetGroupId} />
-      {routingStrategy == null ? null : (
-        <span className="text-meta text-text-3">
-          {t(`network.routing.names.${routingStrategy}`)}
-        </span>
-      )}
-    </span>
   );
 }

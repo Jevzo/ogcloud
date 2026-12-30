@@ -1096,8 +1096,9 @@
   },
   "npcs": {
     "clicks": {
-      "left": "Left click: {{group}}",
-      "right": "Right click: {{group}}"
+      "both": "Move to <to/>",
+      "left": "Left click: <to/>",
+      "right": "Right click: <to/>"
     },
     "columns": {
       "click": "On click",
@@ -1117,17 +1118,14 @@
     },
     "delete": {
       "action": "Delete NPC",
-      "description": "It disappears from every server of its group for good.",
-      "done": "NPC deleted",
-      "title": "Delete this NPC?"
+      "description": "It stands in {{group}} at {{at}}, and disappears from every server of that group for good."
     },
     "detail": {
       "back": "Back to NPCs",
       "failed": "This NPC could not be loaded",
       "gone": "This NPC does not exist",
       "goneDescription": "It may have been deleted here or in game.",
-      "id": "NPC id",
-      "title": "NPC in {{group}}"
+      "id": "NPC id"
     },
     "empty": "No NPCs yet",
     "emptyDescription": "Place one in game with /ogcloud npc create, or create one here.",
@@ -1145,10 +1143,11 @@
       "nothing": "Nothing",
       "pitch": "Pitch",
       "rightClick": "Right click",
+      "skin": "Skin",
       "skinBoth": "A skin needs both its texture and its signature",
-      "skinHint": "The texture value of a signed skin; empty uses the default model.",
-      "skinSignature": "Skin signature",
-      "skinTexture": "Skin texture",
+      "skinHint": "A signed texture: two long texts, the value and its signature. Sites such as <site>MineSkin</site> make them from a skin file. Without one, the NPC has the default model.",
+      "skinSignature": "Signature",
+      "skinTexture": "Texture",
       "subtitle": "Subtitle",
       "subtitleHint": "{players} and {servers} show the target group's live counts.",
       "title": "Title",
@@ -1162,7 +1161,8 @@
     "look": {
       "over": "Over the NPC"
     },
-    "noMatch": "No NPC in this group"
+    "noMatch": "No NPC in this group",
+    "untitled": "NPC at {{at}}"
   },
   "overview": {
     "endMaintenance": "End maintenance",
@@ -1401,9 +1401,7 @@
     },
     "delete": {
       "action": "Delete portal",
-      "description": "It disappears from every server of its group for good. The frame around it stays, since that is part of the world.",
-      "done": "Portal deleted",
-      "title": "Delete this portal?"
+      "description": "It disappears from every server of its group for good. The frame around it stays, since that is part of the world."
     },
     "detail": {
       "back": "Back to portals",

@@ -19,11 +19,12 @@ import { settingsSchema } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
 import { GroupLink } from "../../links.tsx";
 import { useCan } from "../../permissions.ts";
+import { placeOf } from "../../place.ts";
 import { placeholderPortal } from "../../placeholders.ts";
 import { useBackendGroupIds, useGroupChoice } from "../groups/group-ids.ts";
 import { StrategySelect } from "../network/strategy-select.tsx";
 import { useDeletePortal } from "./portal-delete.tsx";
-import { blocksOf, PortalPreview, placeOf } from "./portal-look.tsx";
+import { blocksOf, PortalPreview } from "./portal-look.tsx";
 
 const SettingsForm = settingsSchema<PortalSettings>(PortalUpdateBody);
 

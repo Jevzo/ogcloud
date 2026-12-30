@@ -19,7 +19,7 @@ import { useDeleteRecord } from "../../delete-action.tsx";
 import { GameChip } from "../../game-chip.tsx";
 import { Look } from "../../look-card.tsx";
 import { useCan } from "../../permissions.ts";
-import { type Client, spansOf, useTextPreview } from "../../texts.ts";
+import { type Client, isBlank, spansOf, useTextPreview } from "../../texts.ts";
 
 // Ranks change rarely; one list serves every row.
 const RANKS_STALE_MS = 60_000;
@@ -106,7 +106,7 @@ export function RankPrefixChip({ id }: { id: string }) {
   const spans = spansOf(
     useTextPreview("CHAT_PREFIX", display?.chatPrefix ?? ""),
   );
-  return spans.every((span) => span.text.trim() === "") ? (
+  return isBlank(spans) ? (
     <span className="text-text-2">{name}</span>
   ) : (
     <GameChip spans={spans} />
