@@ -100,9 +100,10 @@ export function PermissionPicker({
           ? areasOf(offeredRights(catalog, held))
           : heldAreas(catalog)
         ).map(([area, actions]) => (
-          <div
+          <fieldset
             key={area}
-            data-area={area}
+            // Its boxes read "View" and "Change" as every other area's do.
+            aria-label={areaName(area, t)}
             className="grid grid-cols-[minmax(0,1fr)_--spacing(21)_--spacing(37)] items-start gap-x-4 border-border-subtle border-t py-2.5 first:border-t-0 first:pt-0"
           >
             <div className="min-w-0">
@@ -132,7 +133,7 @@ export function PermissionPicker({
                 />
               ))}
             </div>
-          </div>
+          </fieldset>
         ))}
       </fieldset>
     </Loading>
@@ -171,7 +172,7 @@ function MissingRight({
               onClick={({ currentTarget }) => {
                 // The button goes with what was missing, so the focus goes to the right that needed it.
                 currentTarget
-                  .closest("[data-area]")
+                  .closest("fieldset")
                   ?.querySelector<HTMLElement>("[aria-checked=true]")
                   ?.focus();
                 onAdd(right);

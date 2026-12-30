@@ -167,7 +167,7 @@ function StepActions({
   children,
 }: {
   secondary?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="mt-2 flex items-center gap-2">
@@ -407,6 +407,7 @@ function PasskeyFactor({ csrf, leave }: FactorProps) {
           icon={Fingerprint}
           loading={passkey.busy}
           onClick={passkey.run}
+          autoFocus
         >
           {t("passkey.use")}
         </Button>
@@ -429,6 +430,7 @@ function Enrolment({
   const [choice, setChoice] = useState<"app" | "passkey" | null>(
     refusal === null ? null : "app",
   );
+  const other = useOtherAccount(source.leave);
   const back = (
     <Button kind="ghost" icon={ArrowLeft} onClick={() => setChoice(null)}>
       {t("enrol.back")}
@@ -451,6 +453,8 @@ function Enrolment({
             description={t("enrol.passkeyDescription")}
             onPress={() => setChoice("passkey")}
           />
+          {other.problem}
+          <StepActions secondary={other.button} />
         </div>
       ) : choice === "app" ? (
         <AuthenticatorSetup
