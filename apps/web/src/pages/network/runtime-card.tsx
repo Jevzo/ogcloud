@@ -9,7 +9,7 @@ import { Card, columnsFor, DataTable, EmptyState } from "@ogcloud/ui";
 import { Package, RefreshCw } from "lucide-react";
 import { Fragment, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Ago } from "../../ago.tsx";
+import { agoColumn } from "../../columns.tsx";
 import { loadFailure, useSend } from "../../errors.ts";
 import { useJobStarted } from "../../jobs.tsx";
 import { GroupLink } from "../../links.tsx";
@@ -85,17 +85,11 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
                 },
               }),
             ]),
-        columns.accessor(
-          (profile) =>
-            profile.artifacts
-              .map((artifact) => artifact.storedAt)
-              .sort()
-              .at(-1) ?? null,
-          {
-            id: "stored",
-            header: () => t("network.runtime.stored"),
-            cell: (cell) => <Ago at={cell.getValue()} />,
-          },
+        agoColumn(columns, "stored", t("network.runtime.stored"), (profile) =>
+          profile.artifacts
+            .map((artifact) => artifact.storedAt)
+            .sort()
+            .at(-1),
         ),
       ]),
     [t, groupsOn],

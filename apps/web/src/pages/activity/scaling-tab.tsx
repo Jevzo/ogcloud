@@ -7,10 +7,9 @@ import { columnsFor, DataTable, EmptyState } from "@ogcloud/ui";
 import { TrendingUp } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { agoColumn } from "../../columns.tsx";
+import { agoColumn, groupColumn } from "../../columns.tsx";
 import { Unknown } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
-import { GroupLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListCard } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
@@ -64,11 +63,7 @@ export function ScalingTab() {
               }),
             ]
           : []),
-        columns.accessor("groupId", {
-          header: () => t("fields.group"),
-          meta: { text: "short" },
-          cell: (cell) => <GroupLink id={cell.getValue()} />,
-        }),
+        groupColumn(columns, t("fields.group"), (entry) => entry.groupId),
         columns.accessor("reason", {
           header: () => t("activity.scaling.reason"),
           cell: (cell) => (

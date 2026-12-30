@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { DoorOpen } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { groupColumn, placeColumn } from "../../columns.tsx";
 import { DetailRow, Mono } from "../../details.tsx";
 import { useFormat } from "../../format.ts";
 import { GroupLink, RECORD_LINK } from "../../links.tsx";
@@ -50,10 +51,7 @@ export function PortalsPage() {
             </span>
           ),
         }),
-        columns.accessor("groupId", {
-          header: () => t("fields.group"),
-          cell: (cell) => <GroupLink id={cell.getValue()} />,
-        }),
+        groupColumn(columns, t("fields.group"), (portal) => portal.groupId),
         columns.accessor("settings.targetGroupId", {
           header: () => t("fields.leadsTo"),
           cell: (cell) => (
@@ -63,13 +61,7 @@ export function PortalsPage() {
             />
           ),
         }),
-        columns.accessor("place", {
-          header: () => t("fields.where"),
-          enableSorting: false,
-          cell: (cell) => (
-            <Mono className="text-text-2">{placeOf(cell.getValue())}</Mono>
-          ),
-        }),
+        placeColumn(columns, t("fields.where"), (portal) => portal.place),
         columns.accessor((portal) => blocksOf(portal.place), {
           id: "blocks",
           header: () => t("portals.columns.blocks"),

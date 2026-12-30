@@ -1,4 +1,4 @@
-interface Place {
+export interface Place {
   world: string;
   x: number;
   y: number;

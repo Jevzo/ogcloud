@@ -9,6 +9,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Bot, Plus } from "lucide-react";
 import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { groupColumn, placeColumn } from "../../columns.tsx";
 import { DetailRow, Mono } from "../../details.tsx";
 import { GroupLink, RECORD_LINK } from "../../links.tsx";
 import { ListPage } from "../../list-page.tsx";
@@ -58,17 +59,8 @@ export function NpcsPage() {
             </Link>
           ),
         }),
-        columns.accessor("settings.groupId", {
-          header: () => t("fields.group"),
-          cell: (cell) => <GroupLink id={cell.getValue()} />,
-        }),
-        columns.accessor("settings.location", {
-          header: () => t("fields.where"),
-          enableSorting: false,
-          cell: (cell) => (
-            <Mono className="text-text-2">{placeOf(cell.getValue())}</Mono>
-          ),
-        }),
+        groupColumn(columns, t("fields.group"), (npc) => npc.settings.groupId),
+        placeColumn(columns, t("fields.where"), (npc) => npc.settings.location),
         columns.accessor(
           ({ settings }) =>
             settings.rightClick?.groupId ?? settings.leftClick?.groupId ?? "",

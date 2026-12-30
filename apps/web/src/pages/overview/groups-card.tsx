@@ -10,9 +10,10 @@ import { Link } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { playersColumn } from "../../columns.tsx";
 import { ALL_LINK } from "../../event-item.tsx";
 import { GroupLink } from "../../links.tsx";
-import { Load, ServerCount } from "../../load.tsx";
+import { ServerCount } from "../../load.tsx";
 import { useCanOpen } from "../../permissions.ts";
 import { placeholderGroupOverview } from "../../placeholders.ts";
 import { GroupStatusBadges } from "../groups/group-status.tsx";
@@ -53,13 +54,7 @@ export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
             />
           ),
         }),
-        columns.accessor("players", {
-          header: () => t("fields.players"),
-          meta: { numeric: true },
-          cell: (cell) => (
-            <Load value={cell.getValue()} max={cell.row.original.capacity} />
-          ),
-        }),
+        playersColumn(columns, t("fields.players"), (group) => group.capacity),
       ]),
     [t],
   );

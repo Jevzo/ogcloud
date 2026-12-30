@@ -10,12 +10,11 @@ import {
 import { Plus, Server, SquareTerminal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Ago } from "../../ago.tsx";
+import { agoColumn, groupColumn, playersColumn } from "../../columns.tsx";
 import { Unknown } from "../../details.tsx";
-import { GroupLink, ServerLink } from "../../links.tsx";
+import { ServerLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListPage, SearchFilter } from "../../list-page.tsx";
-import { Load } from "../../load.tsx";
 import { inFull } from "../../paged.ts";
 import { placeholderServer } from "../../placeholders.ts";
 import { RecordList } from "../../record-list.tsx";
@@ -85,18 +84,12 @@ export function ServersPage() {
         header: () => t("fields.state"),
         cell: (cell) => <ServerStateBadge state={cell.getValue()} />,
       }),
-      columns.accessor("groupId", {
-        header: () => t("fields.group"),
-        meta: { text: "short" },
-        cell: (cell) => <GroupLink id={cell.getValue()} />,
-      }),
-      columns.accessor("players", {
-        header: () => t("fields.players"),
-        meta: { numeric: true },
-        cell: (cell) => (
-          <Load value={cell.getValue()} max={cell.row.original.maxPlayers} />
-        ),
-      }),
+      groupColumn(columns, t("fields.group"), (server) => server.groupId),
+      playersColumn(
+        columns,
+        t("fields.players"),
+        (server) => server.maxPlayers,
+      ),
       columns.accessor((server) => server.vitals?.tps ?? undefined, {
         id: "tps",
         header: () => t("servers.vitals.tps"),
@@ -117,10 +110,12 @@ export function ServersPage() {
           );
         },
       }),
-      columns.accessor("startedAt", {
-        header: () => t("fields.started"),
-        cell: (cell) => <Ago at={cell.getValue()} />,
-      }),
+      agoColumn(
+        columns,
+        "startedAt",
+        t("fields.started"),
+        (server) => server.startedAt,
+      ),
     ]);
   }, [t]);
 
