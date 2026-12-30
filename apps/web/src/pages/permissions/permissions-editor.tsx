@@ -117,11 +117,13 @@ export function PermissionsEditor({
   );
   // A node brings its note along, or what it is known to allow, unless one was typed.
   const noteOf = (of: string) => entryOf(granted, of)?.[1] ?? known(of) ?? "";
-  const choose = (next: string) =>
+  const choose = (next: string) => {
+    check.reset();
     change({
       node: next,
       note: note.trim() === "" || note === noteOf(node) ? noteOf(next) : note,
     });
+  };
   // Enter adds too; the editor sits inside the page's form, so it must not submit it.
   const onEnter = (event: KeyboardEvent) => {
     if (event.key !== "Enter") return;

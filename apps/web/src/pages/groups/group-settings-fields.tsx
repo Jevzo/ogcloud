@@ -7,6 +7,7 @@ import type {
 import { Card, Field, Input, Switch } from "@ogcloud/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { SpacedListField } from "../../entry-list.tsx";
 import { withFieldGroup } from "../../form.tsx";
 import { memoryQuantity } from "../../quantity.ts";
 
@@ -231,11 +232,13 @@ export const GroupSettingsFields = withFieldGroup({
               )}
             </group.AppField>
             <group.AppField name="jvmFlags">
-              {(field) => (
-                <field.TextField
+              {() => (
+                <SpacedListField
                   mono
-                  label={t("groups.form.jvmFlags")}
+                  title={t("groups.form.jvmFlags")}
+                  label={t("groups.form.jvmFlag")}
                   hint={t("groups.form.jvmFlagsHint")}
+                  none={t("groups.form.noJvmFlags")}
                   placeholder="-XX:+UseZGC"
                 />
               )}

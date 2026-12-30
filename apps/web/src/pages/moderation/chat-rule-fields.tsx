@@ -16,11 +16,11 @@ import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { ListField, linesIn, listProblem } from "../../entry-list.tsx";
 import { messageOf } from "../../errors.ts";
 import { filledIn, withFieldGroup } from "../../form.tsx";
 import { useCan } from "../../permissions.ts";
 import { type ChatRuleKind, RULE_KINDS } from "./chat-rule-look.tsx";
-import { asLines, ListField, linesIn, listProblem } from "./list-field.tsx";
 
 /** What a rule needs hangs on its kind; the API ignores the rest and leaves it empty. */
 type KindSettings = Pick<
@@ -68,19 +68,16 @@ const pick = (settings: KindSettings, kind: ChatRuleKind) =>
   ) as Partial<KindSettings>;
 
 /** The addresses in a text, however they are parted; what stands around the name is left out. */
-const addressesIn = (text: string): string[] => [
-  ...new Set(
-    text
-      .split(/[\s,]+/)
-      .map((address) =>
-        address
-          .toLowerCase()
-          .replace(/^https?:\/\//, "")
-          .replace(/\/.*$/, ""),
-      )
-      .filter((address) => address !== ""),
-  ),
-];
+const addressesIn = (text: string): string[] =>
+  text
+    .split(/[\s,]+/)
+    .map((address) =>
+      address
+        .toLowerCase()
+        .replace(/^https?:\/\//, "")
+        .replace(/\/.*$/, ""),
+    )
+    .filter((address) => address !== "");
 
 function addressesProblem(
   addresses: readonly string[],
@@ -194,10 +191,10 @@ export const ChatRuleFields = withFieldGroup({
             >
               {() => (
                 <ListField
-                  label={t("chatRules.wordsLabel")}
+                  label={t("chatRules.word")}
                   hint={t("chatRules.wordsHint")}
+                  none={t("chatRules.noWords")}
                   read={linesIn}
-                  write={asLines}
                 />
               )}
             </group.AppField>
@@ -213,11 +210,11 @@ export const ChatRuleFields = withFieldGroup({
             >
               {() => (
                 <ListField
-                  label={t("chatRules.allowed")}
+                  label={t("chatRules.address")}
                   hint={t("chatRules.allowedHint")}
+                  none={t("chatRules.noAddresses")}
                   mono
                   read={addressesIn}
-                  write={asLines}
                 />
               )}
             </group.AppField>

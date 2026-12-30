@@ -533,8 +533,8 @@
     "title": "Recent changes"
   },
   "chatRules": {
-    "allowed": "Allowed addresses",
-    "allowedHint": "One per line, such as example.com. What is below them is allowed too, every other address is held back.",
+    "address": "Address",
+    "allowedHint": "Such as example.com. What is below it is allowed too, every other address is held back.",
     "capitalLetters": "From",
     "capitalLettersHint": "Shorter messages pass.",
     "capitalLettersUnit": "letters",
@@ -569,7 +569,9 @@
     },
     "nameHint": "Moderators read it on the cases the rule opens.",
     "noAddress": "{{address}} is not an address; write it like example.com",
+    "noAddresses": "No address is allowed yet.",
     "noWord": "“{{word}}” holds a sign; write the letters themselves, and a * only at the start or the end",
+    "noWords": "No words yet.",
     "punishment": {
       "after_one": "{{template}} after {{count}} message in {{time}}",
       "after_other": "{{template}} after {{count}} messages in {{time}}",
@@ -607,8 +609,8 @@
       "linksBut": "All but {{addresses}}",
       "repeats": "The same again within {{time}}"
     },
-    "wordsHint": "One per line, without signs such as ! or $. A single word is found also with letters drawn out, set apart or replaced, such as 1 for i. With a * at the start or the end, whatever stands there belongs to it: spam* finds spammer.",
-    "wordsLabel": "Words and phrases"
+    "word": "Word or phrase",
+    "wordsHint": "Without signs such as ! or $. A list can be pasted, one per line. A single word is found also with letters drawn out, set apart or replaced, such as 1 for i. With a * at the start or the end, whatever stands there belongs to it: spam* finds spammer."
   },
   "clients": {
     "columns": {
@@ -769,7 +771,7 @@
     "atMost": "At most {{limit}}",
     "code": "Enter all 6 digits",
     "email": "Enter an email address, such as steve@example.com",
-    "entriesMany": "At most {{limit}} lines",
+    "entriesMany": "At most {{limit}} of them",
     "entryLong": "“{{entry}}” is longer than {{limit}} characters",
     "grouped": "Type {{whole}} without a comma, or use a point for decimals",
     "invalid": "Check this value",
@@ -888,8 +890,9 @@
       "imageDefault": "OgCloud's image for the runtime",
       "imageHint": "A custom image instead of OgCloud's; it must start with a prefix the network allows.",
       "imageName": "Custom image",
+      "jvmFlag": "Flag",
       "jvmFlags": "JVM flags",
-      "jvmFlagsHint": "Added after the runtime's defaults, separated by spaces: memory, garbage collection and a few named -D settings. The heap follows the memory limit unless a flag such as -Xmx sets it.",
+      "jvmFlagsHint": "Added after the runtime's defaults: memory, garbage collection and a few named -D settings. Several can be pasted at once. The heap follows the memory limit unless a flag such as -Xmx sets it.",
       "keepRunning": "Keep it running",
       "keepRunningHint": "Its server starts again whenever it is down. Otherwise it runs only when somebody requests it.",
       "maxInstances": "Most servers",
@@ -901,6 +904,7 @@
       "memoryRequest": "Memory request",
       "minOnline": "Fewest servers",
       "minOnlineHint": "Kept running even when empty.",
+      "noJvmFlags": "None beside the runtime's defaults.",
       "pickProfile": "Choose a runtime",
       "playersPerServer": "Players per server",
       "playersPerServerHint": "Each server's player limit, which the autoscaler measures load against.",
@@ -991,6 +995,13 @@
     "title": "Link your Minecraft account",
     "wrongCode": "That code is wrong or has expired. Send a new one."
   },
+  "lists": {
+    "add": "Add",
+    "down": "Move {{entry}} down",
+    "remove": "Remove {{entry}}",
+    "twice": "{{entry}} is in the list already",
+    "up": "Move {{entry}} up"
+  },
   "moderation": {
     "detail": {
       "back": "Back to moderation settings",
@@ -1000,8 +1011,9 @@
     },
     "reports": {
       "code": "§ codes are not allowed in a reason.",
-      "reasons": "Reasons",
-      "reasonsHint": "One per line, in the order players read them after /report. Without any, nobody can report.",
+      "none": "Without a reason, nobody can report.",
+      "reason": "Reason",
+      "reasonsHint": "Players read them in this order after /report.",
       "title": "What players can report"
     },
     "shown": {
@@ -1043,11 +1055,12 @@
       "BAN": "When banned",
       "KICK": "When kicked",
       "MUTE": "When muted",
-      "commands": "Commands",
-      "commandsHint": "One after the other, for example those of your chat plugins. Minecraft's own commands for talking are always blocked.",
-      "commandsPlaceholder": "/reply /mail",
+      "command": "Command",
+      "commandsHint": "For example those of your chat plugins. Minecraft's own commands for talking are always blocked.",
+      "commandsPlaceholder": "/reply",
       "commandsTitle": "Commands muted players cannot use",
       "noCommand": "/{{command}} is not a command",
+      "noCommands": "Only Minecraft's own commands for talking are blocked.",
       "permanent": "When it is permanent",
       "permanentHint": "Shown instead of {until} and {left}.",
       "title": "What players read"
