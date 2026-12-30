@@ -107,7 +107,7 @@ export function NetworkLook({ settings, online, focus }: NetworkLookProps) {
           </PreviewFrame>
           {settings.tablistEnabled ? (
             <PreviewFrame
-              label={t("permissions.look.tablist")}
+              label={t("fields.tablist")}
               dimmed={unfocused("tablist")}
             >
               <TablistPreview

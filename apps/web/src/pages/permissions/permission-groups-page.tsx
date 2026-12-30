@@ -58,7 +58,7 @@ export function PermissionGroupsPage() {
     () =>
       columns.columns([
         columns.accessor("settings.name", {
-          header: () => t("permissions.columns.name"),
+          header: () => t("fields.rank"),
           meta: { text: "short" },
           cell: (cell) => (
             <span className="flex items-center gap-2">
@@ -75,12 +75,7 @@ export function PermissionGroupsPage() {
             </span>
           ),
         }),
-        monoColumn(
-          columns,
-          "id",
-          t("permissions.columns.id"),
-          (group) => group.id,
-        ),
+        monoColumn(columns, "id", t("fields.id"), (group) => group.id),
         columns.display({
           id: "look",
           header: () => t("permissions.columns.look"),
@@ -89,7 +84,7 @@ export function PermissionGroupsPage() {
           ),
         }),
         columns.accessor("settings.weight", {
-          header: () => t("permissions.columns.weight"),
+          header: () => t("fields.weight"),
           meta: { numeric: true },
           cell: (cell) => format.number(cell.getValue()),
         }),
@@ -97,7 +92,7 @@ export function PermissionGroupsPage() {
           (group) => Object.keys(group.settings.permissions).length,
           {
             id: "nodes",
-            header: () => t("permissions.columns.nodes"),
+            header: () => t("fields.permissions"),
             meta: { numeric: true },
           },
         ),
@@ -137,16 +132,16 @@ export function PermissionGroupsPage() {
           badges: settings.defaultGroup ? <DefaultBadge /> : null,
           facts: (
             <>
-              <DetailRow label={t("permissions.columns.id")}>
+              <DetailRow label={t("fields.id")}>
                 <Mono>{id}</Mono>
               </DetailRow>
               <DetailRow label={t("permissions.columns.look")}>
                 <RankChip display={settings.display} />
               </DetailRow>
-              <DetailRow label={t("permissions.columns.weight")}>
+              <DetailRow label={t("fields.weight")}>
                 {format.number(settings.weight)}
               </DetailRow>
-              <DetailRow label={t("permissions.columns.nodes")}>
+              <DetailRow label={t("fields.permissions")}>
                 {Object.keys(settings.permissions).length}
               </DetailRow>
             </>
@@ -159,9 +154,9 @@ export function PermissionGroupsPage() {
         title={t("permissions.create.title")}
         description={t("permissions.create.description")}
         submitLabel={t("permissions.create.submit")}
-        name={{ label: t("permissions.form.name"), placeholder: "VIP" }}
+        name={{ label: t("fields.name"), placeholder: "VIP" }}
         id={{
-          label: t("permissions.form.id"),
+          label: t("fields.id"),
           hint: t("permissions.form.idHint"),
           placeholder: "vip",
           schema: PermissionGroupCreateBody.shape.id,
@@ -170,7 +165,7 @@ export function PermissionGroupsPage() {
         create={(id, name) =>
           create.mutateAsync({ data: { id, settings: blankGroup(name) } })
         }
-        done={(name) => t("permissions.create.done", { name })}
+        done={(name) => t("editing.created", { name })}
         onCreated={openGroup}
       />
     </ListPage>

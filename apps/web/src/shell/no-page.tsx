@@ -63,7 +63,7 @@ export function Broken() {
       icon={RotateCw}
       onClick={() => window.location.reload()}
     >
-      {t("errors.broken.reload")}
+      {t("actions.reload")}
     </Button>
   );
   return inShell ? (

@@ -67,7 +67,7 @@ export const GroupSettingsFields = withFieldGroup({
           >
             {(field) => (
               <field.SelectField
-                label={t("groups.form.profile")}
+                label={t("fields.runtime")}
                 hint={t("groups.form.profileHint")}
                 placeholder={t("groups.form.pickProfile")}
                 options={

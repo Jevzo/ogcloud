@@ -74,7 +74,7 @@ export function PlayersCard({ history }: PlayersCardProps) {
         <Loading when={loading}>
           <TimeSeriesChart
             label={t("overview.players.chart", { range: rangeName })}
-            series={[{ name: t("overview.players.series"), points }]}
+            series={[{ name: t("fields.players"), points }]}
             period={[new Date(from), new Date(now)]}
             height={height}
             formatValue={format.number}

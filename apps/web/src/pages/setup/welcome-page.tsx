@@ -132,7 +132,7 @@ function EulaStep({ onNext }: { onNext: () => void }) {
               </Note>
               <StepActions>
                 <Button kind="primary" onClick={onNext}>
-                  {t("setup.next")}
+                  {t("actions.continue")}
                 </Button>
               </StepActions>
             </>

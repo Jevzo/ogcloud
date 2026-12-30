@@ -27,7 +27,7 @@ export function RankFilter({
   return (
     <Select
       className="w-48"
-      aria-label={t("permissions.filter.label")}
+      aria-label={t("fields.rank")}
       options={[
         { value: ALL_RANKS, label: t("permissions.filter.all") },
         ...named,

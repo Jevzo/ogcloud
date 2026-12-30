@@ -108,7 +108,7 @@ export function GroupsPage() {
     () =>
       columns.columns([
         columns.accessor("view.id", {
-          header: () => t("groups.columns.group"),
+          header: () => t("fields.group"),
           meta: { text: "short" },
           cell: (cell) => <GroupName id={cell.getValue()} />,
         }),
@@ -116,18 +116,18 @@ export function GroupsPage() {
           ? [
               columns.display({
                 id: "status",
-                header: () => t("groups.columns.state"),
+                header: () => t("fields.state"),
                 cell: (cell) => <Status live={cell.row.original.live} />,
               }),
             ]
           : []),
         columns.accessor("view.type", {
-          header: () => t("groups.columns.type"),
+          header: () => t("fields.type"),
           cell: (cell) => t(`groups.type.${cell.getValue()}`),
         }),
         columns.accessor((row) => row.view.runtime, {
           id: "runtime",
-          header: () => t("groups.columns.profile"),
+          header: () => t("fields.runtime"),
           cell: (cell) => (
             <span className="text-text-2">{cell.getValue()}</span>
           ),
@@ -136,13 +136,13 @@ export function GroupsPage() {
           ? [
               columns.accessor((row) => row.live?.running, {
                 id: "servers",
-                header: () => t("groups.columns.servers"),
+                header: () => t("fields.servers"),
                 meta: { numeric: true },
                 cell: (cell) => <Servers live={cell.row.original.live} />,
               }),
               columns.accessor((row) => row.live?.players, {
                 id: "players",
-                header: () => t("groups.columns.players"),
+                header: () => t("fields.players"),
                 meta: { numeric: true },
                 cell: (cell) => <Players live={cell.row.original.live} />,
               }),
@@ -178,7 +178,7 @@ export function GroupsPage() {
       <FilterBar onClear={active ? clear : undefined}>
         {canSeeLoad ? (
           <Segmented
-            label={t("groups.filters.state")}
+            label={t("fields.state")}
             options={STATE_FILTERS.map((value) => ({
               value,
               label: t(`groups.filters.states.${value}`),
@@ -189,9 +189,9 @@ export function GroupsPage() {
         ) : null}
         <Select
           className="w-40"
-          aria-label={t("groups.filters.type")}
+          aria-label={t("fields.type")}
           options={[
-            { value: ANY, label: t("groups.filters.allTypes") },
+            { value: ANY, label: t("fields.allTypes") },
             ...TYPES.map((value) => ({
               value,
               label: t(`groups.type.${value}`),
@@ -201,7 +201,7 @@ export function GroupsPage() {
           onValueChange={(next) => set("type", next)}
         />
         <SearchFilter
-          label={t("groups.filters.search")}
+          label={t("fields.byName")}
           value={filters.search}
           onChange={(next) => set("search", next)}
         />
@@ -217,8 +217,8 @@ export function GroupsPage() {
         placeholder={PLACEHOLDER_ROW}
         empty={{
           icon: Layers,
-          title: t("overview.groups.empty"),
-          description: t("overview.groups.emptyDescription"),
+          title: t("groups.empty"),
+          description: t("groups.emptyDescription"),
           action: createButton,
           narrowed:
             rows.length > 0
@@ -241,18 +241,16 @@ export function GroupsPage() {
           ),
           facts: (
             <>
-              <DetailRow label={t("groups.columns.type")}>
+              <DetailRow label={t("fields.type")}>
                 {t(`groups.type.${view.type}`)}
               </DetailRow>
-              <DetailRow label={t("groups.columns.profile")}>
-                {view.runtime}
-              </DetailRow>
+              <DetailRow label={t("fields.runtime")}>{view.runtime}</DetailRow>
               {live === undefined ? null : (
                 <>
-                  <DetailRow label={t("groups.columns.servers")}>
+                  <DetailRow label={t("fields.servers")}>
                     <Servers live={live} />
                   </DetailRow>
-                  <DetailRow label={t("groups.columns.players")}>
+                  <DetailRow label={t("fields.players")}>
                     <Players live={live} />
                   </DetailRow>
                 </>
@@ -260,7 +258,7 @@ export function GroupsPage() {
               <DetailRow label={t("groups.columns.scaling")}>
                 <Size view={view} />
               </DetailRow>
-              <DetailRow label={t("groups.create.memory")}>
+              <DetailRow label={t("fields.memory")}>
                 <Mono>{view.settings.resources.memoryLimit}</Mono>
               </DetailRow>
             </>

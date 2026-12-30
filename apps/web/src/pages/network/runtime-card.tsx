@@ -54,7 +54,7 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
     () =>
       columns.columns([
         columns.accessor("name", {
-          header: () => t("network.runtime.profile"),
+          header: () => t("fields.runtime"),
           cell: (cell) => <span className="font-label">{cell.getValue()}</span>,
         }),
         columns.accessor("javaVersion", {

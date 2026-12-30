@@ -48,7 +48,7 @@ export function usePunishmentContent({
       facts: (
         <>
           {onPlayerPage ? null : (
-            <DetailRow label={t("punishments.columns.player")}>
+            <DetailRow label={t("fields.player")}>
               {playerName == null ? (
                 t("actors.erased")
               ) : (
@@ -56,23 +56,21 @@ export function usePunishmentContent({
               )}
             </DetailRow>
           )}
-          <DetailRow label={t("punishments.columns.reason")}>
-            {punishment.reason}
-          </DetailRow>
+          <DetailRow label={t("fields.reason")}>{punishment.reason}</DetailRow>
           {step == null ? null : (
             <DetailRow label={t("punishments.columns.step")}>
               {t("punishments.time", { count: step, ordinal: true })}
             </DetailRow>
           )}
-          <DetailRow label={t("punishments.columns.by")}>
+          <DetailRow label={t("fields.by")}>
             {moderatorName(punishment.issuedBy)}
           </DetailRow>
-          <DetailRow label={t("punishments.columns.at")}>
+          <DetailRow label={t("fields.when")}>
             <Ago at={punishment.issuedAt} className="" />
           </DetailRow>
           {kind === "KICK" ? null : (
             <>
-              <DetailRow label={t("punishments.columns.length")}>
+              <DetailRow label={t("fields.length")}>
                 {lengthText(lengthOf(punishment))}
               </DetailRow>
               <DetailRow
@@ -87,7 +85,7 @@ export function usePunishmentContent({
             </>
           )}
           {caseId == null || caseId === onCasePage ? null : (
-            <DetailRow label={t("punishments.columns.case")}>
+            <DetailRow label={t("fields.case")}>
               <Link
                 to="/cases/$caseId"
                 params={{ caseId }}

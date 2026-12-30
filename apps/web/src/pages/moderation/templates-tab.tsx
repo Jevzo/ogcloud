@@ -31,7 +31,7 @@ export function TemplatesTab({ createButton, canConfigure }: SettingsTabProps) {
     () =>
       columns.columns([
         columns.accessor("settings.name", {
-          header: () => t("moderation.templates.name"),
+          header: () => t("fields.reason"),
           cell: ({ row: { original } }) => (
             <Link
               to="/moderation/templates/$templateId"
@@ -43,12 +43,12 @@ export function TemplatesTab({ createButton, canConfigure }: SettingsTabProps) {
           ),
         }),
         columns.accessor("settings.kind", {
-          header: () => t("punishments.columns.kind"),
+          header: () => t("fields.type"),
           cell: (cell) => <PunishmentKindBadge kind={cell.getValue()} />,
         }),
         columns.accessor((row) => stepsText(row.settings), {
           id: "steps",
-          header: () => t("moderation.templates.steps"),
+          header: () => t("fields.length"),
           meta: { text: "rest" },
           enableSorting: false,
         }),
@@ -92,7 +92,7 @@ export function TemplatesTab({ createButton, canConfigure }: SettingsTabProps) {
         badges: <PunishmentKindBadge kind={settings.kind} />,
         picture: <TemplateText settings={settings} />,
         facts: (
-          <DetailRow label={t("moderation.templates.steps")}>
+          <DetailRow label={t("fields.length")}>
             {stepsText(settings)}
           </DetailRow>
         ),

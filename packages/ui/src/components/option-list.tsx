@@ -1,6 +1,6 @@
 import { Command } from "cmdk";
 import { Check, ChevronDown } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
 import { controlTrigger } from "./input.tsx";

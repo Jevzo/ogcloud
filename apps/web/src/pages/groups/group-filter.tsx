@@ -30,9 +30,9 @@ export function GroupFilter({
   return (
     <Select
       className="w-48"
-      aria-label={t("servers.filters.group")}
+      aria-label={t("fields.group")}
       options={[
-        { value: ALL_GROUPS, label: t("servers.filters.allGroups") },
+        { value: ALL_GROUPS, label: t("fields.allGroups") },
         ...named.map((id) => ({ value: id, label: id })),
       ]}
       value={value}

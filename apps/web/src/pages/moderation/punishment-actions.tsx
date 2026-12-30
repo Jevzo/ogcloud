@@ -123,7 +123,7 @@ function ShortenDialog({ open, onOpenChange, punishment }: DialogProps) {
   const { endsAt } = punishment;
   const problem =
     end === null
-      ? t("forms.choose")
+      ? t("actions.choose")
       : endsAt != null && end >= new Date(endsAt)
         ? t("punishments.shorten.longer")
         : undefined;

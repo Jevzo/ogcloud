@@ -187,7 +187,7 @@ export function GroupCreatePage() {
             {(field) => (
               <field.TextField
                 mono
-                label={t("groups.form.id")}
+                label={t("fields.name")}
                 hint={t("groups.form.idHint")}
                 placeholder="bedwars"
               />
@@ -196,7 +196,7 @@ export function GroupCreatePage() {
           <form.AppField name="type">
             {(field) => (
               <field.SegmentedField
-                label={t("groups.form.type")}
+                label={t("fields.type")}
                 hint={t(`groups.form.typeHint.${field.state.value}`)}
                 options={TYPES.map((type) => ({
                   value: type,

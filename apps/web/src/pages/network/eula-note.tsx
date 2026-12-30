@@ -14,12 +14,12 @@ export function EulaNote() {
       action={
         useCanOpen("/network") ? (
           <Link to="/network" className={linkLook}>
-            {t("overview.eulaAction")}
+            {t("network.eula.review")}
           </Link>
         ) : undefined
       }
     >
-      {t("overview.eula")}
+      {t("network.eula.missing")}
     </Note>
   );
 }

@@ -82,7 +82,7 @@ function PortalEditor({ view }: { view: PortalView }) {
             {(field) => (
               <field.TextField
                 mono
-                label={t("portals.form.name")}
+                label={t("fields.name")}
                 hint={t("portals.form.nameHint")}
               />
             )}
@@ -91,7 +91,7 @@ function PortalEditor({ view }: { view: PortalView }) {
             <form.AppField name="settings.targetGroupId">
               {(field) => (
                 <field.SelectField
-                  label={t("portals.form.target")}
+                  label={t("fields.leadsTo")}
                   hint={t("portals.form.targetHint")}
                   {...groups}
                 />
@@ -131,14 +131,14 @@ function ShapeCard({ view: { place, groupId } }: { view: PortalView }) {
           {t(`portals.shape.kind.${place.kind}`)}
         </p>
         <Details>
-          <DetailRow label={t("portals.shape.sizeLabel")}>
+          <DetailRow label={t("fields.size")}>
             {t("portals.shape.size", {
               width: place.rows[0]?.length ?? 0,
               height: place.rows.length,
               blocks: t("portals.shape.blocks", { count: blocksOf(place) }),
             })}
           </DetailRow>
-          <DetailRow label={t("portals.columns.location")}>
+          <DetailRow label={t("fields.where")}>
             <Mono>{placeOf(place)}</Mono>
           </DetailRow>
           <DetailRow label={t("portals.shape.group")}>

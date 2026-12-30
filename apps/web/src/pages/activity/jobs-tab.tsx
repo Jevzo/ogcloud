@@ -39,7 +39,7 @@ export function JobsTab() {
           meta: { text: "short" },
         }),
         columns.accessor("state", {
-          header: () => t("groups.columns.state"),
+          header: () => t("fields.state"),
           cell: (cell) => <JobState job={cell.row.original} />,
         }),
         columns.accessor("completedSteps", {
@@ -48,7 +48,7 @@ export function JobsTab() {
           cell: (cell) => <JobProgress job={cell.row.original} />,
         }),
         columns.accessor("message", {
-          header: () => t("activity.jobs.message"),
+          header: () => t("fields.message"),
           meta: { text: "rest" },
           cell: (cell) => (
             <span className="text-text-2">{cell.getValue()}</span>
@@ -57,13 +57,13 @@ export function JobsTab() {
         actorColumn(
           columns,
           "createdBy",
-          t("templates.columns.by"),
+          t("fields.by"),
           (job) => job.createdBy,
         ),
         agoColumn(
           columns,
           "createdAt",
-          t("activity.audit.when"),
+          t("fields.when"),
           (job) => job.createdAt,
         ),
       ]),
@@ -118,14 +118,14 @@ function JobFacts({ job }: { job: JobView }) {
   return (
     <>
       {groupId === undefined ? null : (
-        <DetailRow label={t("groups.columns.group")}>
+        <DetailRow label={t("fields.group")}>
           <GroupLink id={groupId} />
         </DetailRow>
       )}
       <DetailRow label={t("activity.jobs.progress")}>
         <JobProgress job={job} />
       </DetailRow>
-      <DetailRow label={t("activity.jobs.message")}>
+      <DetailRow label={t("fields.message")}>
         {job.message === "" ? (
           <Unknown />
         ) : (
@@ -135,13 +135,13 @@ function JobFacts({ job }: { job: JobView }) {
       {batchSize === undefined ? null : (
         <DetailRow label={t("roll.batch")}>{batchSize}</DetailRow>
       )}
-      <DetailRow label={t("templates.columns.by")}>
+      <DetailRow label={t("fields.by")}>
         <ActorName actor={job.createdBy} />
       </DetailRow>
       <DetailRow label={t("activity.jobs.asked")}>
         <Ago at={job.createdAt} className="" />
       </DetailRow>
-      <DetailRow label={t("activity.jobs.started")}>
+      <DetailRow label={t("fields.started")}>
         <Ago at={job.startedAt} className="" />
       </DetailRow>
       <DetailRow label={t("activity.jobs.finished")}>

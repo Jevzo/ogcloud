@@ -16,7 +16,7 @@ export function useServerContent(): (server: ServerView) => DrawerContent {
     badges: <ServerStateBadge state={server.state} />,
     facts: (
       <>
-        <DetailRow label={t("servers.columns.players")}>
+        <DetailRow label={t("fields.players")}>
           <Load value={server.players} max={server.maxPlayers} />
         </DetailRow>
         {server.vitals == null ? null : <VitalsRows vitals={server.vitals} />}
@@ -26,15 +26,13 @@ export function useServerContent(): (server: ServerView) => DrawerContent {
             {t(`servers.game.${server.gameState}`)}
           </DetailRow>
         )}
-        <DetailRow label={t("servers.columns.started")}>
+        <DetailRow label={t("fields.started")}>
           <Ago at={server.startedAt} className="" />
         </DetailRow>
-        <DetailRow label={t("servers.columns.group")}>
+        <DetailRow label={t("fields.group")}>
           <GroupLink id={server.groupId} />
         </DetailRow>
-        <DetailRow label={t("servers.detail.profile")}>
-          {server.runtime}
-        </DetailRow>
+        <DetailRow label={t("fields.runtime")}>{server.runtime}</DetailRow>
         <DetailRow label={t("servers.columns.heartbeat")}>
           <Ago at={server.lastHeartbeatAt} className="" />
         </DetailRow>

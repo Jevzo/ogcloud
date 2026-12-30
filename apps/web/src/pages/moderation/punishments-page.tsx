@@ -103,7 +103,7 @@ export function PunishmentsPage() {
       columns.columns([
         columns.accessor((row) => row.playerName ?? "", {
           id: "player",
-          header: () => t("punishments.columns.player"),
+          header: () => t("fields.player"),
           cell: ({ row: { original } }) =>
             original.playerName == null ? (
               <span className="text-text-3">{t("actors.erased")}</span>
@@ -114,16 +114,16 @@ export function PunishmentsPage() {
             ),
         }),
         columns.accessor("kind", {
-          header: () => t("punishments.columns.kind"),
+          header: () => t("fields.type"),
           cell: (cell) => <PunishmentKindBadge kind={cell.getValue()} />,
         }),
         columns.accessor("reason", {
-          header: () => t("punishments.columns.reason"),
+          header: () => t("fields.reason"),
           meta: { text: "rest" },
         }),
         columns.accessor(sortedLength, {
           id: "length",
-          header: () => t("punishments.columns.length"),
+          header: () => t("fields.length"),
           cell: ({ row: { original } }) =>
             original.kind === "KICK" ? (
               <Unknown />
@@ -133,20 +133,15 @@ export function PunishmentsPage() {
         }),
         columns.accessor((row) => moderatorName(row.issuedBy), {
           id: "by",
-          header: () => t("punishments.columns.by"),
+          header: () => t("fields.by"),
           cell: (cell) => (
             <span className="text-text-2">{cell.getValue()}</span>
           ),
         }),
-        agoColumn(
-          columns,
-          "issuedAt",
-          t("punishments.columns.at"),
-          (row) => row.issuedAt,
-        ),
+        agoColumn(columns, "issuedAt", t("fields.when"), (row) => row.issuedAt),
         columns.display({
           id: "state",
-          header: () => t("punishments.columns.state"),
+          header: () => t("fields.state"),
           cell: ({ row: { original } }) =>
             original.kind === "KICK" ? (
               <Unknown />
@@ -168,7 +163,7 @@ export function PunishmentsPage() {
       <PageHeader title={t("nav.punishments")} />
       <FilterBar onClear={active ? clear : undefined}>
         <Segmented
-          label={t("punishments.columns.state")}
+          label={t("fields.state")}
           options={STATES.map((value) => ({
             value,
             label: t(`punishments.filters.states.${value}`),
@@ -178,9 +173,9 @@ export function PunishmentsPage() {
         />
         <Select
           className="w-40"
-          aria-label={t("punishments.columns.kind")}
+          aria-label={t("fields.type")}
           options={[
-            { value: ANY, label: t("punishments.filters.allKinds") },
+            { value: ANY, label: t("fields.allTypes") },
             ...PUNISHMENT_KINDS.map((value) => ({
               value,
               label: t(`punishments.kind.${value}`),

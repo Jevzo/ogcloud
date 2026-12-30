@@ -44,7 +44,7 @@ export function LinkRequired({ me }: { me: MeView }) {
             {t("link.signedInAs", { name: me.username })}
           </span>
           <Button icon={LogOut} onClick={signOut}>
-            {t("shell.signOut")}
+            {t("actions.signOut")}
           </Button>
         </div>
       </div>
@@ -107,7 +107,7 @@ export function LinkFlow({ intro }: { intro: string }) {
       <p className="text-text-2">{intro}</p>
       <CheckedField
         name="name"
-        label={t("link.playerName")}
+        label={t("fields.playerName")}
         error={requestError}
       >
         {(control) => (

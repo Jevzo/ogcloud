@@ -176,7 +176,7 @@ export function ShellFailure({
             </Button>
           )}
           <Button kind="primary" icon={RotateCw} onClick={onRetry}>
-            {t("errors.retry")}
+            {t("actions.retry")}
           </Button>
         </>
       }

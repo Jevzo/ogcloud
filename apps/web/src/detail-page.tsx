@@ -78,7 +78,7 @@ function DetailFallback({
         ) : (
           <span className="inline-flex items-center gap-4">
             <Button icon={RotateCw} onClick={() => void query.refetch()}>
-              {t("errors.retry")}
+              {t("actions.retry")}
             </Button>
             {back}
           </span>

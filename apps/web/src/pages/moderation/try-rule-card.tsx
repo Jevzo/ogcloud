@@ -77,10 +77,7 @@ export function TryRuleCard({ settings }: { settings: ChatRuleSettings }) {
   return (
     <Card title={t("chatRules.try.title")}>
       <div className="flex flex-col gap-3">
-        <Field
-          label={t("chatRules.try.message")}
-          hint={t("chatRules.try.hint")}
-        >
+        <Field label={t("fields.message")} hint={t("chatRules.try.hint")}>
           {(control) => (
             <Input
               {...control}

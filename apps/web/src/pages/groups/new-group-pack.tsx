@@ -43,7 +43,7 @@ export function NewGroupPack({
               kind="ghost"
               onClick={() => onPackChange(undefined)}
             >
-              {t("groups.create.pack.remove")}
+              {t("actions.remove")}
             </Button>
           </ChosenPack>
         )}

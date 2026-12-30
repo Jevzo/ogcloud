@@ -32,7 +32,7 @@ export function IdentityCard({
           <Details>
             {children}
             {createdAt === undefined ? null : (
-              <DetailRow label={t("identity.created")}>
+              <DetailRow label={t("fields.created")}>
                 <Ago at={createdAt} className="" />
               </DetailRow>
             )}

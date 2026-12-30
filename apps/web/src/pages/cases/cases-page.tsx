@@ -57,7 +57,7 @@ export function CasesPage() {
       <PageHeader title={t("nav.cases")} />
       <FilterBar onClear={active ? clear : undefined}>
         <Segmented
-          label={t("cases.columns.state")}
+          label={t("fields.state")}
           options={VIEW_NAMES.map((value) => ({
             value,
             label: t(`cases.views.${value}`),
@@ -95,7 +95,7 @@ export function CasesPage() {
           badges: <CaseBadge view={view} />,
           facts: (
             <>
-              <DetailRow label={t("cases.columns.player")}>
+              <DetailRow label={t("fields.player")}>
                 <PlayerLink uuid={view.playerUuid}>
                   {view.playerName}
                 </PlayerLink>

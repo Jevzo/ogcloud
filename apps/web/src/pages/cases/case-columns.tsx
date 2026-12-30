@@ -19,7 +19,7 @@ export function useCaseColumns() {
     () =>
       columns.columns([
         columns.accessor("number", {
-          header: () => t("cases.columns.case"),
+          header: () => t("fields.case"),
           cell: ({ row: { original } }) => (
             <Link
               to="/cases/$caseId"
@@ -31,7 +31,7 @@ export function useCaseColumns() {
           ),
         }),
         columns.accessor("playerName", {
-          header: () => t("cases.columns.player"),
+          header: () => t("fields.player"),
           cell: ({ row: { original } }) => (
             <PlayerLink uuid={original.playerUuid}>
               {original.playerName}
@@ -48,7 +48,7 @@ export function useCaseColumns() {
           meta: { numeric: true },
         }),
         columns.accessor("state", {
-          header: () => t("cases.columns.state"),
+          header: () => t("fields.state"),
           cell: ({ row: { original } }) => <CaseBadge view={original} />,
         }),
         columns.accessor(

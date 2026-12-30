@@ -32,7 +32,7 @@ export function ScalingCard({
   return (
     <EventsCard
       title={t("overview.scaling.title")}
-      empty={t("overview.scaling.empty")}
+      empty={t("activity.scaling.empty")}
       all={<ActivityLink section="scaling" />}
     >
       {entries.map((entry) => (
@@ -46,7 +46,7 @@ export function ScalingCard({
               components={{ group: <GroupLink id={entry.groupId} /> }}
             />
           }
-          detail={t(`overview.scaling.reasons.${entry.reason}`)}
+          detail={t(`activity.scaling.reasons.${entry.reason}`)}
           at={entry.occurredAt}
         />
       ))}

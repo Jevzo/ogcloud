@@ -81,7 +81,7 @@ export function ActivityLink({
   const { t } = useTranslation("web");
   return useCanOpen("/activity") ? (
     <Link to="/activity" search={{ ...narrowed, section }} className={ALL_LINK}>
-      {t("overview.scaling.all")}
+      {t("activity.open")}
     </Link>
   ) : null;
 }

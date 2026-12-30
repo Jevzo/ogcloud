@@ -262,7 +262,7 @@ function CloseDialog({
       title={t("cases.close.title", { name })}
       submitLabel={t("cases.close.action")}
       problems={{
-        outcome: outcome === undefined ? t("forms.choose") : undefined,
+        outcome: outcome === undefined ? t("actions.choose") : undefined,
       }}
       onSubmit={() =>
         outcome === undefined
@@ -324,7 +324,7 @@ function AssignDialog({ open, onOpenChange, view }: DialogProps) {
       onOpenChange={onOpenChange}
       title={t("cases.assign.title", { name: caseName(view) })}
       submitLabel={t("cases.assign.action")}
-      problems={{ who: chosen === undefined ? t("forms.choose") : undefined }}
+      problems={{ who: chosen === undefined ? t("actions.choose") : undefined }}
       disabled={nobody || failure !== undefined}
       onSubmit={() =>
         chosen === undefined

@@ -104,7 +104,7 @@ function useSaveFailure<V extends Versioned>(
       message: t("editing.stale"),
       tone: "warning",
       action: {
-        label: t("editing.reload"),
+        label: t("actions.reload"),
         onPress: () => showLatest(latest),
       },
     });
@@ -425,7 +425,7 @@ export function CreatePage({
           {children}
           <ActionBar>
             <Button kind="secondary" onClick={onCancel}>
-              {t("editing.cancel")}
+              {t("actions.cancel")}
             </Button>
             <Button kind="primary" type="submit" loading={submitting}>
               {submitLabel}

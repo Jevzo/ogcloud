@@ -34,12 +34,12 @@ export const NpcFields = withFieldGroup({
               validators={{
                 // A new NPC has none yet; the contract's schema takes any text.
                 onChange: ({ value }) =>
-                  value === "" ? t("forms.choose") : undefined,
+                  value === "" ? t("actions.choose") : undefined,
               }}
             >
               {(field) => (
                 <field.SelectField
-                  label={t("npcs.form.group")}
+                  label={t("fields.group")}
                   hint={t("npcs.form.groupHint")}
                   {...groups}
                 />

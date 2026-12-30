@@ -207,7 +207,7 @@ function PlayerFacts({ view }: { view: PlayerView }) {
         })}
       />
       <FactTile
-        label={t("players.columns.rank")}
+        label={t("fields.rank")}
         value={
           rank.display === undefined ? (
             rank.name

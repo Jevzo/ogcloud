@@ -148,7 +148,7 @@ function CaseView({
           <>
             <Card title={t("cases.facts.title")}>
               <Details>
-                <DetailRow label={t("cases.columns.player")}>
+                <DetailRow label={t("fields.player")}>
                   <PlayerLink uuid={view.playerUuid}>
                     {view.playerName}
                   </PlayerLink>

@@ -44,7 +44,7 @@ export function VitalsTiles({ vitals }: { vitals: ServerVitalsView }) {
         />
       )}
       <KpiTile
-        label={t("servers.vitals.memory")}
+        label={t("fields.memory")}
         value={vitals.memoryUsedBytes}
         format={format.memory}
         caption={t("servers.vitals.heap", {
@@ -67,7 +67,7 @@ export function VitalsRows({ vitals }: { vitals: ServerVitalsView }) {
           <Tps tps={vitals.tps} />
         </DetailRow>
       )}
-      <DetailRow label={t("servers.vitals.memory")}>
+      <DetailRow label={t("fields.memory")}>
         {format.memory(vitals.memoryUsedBytes)}{" "}
         <span className="text-meta text-text-3">
           {t("servers.vitals.heap", {

@@ -62,7 +62,7 @@ export function ProfileCard() {
             {me.roleName}
           </Badge>
         </div>
-        <CopyField value={me.id} label={t("account.profile.userId")} />
+        <CopyField value={me.id} label={t("fields.userId")} />
         {isOwner(me) ? null : (
           <p className="text-small text-text-3">
             {t(

@@ -50,7 +50,7 @@ export function ShownFile({
           <>
             {t("cases.files.broken")}
             <Button size="sm" onClick={tryAgain}>
-              {t("errors.retry")}
+              {t("actions.retry")}
             </Button>
           </>
         ) : null}

@@ -95,13 +95,13 @@ function RoleEditor({ role }: { role: RoleView }) {
       aside={
         <>
           <MembersCard roleId={role.id} />
-          <IdentityCard label={t("roles.columns.id")} id={role.id} />
+          <IdentityCard label={t("fields.id")} id={role.id} />
         </>
       }
     >
       <Card title={t("roles.form.basics")}>
         <form.AppField name="settings.name">
-          {(field) => <field.TextField label={t("roles.form.name")} />}
+          {(field) => <field.TextField label={t("fields.name")} />}
         </form.AppField>
       </Card>
       <form.Field name="settings.permissions">

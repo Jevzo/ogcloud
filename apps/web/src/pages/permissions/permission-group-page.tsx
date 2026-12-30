@@ -93,7 +93,7 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
           <RankLookCard display={display} />
           <HoldersCard rank={view.id} />
           <IdentityCard
-            label={t("permissions.form.id")}
+            label={t("fields.id")}
             id={view.id}
             hint={t("permissions.detail.idHint")}
           />
@@ -104,14 +104,12 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-[minmax(0,1fr)_var(--container-number-field)] gap-4">
             <form.AppField name="settings.name">
-              {(field) => (
-                <field.TextField label={t("permissions.form.name")} />
-              )}
+              {(field) => <field.TextField label={t("fields.name")} />}
             </form.AppField>
             <form.AppField name="settings.weight">
               {(field) => (
                 <field.NumberField
-                  label={t("permissions.form.weight")}
+                  label={t("fields.weight")}
                   hint={t("permissions.form.weightHint")}
                 />
               )}

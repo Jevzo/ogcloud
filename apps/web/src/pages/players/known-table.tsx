@@ -52,9 +52,9 @@ export function KnownTable({
   const knownColumns = useMemo(
     () =>
       columns.columns([
-        nameColumn(columns, t("players.columns.player")),
+        nameColumn(columns, t("fields.player")),
         columns.accessor("permissionGroupId", {
-          header: () => t("players.columns.rank"),
+          header: () => t("fields.rank"),
           cell: (cell) => (
             <RankCell
               groupId={cell.getValue()}
@@ -104,7 +104,7 @@ export function KnownTable({
         badges: <PlayerBadges uuid={player.uuid} online={session != null} />,
         facts: (
           <>
-            <DetailRow label={t("players.columns.rank")}>
+            <DetailRow label={t("fields.rank")}>
               <RankCell
                 groupId={player.permissionGroupId}
                 expiresAt={player.rankExpiresAt}

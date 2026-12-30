@@ -115,7 +115,7 @@ function UserEditor({ user, loading }: { user: UserView; loading: boolean }) {
         aside={
           <>
             <IdentityCard
-              label={t("users.detail.id")}
+              label={t("fields.userId")}
               id={user.id}
               createdAt={user.createdAt}
             >
@@ -139,7 +139,7 @@ function UserEditor({ user, loading }: { user: UserView; loading: boolean }) {
               )}
             </form.AppField>
             <form.AppField name="settings.email">
-              {(field) => <field.TextField label={t("users.form.email")} />}
+              {(field) => <field.TextField label={t("fields.email")} />}
             </form.AppField>
           </div>
         </Card>
@@ -148,7 +148,7 @@ function UserEditor({ user, loading }: { user: UserView; loading: boolean }) {
             <form.AppField name="settings.roleId">
               {(field) => (
                 <field.SelectField
-                  label={t("users.form.role")}
+                  label={t("fields.role")}
                   hint={t(
                     !callerIsOwner
                       ? "users.form.roleOwnerOnly"

@@ -85,7 +85,7 @@ export function CommandDialog({
             : undefined,
         group:
           choosing && scope === "GROUP" && group === undefined
-            ? t("forms.choose")
+            ? t("actions.choose")
             : undefined,
         command: command.trim() === "" ? t("forms.required") : undefined,
       }}
@@ -111,7 +111,7 @@ export function CommandDialog({
           {scope === "GROUP" ? (
             <GroupSelectField
               name="group"
-              label={t("servers.request.group")}
+              label={t("fields.group")}
               groupIds={target.groupIds}
               value={group}
               onValueChange={setGroup}

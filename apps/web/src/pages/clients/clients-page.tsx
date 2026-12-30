@@ -58,7 +58,7 @@ export function ClientsPage() {
     () =>
       columns.columns([
         columns.accessor("name", {
-          header: () => t("clients.columns.name"),
+          header: () => t("fields.name"),
           meta: { text: "short" },
           cell: (cell) => (
             <Link
@@ -77,12 +77,12 @@ export function ClientsPage() {
           (client) => client.clientId,
         ),
         columns.accessor("firstParty", {
-          header: () => t("clients.columns.type"),
+          header: () => t("fields.type"),
           cell: ({ row }) => <ClientBadge client={row.original} />,
         }),
         columns.accessor((client) => client.scopes.length, {
           id: "scopes",
-          header: () => t("clients.columns.permissions"),
+          header: () => t("fields.permissions"),
           meta: { numeric: true },
           cell: (cell) =>
             cell.row.original.firstParty ? (
@@ -94,7 +94,7 @@ export function ClientsPage() {
         agoColumn(
           columns,
           "createdAt",
-          t("clients.columns.created"),
+          t("fields.created"),
           (client) => client.createdAt,
         ),
       ]),
@@ -139,14 +139,14 @@ export function ClientsPage() {
               <DetailRow label={t("clients.columns.clientId")}>
                 <Mono>{client.clientId}</Mono>
               </DetailRow>
-              <DetailRow label={t("clients.columns.permissions")}>
+              <DetailRow label={t("fields.permissions")}>
                 {client.firstParty ? (
                   t("clients.fromUser")
                 ) : (
                   <HeldRights permissions={client.scopes} />
                 )}
               </DetailRow>
-              <DetailRow label={t("clients.columns.created")}>
+              <DetailRow label={t("fields.created")}>
                 <Ago at={client.createdAt} className="" />
               </DetailRow>
             </>
@@ -215,7 +215,7 @@ function CreateClientDialog({
     >
       <CheckedField
         name="name"
-        label={t("clients.form.name")}
+        label={t("fields.name")}
         hint={t("clients.form.nameHint")}
       >
         {(control) => (
@@ -227,7 +227,7 @@ function CreateClientDialog({
           />
         )}
       </CheckedField>
-      <CheckedField name="scopes" label={t("access.title")}>
+      <CheckedField name="scopes" label={t("fields.permissions")}>
         {(control) => (
           <PermissionPicker {...control} value={scopes} onChange={setScopes} />
         )}

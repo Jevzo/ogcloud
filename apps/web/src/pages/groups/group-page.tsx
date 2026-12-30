@@ -369,7 +369,7 @@ function LivePanel({
           <div className="grid grid-cols-2 gap-6">
             <TileLink to="/servers" search={{ group: groupId }}>
               <KpiTile
-                label={t("groups.columns.servers")}
+                label={t("fields.servers")}
                 value={load.running}
                 format={format.number}
                 caption={
@@ -381,7 +381,7 @@ function LivePanel({
               />
             </TileLink>
             <KpiTile
-              label={t("groups.columns.players")}
+              label={t("fields.players")}
               value={load.players}
               format={format.number}
               caption={t("groups.limit", { max: format.number(load.capacity) })}
@@ -407,7 +407,7 @@ function LivePanel({
           <Loading when={history.data === undefined}>
             <TimeSeriesChart
               label={t("groups.detail.chart", { id: groupId })}
-              series={[{ name: t("overview.players.series"), points }]}
+              series={[{ name: t("fields.players"), points }]}
               period={[new Date(now - DAY_MS), new Date(now)]}
               height={layout.chartHeights.compact}
               formatValue={format.number}

@@ -86,8 +86,7 @@
     "none": "None yet",
     "pick": "Choose at least one",
     "right": "{{area}}: {{action}}",
-    "rights": "{{area}}: {{actions, list(type: unit)}}",
-    "title": "Permissions"
+    "rights": "{{area}}: {{actions, list(type: unit)}}"
   },
   "account": {
     "access": {
@@ -109,7 +108,6 @@
       },
       "detail": "Signed in <signedIn/>, active <active/>",
       "othersSignedOut": "Signed out your other devices",
-      "signOut": "Sign out",
       "signOutOthers": "Sign out other devices",
       "signOutOthersDescription_one": "{{count}} other device has to sign in again.",
       "signOutOthersDescription_other": "{{count}} other devices have to sign in again.",
@@ -131,9 +129,7 @@
     "passkeys": {
       "add": "Add passkey",
       "detail": "Added <added/>, last used <used/>",
-      "name": "Name",
       "none": "None yet",
-      "remove": "Remove",
       "removeDescription": "Enter your password to remove it. Owners keep at least one second factor.",
       "removeTitle": "Remove {{name}}?",
       "removed": "Removed {{name}}",
@@ -157,8 +153,7 @@
       "byOthers": "Whoever manages users changes your name and email, an owner your role.",
       "edit": "Edit name and email",
       "roleByOwner": "Only an owner changes your role.",
-      "title": "Profile",
-      "userId": "User id"
+      "title": "Profile"
     },
     "sections": "Account sections",
     "tabs": {
@@ -170,12 +165,10 @@
       "added": "Authenticator app added",
       "code": "Code from the app",
       "confirm": "Confirm",
-      "continue": "Continue",
       "offDetail": "Not set up",
       "on": "On",
       "onDetail": "Codes from an app on your phone confirm your sign-ins",
       "passwordDescription": "Enter your password to get a new secret for your app.",
-      "remove": "Remove",
       "removeDescription": "Enter the code your app shows now. Owners keep at least one second factor.",
       "removeTitle": "Remove the authenticator app?",
       "removed": "Authenticator app removed",
@@ -188,10 +181,17 @@
     }
   },
   "actions": {
+    "cancel": "Cancel",
+    "choose": "Choose one",
+    "continue": "Continue",
     "loadMore": "Load more",
-    "more": "More actions",
     "openPage": "Open page",
-    "readEula": "Read the Minecraft EULA"
+    "readEula": "Read the Minecraft EULA",
+    "reload": "Reload",
+    "remove": "Remove",
+    "retry": "Try again",
+    "show": "Show",
+    "signOut": "Sign out"
   },
   "activity": {
     "actions": {
@@ -294,12 +294,15 @@
       "arrived": "Since you opened the dashboard",
       "empty": "No alerts",
       "emptyDescription": "Alerts that arrive while the dashboard is open show here, such as a group that stopped starting servers.",
-      "problems": "Needs attention now",
-      "group": "Show group"
+      "group": "Show group",
+      "problems": "Needs attention now"
     },
     "audit": {
+      "aboutIt": "Everything about it",
       "action": "Action",
       "actor": "Who",
+      "backwards": "“Until” lies before “From”",
+      "byThem": "Everything by them",
       "details": "Details",
       "empty": "No changes yet",
       "emptyDescription": "Changes are kept for 90 days by default.",
@@ -312,17 +315,15 @@
         "targetType": "Changed what",
         "until": "Until"
       },
-      "recordedAs": "Recorded as",
-      "target": "What",
-      "when": "When",
       "noMatch": "No change matches the filters",
-      "backwards": "“Until” lies before “From”",
-      "byThem": "Everything by them",
-      "aboutIt": "Everything about it"
+      "recordedAs": "Recorded as",
+      "target": "What"
     },
     "jobs": {
+      "asked": "Asked for",
       "empty": "No jobs yet",
       "emptyDescription": "Restarts, deletes, rollouts, modpack imports and token rotations run as jobs and show their progress here.",
+      "finished": "Finished",
       "kind": "Job",
       "kindFor": "{{kind}}: {{subject}}",
       "kinds": {
@@ -333,28 +334,32 @@
         "networkRestart": "Network restart",
         "templateImport": "Modpack import"
       },
-      "message": "Message",
       "progress": "Progress",
       "state": {
         "FAILED": "Failed",
         "QUEUED": "Queued",
         "RUNNING": "Running",
         "SUCCEEDED": "Done"
-      },
-      "asked": "Asked for",
-      "started": "Started",
-      "finished": "Finished"
+      }
     },
+    "open": "Open activity",
     "scaling": {
+      "actions": {
+        "DRAIN": "Server draining",
+        "START": "Server started",
+        "STOP": "Server stopped",
+        "UNDRAIN": "Server kept"
+      },
       "decision": "Decision",
+      "empty": "No scaling decisions yet",
       "emptyDescription": "The autoscaler writes each start, drain and stop here; it keeps 30 days by default.",
       "noMatch": "No scaling decision for this group",
       "reason": "Why",
-      "actions": {
-        "START": "Server started",
-        "DRAIN": "Server draining",
-        "UNDRAIN": "Server kept",
-        "STOP": "Server stopped"
+      "reasons": {
+        "LOAD": "Load rose above what scales up",
+        "MIN_ONLINE": "Fewer servers than the fewest",
+        "SCALE_DOWN": "Load fell below what scales down",
+        "STATIC": "A static group keeps its one server"
       }
     },
     "sections": "Sections",
@@ -434,13 +439,10 @@
       "title": "Close case {{name}}"
     },
     "columns": {
-      "case": "Case",
       "moderator": "Moderator",
       "opened": "Opened",
-      "player": "Player",
       "reasons": "Reported for",
-      "reports": "Reports",
-      "state": "State"
+      "reports": "Reports"
     },
     "delete": {
       "action": "Delete case",
@@ -541,7 +543,6 @@
     "columns": {
       "kind": "Holds back",
       "punishment": "Punishment",
-      "state": "State",
       "what": "What exactly"
     },
     "create": "Create chat rule",
@@ -567,14 +568,12 @@
       "REPEATS": "Repetitions",
       "WORDS": "Words"
     },
-    "name": "Name",
     "nameHint": "Moderators read it on the cases the rule opens.",
     "noAddress": "{{address}} is not an address; write it like example.com",
     "noWord": "“{{word}}” holds a sign; write the letters themselves, and a * only at the start or the end",
     "punishment": {
       "after_one": "{{template}} after {{count}} message in {{time}}",
       "after_other": "{{template}} after {{count}} messages in {{time}}",
-      "choose": "Choose one",
       "hits": "After",
       "hitsUnit": "messages",
       "minutes": "Within",
@@ -598,7 +597,6 @@
       "held": "This is held back.",
       "heldFor": "This is held back for “{{part}}”.",
       "hint": "Checked as the servers do, also before you save.",
-      "message": "Message",
       "passes": "This gets through.",
       "repeat": "Written again too soon, this is held back.",
       "short": "This is too short to count as a repetition.",
@@ -615,11 +613,7 @@
   },
   "clients": {
     "columns": {
-      "clientId": "Client id",
-      "created": "Created",
-      "name": "Name",
-      "permissions": "Permissions",
-      "type": "Type"
+      "clientId": "Client id"
     },
     "create": {
       "description": "Name it after what will use it, and give it only the permissions it needs.",
@@ -643,7 +637,6 @@
     "firstParty": "OgCloud app",
     "form": {
       "basics": "Client",
-      "name": "Name",
       "nameHint": "Shown here and in the audit log.",
       "namePlaceholder": "Discord bot"
     },
@@ -693,7 +686,6 @@
     "thirdParty": "Third-party licences"
   },
   "editing": {
-    "cancel": "Cancel",
     "createLeave": "Leave",
     "createLeaveDescription": "What you filled in is lost if you leave now.",
     "createLeaveTitle": "Leave without creating it?",
@@ -703,7 +695,6 @@
     "leaveDescription_other": "Your {{count}} changes are lost if you leave now.",
     "leaveTitle": "Leave without saving?",
     "readOnly": "You can read this but not change it: your role does not allow that.",
-    "reload": "Reload",
     "saved": "Saved",
     "stale": "Someone changed this meanwhile. Reload to see their version; your edits are not kept."
   },
@@ -711,7 +702,6 @@
     "action": "That did not go through. Try again in a moment.",
     "broken": {
       "description": "Something in it went wrong. Reload it; if it breaks again, tell whoever runs this network.",
-      "reload": "Reload",
       "title": "This page broke"
     },
     "cause": {
@@ -734,13 +724,47 @@
     "notFound": {
       "description": "The address may have a typo, or what it led to is gone.",
       "title": "There is no page here"
-    },
-    "retry": "Try again"
+    }
+  },
+  "fields": {
+    "allGroups": "All groups",
+    "allTypes": "All types",
+    "by": "By",
+    "byName": "Search by name",
+    "case": "Case",
+    "created": "Created",
+    "email": "Email",
+    "group": "Group",
+    "id": "Id",
+    "leadsTo": "Leads to",
+    "length": "Length",
+    "memory": "Memory",
+    "message": "Message",
+    "name": "Name",
+    "permissions": "Permissions",
+    "player": "Player",
+    "playerName": "Player name",
+    "players": "Players",
+    "proxy": "Proxy",
+    "rank": "Rank",
+    "reason": "Reason",
+    "role": "Role",
+    "runtime": "Runtime",
+    "server": "Server",
+    "servers": "Servers",
+    "size": "Size",
+    "started": "Started",
+    "state": "State",
+    "tablist": "Tablist",
+    "type": "Type",
+    "userId": "User id",
+    "weight": "Weight",
+    "when": "When",
+    "where": "Where"
   },
   "forms": {
     "atLeast": "At least {{limit}}",
     "atMost": "At most {{limit}}",
-    "choose": "Choose one",
     "code": "Enter all 6 digits",
     "email": "Enter an email address, such as steve@example.com",
     "entriesMany": "At most {{limit}} lines",
@@ -761,6 +785,7 @@
       "endMaintenance": "End maintenance",
       "maintenanceEnded": "Maintenance ended for {{id}}",
       "maintenanceStarted": "Maintenance started for {{id}}",
+      "requestServer": "Request server",
       "restart": "Restart",
       "restarting": "Restarting {{id}}",
       "restore": "Restore",
@@ -768,17 +793,10 @@
       "resume": "Resume starts",
       "resumed": "{{id}} starts servers again",
       "startMaintenance": "Start maintenance",
-      "undo": "Undo",
-      "requestServer": "Request server"
+      "undo": "Undo"
     },
     "columns": {
-      "group": "Group",
-      "players": "Players",
-      "profile": "Runtime",
-      "scaling": "Fewest to most",
-      "servers": "Servers",
-      "state": "State",
-      "type": "Type"
+      "scaling": "Fewest to most"
     },
     "confirm": {
       "deleteDescription": "Its servers stop and it leaves the network. You can restore it while it is kept, 7 days by default; then its templates and volumes are deleted.",
@@ -797,28 +815,25 @@
       "capacity": "At its largest",
       "capacityHint": "The autoscaler starts servers up to these limits as players arrive.",
       "done": "Created {{id}}",
-      "memory": "Memory",
+      "doneWaiting": "Created {{id}} in maintenance. End it once its template is in.",
       "memoryValue": "{{total}} GiB, {{each}} GiB a server",
       "noRuntimes": "A new group needs a runtime, and your role cannot see them. An owner can add Network: View to it.",
-      "servers": "Servers",
+      "pack": {
+        "choose": "Choose modpack",
+        "maintenance": "No server starts before the pack is in. End maintenance once it is imported and active.",
+        "none": "Start the group from a modpack, or leave it out and add mods later through its templates.",
+        "notSent": "{{pack}} was not sent. {{id}} waits in maintenance; import the pack under its templates.",
+        "title": "Modpack",
+        "uploading": "Uploading {{percent}}",
+        "use": "Use this pack"
+      },
       "slots": "Player slots",
       "slotsValue": "{{slots}}, {{each}} a server",
-      "submit": "Create group",
-      "title": "Create group",
-      "pack": {
-        "title": "Modpack",
-        "none": "Start the group from a modpack, or leave it out and add mods later through its templates.",
-        "choose": "Choose modpack",
-        "uploading": "Uploading {{percent}}",
-        "use": "Use this pack",
-        "remove": "Remove",
-        "maintenance": "No server starts before the pack is in. End maintenance once it is imported and active.",
-        "notSent": "{{pack}} was not sent. {{id}} waits in maintenance; import the pack under its templates."
-      },
       "startNow": "Start its servers now",
       "startNowHint": "They start from an empty template. Switch it off to upload a template first: the group is then created in maintenance, and its servers start once you end that.",
       "startNowPack": "Not before the modpack is in: the group is created in maintenance.",
-      "doneWaiting": "Created {{id}} in maintenance. End it once its template is in."
+      "submit": "Create group",
+      "title": "Create group"
     },
     "deleted": {
       "description": "Deleted groups can be restored while they are kept, 7 days by default.",
@@ -840,26 +855,24 @@
         "unknown": "Only players with ogcloud.maintenance.bypass stay here. The autoscaler leaves the group alone until maintenance ends."
       },
       "saveFailed": "The last server stopped without saving its files. They are still on the group's volume, and the next server starts from them. To use another template, choose it after a server has stopped and saved.",
+      "savedForLater": "Saved. Running servers keep the old settings until they are replaced.",
       "sections": "Sections",
       "settings": "Settings",
       "templates": "Templates",
-      "savedForLater": "Saved. Running servers keep the old settings until they are replaced.",
       "whenItCounts": "Scaling and the drain timeout count at once, everything else for servers that start from now on."
     },
+    "empty": "No groups yet",
+    "emptyDescription": "Create a proxy group and a lobby to let players in.",
     "filters": {
-      "allTypes": "All types",
       "empty": "No group matches",
       "emptyDescription": "Clear the filters or search for another name.",
-      "search": "Search by name",
-      "state": "State",
       "states": {
         "all": "All",
         "idle": "Idle",
         "maintenance": "Maintenance",
         "online": "Online",
         "paused": "Paused"
-      },
-      "type": "Type"
+      }
     },
     "form": {
       "basics": "Name and type",
@@ -872,7 +885,6 @@
       "drainTimeout": "Drain timeout",
       "drainTimeoutHint": "How long players get to leave a draining server before they are moved.",
       "drainTimeoutProxy": "A proxy that stops takes no new players and waits until its last one has left, however long that takes. 0 disconnects everyone at once.",
-      "id": "Name",
       "idHint": "Lowercase letters, digits and dashes, starting with a letter. Server names start with it, and it cannot change later.",
       "image": "Image",
       "imageDefault": "OgCloud's image for the runtime",
@@ -895,7 +907,6 @@
       "playersPerServer": "Players per server",
       "playersPerServerHint": "Each server's player limit, which the autoscaler measures load against.",
       "playersPerServerStatic": "The server's player limit.",
-      "profile": "Runtime",
       "profileHint": "The server software and version every server of the group runs.",
       "profileJava": "Java {{java}}",
       "pullSecret": "Pull secret",
@@ -912,7 +923,6 @@
       "staticSize": "Size and uptime",
       "storage": "Volume size",
       "storageHint": "Space for the server's files, such as 10Gi. Empty uses the cluster's default.",
-      "type": "Type",
       "typeHint": {
         "DYNAMIC": "Identical servers the autoscaler adds and removes; each starts fresh from the template.",
         "PROXY": "Velocity proxies that players connect through.",
@@ -920,6 +930,8 @@
       }
     },
     "limit": "/ {{max}}",
+    "oneOnRequest": "One, on request",
+    "oneServer": "One server",
     "range": "{{min}} to {{max}}",
     "rules": {
       "cpuRequest": "At most the CPU limit",
@@ -931,6 +943,15 @@
       "threshold": "At most one decimal, such as 82.5"
     },
     "starting": "+{{count}} starting",
+    "starts": {
+      "failed": "The newest server failed to start",
+      "failedText": "If more fail, OgCloud stops starting servers here until somebody resumes the group.",
+      "help": "<docs>What to look for</docs>",
+      "memory": "It needed more memory than the group allows: raise the memory limit.",
+      "paused": "This group starts no servers",
+      "pausedText": "Its servers kept failing to start, so OgCloud waits until somebody resumes the group.",
+      "when": "Last failure, <ago/>:"
+    },
     "status": {
       "idle": "Idle",
       "maintenance": "Maintenance",
@@ -943,26 +964,13 @@
       "PROXY": "Proxy",
       "STATIC": "Static"
     },
-    "unseen": "Your role cannot see groups. An owner can add Groups: View to it.",
-    "starts": {
-      "paused": "This group starts no servers",
-      "pausedText": "Its servers kept failing to start, so OgCloud waits until somebody resumes the group.",
-      "failed": "The newest server failed to start",
-      "failedText": "If more fail, OgCloud stops starting servers here until somebody resumes the group.",
-      "when": "Last failure, <ago/>:",
-      "memory": "It needed more memory than the group allows: raise the memory limit.",
-      "help": "<docs>What to look for</docs>"
-    },
-    "oneServer": "One server",
-    "oneOnRequest": "One, on request"
+    "unseen": "Your role cannot see groups. An owner can add Groups: View to it."
   },
   "identity": {
-    "created": "Created",
     "title": "Identity"
   },
   "jobs": {
     "dismiss": "Dismiss",
-    "show": "Show",
     "state": {
       "FAILED": "{{kind}} failed",
       "QUEUED": "{{kind}} is waiting to start",
@@ -978,7 +986,6 @@
     "noAccess": "Your role cannot open anything here. Ask an owner to change it.",
     "noAccessTitle": "No access yet",
     "offline": "{{name}} is not online. Join the network first, then send the code again.",
-    "playerName": "Player name",
     "send": "Send a code",
     "sent": "A code is waiting for {{name}} in the game's chat.",
     "signedInAs": "Signed in as {{name}}",
@@ -1020,7 +1027,6 @@
       "empty": "No templates yet",
       "emptyDescription": "With a template, the same offence costs everybody the same, and more each time.",
       "lengths": "{{first}}, then {{last}}",
-      "name": "Reason",
       "nameHint": "Moderators choose it by this name, and the player reads it.",
       "networkText": "The network's",
       "own": "A text of its own",
@@ -1031,7 +1037,6 @@
       },
       "ownText": "Its own",
       "removeStep": "Remove: {{step}}",
-      "steps": "Length",
       "stepsHint": "Whoever does it again gets the next length. The last one repeats.",
       "text": "What they read",
       "what": "Punishment"
@@ -1081,10 +1086,12 @@
     },
     "eula": {
       "accept": "Accept the EULA",
+      "accepted": "EULA accepted, so servers can start",
       "acceptedAt": "Accepted",
       "description": "Accepting it is up to an owner and cannot be taken back.",
-      "title": "Minecraft EULA",
-      "accepted": "EULA accepted, so servers can start"
+      "missing": "Servers will not start until an owner accepts the Minecraft EULA.",
+      "review": "Review the EULA",
+      "title": "Minecraft EULA"
     },
     "form": {
       "dateFormat": "Date format",
@@ -1097,8 +1104,8 @@
       "iconChoose": "Choose image",
       "iconChooseOther": "Choose another",
       "iconHint": "PNG, JPEG or WebP; scaled to 64 × 64. Without one, players see Minecraft's default.",
+      "iconNone": "Minecraft's default icon",
       "iconRefused": "{{name}} could not be read as an image.",
-      "iconRemove": "Remove",
       "kickMessage": "Kick message",
       "kickMessageHint": "What players without ogcloud.maintenance.bypass see when maintenance starts or they try to join.",
       "maintenance": "In maintenance",
@@ -1112,14 +1119,12 @@
       "players": "Players",
       "routing": "Routing",
       "serverList": "Server list",
-      "tablist": "Tablist",
       "tablistEnabled": "Show OgCloud's tablist",
       "tablistEnabledHint": "Off, the servers keep their own tablists.",
       "timeZone": "Time zone",
       "timeZoneHint": "For dates that players read, such as until when a ban lasts.",
       "timeZonePick": "Choose a time zone",
-      "versionName": "Version name",
-      "iconNone": "Minecraft's default icon"
+      "versionName": "Version name"
     },
     "look": {
       "maintenance": "In maintenance",
@@ -1127,6 +1132,14 @@
       "serverList": "Server list",
       "serverName": "Minecraft Server",
       "state": "Network"
+    },
+    "maintenance": {
+      "description": "Only players with ogcloud.maintenance.bypass can join, and everyone else is disconnected. The autoscaler pauses until maintenance ends.",
+      "end": "End maintenance",
+      "ended": "Network maintenance ended",
+      "start": "Start maintenance",
+      "started": "Network maintenance started",
+      "title": "Start network maintenance?"
     },
     "restart": {
       "action": "Restart network",
@@ -1160,7 +1173,6 @@
       "empty": "No runtimes yet",
       "emptyDescription": "OgCloud adds them shortly after it starts.",
       "java": "Java",
-      "profile": "Runtime",
       "replaced": "Every server on {{name}} is replaced, a batch at a time.",
       "replacedCount_one": "The {{count}} server of {{groups}} is replaced.",
       "replacedCount_other": "The {{count}} servers of {{groups}} are replaced, a batch at a time.",
@@ -1197,8 +1209,6 @@
     },
     "columns": {
       "click": "On click",
-      "group": "Group",
-      "location": "Where",
       "title": "NPC"
     },
     "commands": {
@@ -1227,7 +1237,6 @@
     "form": {
       "clicks": "Clicks",
       "clicksHint": "A click can move the player to another group, placed by a routing strategy.",
-      "group": "Group",
       "groupHint": "The NPC stands on every server of this group.",
       "leftClick": "Left click",
       "location": "Location",
@@ -1260,36 +1269,27 @@
     "untitled": "NPC at {{at}}"
   },
   "overview": {
-    "endMaintenance": "End maintenance",
-    "eula": "Servers will not start until an owner accepts the Minecraft EULA.",
-    "eulaAction": "Review the EULA",
     "groups": {
-      "all": "All groups",
-      "empty": "No groups yet",
-      "emptyDescription": "Create a proxy group and a lobby to let players in.",
       "title": "Groups"
     },
     "kpi": {
       "basis": "vs 1 h ago",
       "draining_one": "{{count}} draining",
       "draining_other": "{{count}} draining",
-      "groups": "Groups",
       "groupStates": {
         "idle": "idle",
         "maintenance": "in maintenance",
         "online": "online",
         "paused": "paused"
       },
+      "groups": "Groups",
       "players": "Players online",
       "servers": "Servers running",
       "slots": "of {{max}} slots",
       "starting_one": "{{count}} starting",
       "starting_other": "{{count}} starting"
     },
-    "maintenanceDescription": "Only players with ogcloud.maintenance.bypass can join, and everyone else is disconnected. The autoscaler pauses until maintenance ends.",
-    "maintenanceEnded": "Network maintenance ended",
-    "maintenanceStarted": "Network maintenance started",
-    "maintenanceTitle": "Start network maintenance?",
+    "paused": "<group/> starts no servers",
     "players": {
       "chart": "Players online over the last {{range}}",
       "empty": "The history fills in once OgCloud has counted for a few minutes.",
@@ -1299,32 +1299,21 @@
         "24h": "24 h",
         "6h": "6 h"
       },
-      "series": "Players",
       "title": "Players online, last {{range}}"
     },
-    "scaling": {
-      "actions": {
-        "START": "<group/>: server started",
-        "DRAIN": "<group/>: server draining",
-        "UNDRAIN": "<group/>: server kept",
-        "STOP": "<group/>: server stopped"
-      },
-      "all": "Open activity",
-      "empty": "No scaling decisions yet",
-      "reasons": {
-        "LOAD": "Load rose above what scales up",
-        "MIN_ONLINE": "Fewer servers than the fewest",
-        "SCALE_DOWN": "Load fell below what scales down",
-        "STATIC": "A static group keeps its one server"
-      },
-      "title": "Recent scaling"
-    },
-    "startMaintenance": "Start maintenance",
     "problems": {
       "action": "Show problems",
       "several": "{{count}} problems need attention"
     },
-    "paused": "<group/> starts no servers"
+    "scaling": {
+      "actions": {
+        "DRAIN": "<group/>: server draining",
+        "START": "<group/>: server started",
+        "STOP": "<group/>: server stopped",
+        "UNDRAIN": "<group/>: server kept"
+      },
+      "title": "Recent scaling"
+    }
   },
   "palette": {
     "failed": "The search failed: {{detail}}",
@@ -1339,15 +1328,10 @@
   },
   "permissions": {
     "columns": {
-      "id": "Id",
-      "look": "In game",
-      "name": "Rank",
-      "nodes": "Permissions",
-      "weight": "Weight"
+      "look": "In game"
     },
     "create": {
       "description": "Name it here; its look, weight and permissions are set on its page.",
-      "done": "Created {{name}}",
       "submit": "Create rank",
       "title": "Create rank"
     },
@@ -1367,8 +1351,7 @@
     "empty": "No ranks yet",
     "emptyDescription": "Every network has a default rank; create others for staff and supporters.",
     "filter": {
-      "all": "All ranks",
-      "label": "Rank"
+      "all": "All ranks"
     },
     "form": {
       "basics": "Rank",
@@ -1376,16 +1359,13 @@
       "chatSuffix": "Chat suffix",
       "default": "Default rank",
       "defaultHint": "For new players and whoever's rank ends. Making another rank the default replaces this one.",
-      "id": "Id",
       "idHint": "Lowercase letters, digits, dashes and underscores, starting with a letter. It cannot change later.",
       "look": "Look",
-      "name": "Name",
       "nameFormat": "Name",
       "nameFormatHint": "How the player's name shows; it must contain {name}.",
       "nodes": "Permissions",
       "tabPrefix": "Tablist and nametag prefix",
       "tabPrefixHint": "Older clients show its first colour only and cut it to fit.",
-      "weight": "Weight",
       "weightHint": "Heavier ranks list first."
     },
     "holders": {
@@ -1400,21 +1380,20 @@
       "message": "see you in bedwars",
       "modern": "1.16 and newer",
       "nametag": "Over the player's head",
-      "tablist": "Tablist",
       "title": "In game"
     },
     "nodes": {
       "add": "Add",
-      "node": "Permission node",
+      "choose": "Choose or type one",
+      "granted": "Granted",
       "hint": "Capitals do not matter. essentials.* grants everything below essentials, and * alone everything.",
       "invalid": "{{node}} is not a permission node: it has no spaces, and a * only alone or after the last dot.",
+      "missing": "Choose a permission node, or type one of another plugin",
+      "node": "Permission node",
       "none": "This rank grants no permissions of its own.",
       "note": "What it allows",
       "noteFor": "What {{node}} allows",
-      "remove": "Remove {{node}}",
-      "choose": "Choose or type one",
-      "missing": "Choose a permission node, or type one of another plugin",
-      "granted": "Granted"
+      "remove": "Remove {{node}}"
     }
   },
   "players": {
@@ -1427,11 +1406,7 @@
     "columns": {
       "connected": "Online since",
       "firstSeen": "First seen",
-      "lastSeen": "Last seen",
-      "player": "Player",
-      "proxy": "Proxy",
-      "rank": "Rank",
-      "server": "Server"
+      "lastSeen": "Last seen"
     },
     "detail": {
       "back": "Back to players",
@@ -1469,32 +1444,24 @@
     "rank": {
       "description": "The new rank applies at once, on every server the player is on.",
       "done": "{{name}} is now {{rank}}",
-      "rank": "Rank",
       "submit": "Set rank",
       "title": "Set the rank of {{name}}",
       "until": "Until",
       "untilHint": "When it ends, the player falls back to the default rank."
     },
-    "search": "Search by name",
     "transfer": {
       "description": "A group places the player by the network's routing strategy; a server takes them directly.",
       "done": "Moving {{name}}",
-      "group": "Group",
       "pickServer": "Choose a server",
-      "server": "Server",
       "submit": "Move player",
       "title": "Move {{name}}",
       "to": "Move to"
-    },
-    "view": "Show"
+    }
   },
   "portals": {
     "columns": {
       "blocks": "Blocks",
-      "group": "Group",
-      "location": "Where",
-      "name": "Portal",
-      "target": "Leads to"
+      "name": "Portal"
     },
     "commands": {
       "edit": "Change its blocks",
@@ -1515,9 +1482,7 @@
     "empty": "No portals yet",
     "emptyDescription": "Paint one in game with the wand of /ogcloud portal wand nether or /ogcloud portal wand end.",
     "form": {
-      "name": "Name",
       "nameHint": "Letters, digits, - and _, for the commands in game. No other portal of its group may have the same.",
-      "target": "Leads to",
       "targetHint": "Whoever walks in moves to a server of this group.",
       "title": "Where it leads"
     },
@@ -1532,7 +1497,6 @@
         "NETHER_Z": "A nether portal, facing east and west."
       },
       "size": "{{width}} by {{height}}, {{blocks}}",
-      "sizeLabel": "Size",
       "title": "Shape"
     }
   },
@@ -1574,7 +1538,6 @@
       "nobody": "Your role can see neither players nor users. An owner can add Players: View or Users: View to it.",
       "title": "Find a person"
     },
-    "findPlayer": "Player name",
     "findUser": "Username or email",
     "lastSeen": "Seen <ago/>",
     "noMatch": "Nobody found",
@@ -1626,18 +1589,10 @@
   "punishments": {
     "all": "Open punishments",
     "columns": {
-      "at": "When",
-      "by": "By",
-      "case": "Case",
       "end": "End",
       "ended": "Ended",
       "ends": "Ends",
-      "kind": "Type",
-      "length": "Length",
       "liftedBy": "Lifted by",
-      "player": "Player",
-      "reason": "Reason",
-      "state": "State",
       "step": "How often"
     },
     "confirm": {
@@ -1657,7 +1612,6 @@
     "empty": "Nobody was punished yet",
     "emptyDescription": "Mutes, kicks and bans stand here, given on a player's page or in game with /ogcloud punish.",
     "filters": {
-      "allKinds": "All types",
       "states": {
         "all": "All",
         "over": "Over",
@@ -1725,12 +1679,10 @@
         "KICK": "Kick",
         "MUTE": "Mute, {{length}}"
       },
-      "kind": "Type",
       "loading": "Loading the templates",
       "noTemplates": "Your role may use none of the templates.",
       "own": "Own reason",
       "pick": "Choose a reason",
-      "reason": "Reason",
       "reasonHint": "The player reads it.",
       "runs": "still runs",
       "stillRuns": "{{template}} still runs for {{name}}",
@@ -1780,12 +1732,6 @@
   },
   "roles": {
     "builtIn": "Built in",
-    "columns": {
-      "id": "Id",
-      "name": "Role",
-      "permissions": "Permissions",
-      "type": "Type"
-    },
     "create": {
       "description": "Name the role; you choose its permissions on its page.",
       "title": "Create role"
@@ -1809,9 +1755,7 @@
     "emptyDescription": "The four built-in roles always exist; create your own for narrower access.",
     "form": {
       "basics": "Role",
-      "id": "Id",
       "idHint": "Lowercase letters, digits and dashes, starting with a letter. It cannot change later.",
-      "name": "Name",
       "namePlaceholder": "Support"
     }
   },
@@ -1819,9 +1763,9 @@
     "batch": "Servers at a time",
     "batchHint": "More at once finishes sooner but needs more free memory and CPU while it runs.",
     "maintenance": {
-      "title": "Maintenance starts first",
       "stays": "It stays on until you end it.",
-      "submit": "Start maintenance and restart"
+      "submit": "Start maintenance and restart",
+      "title": "Maintenance starts first"
     }
   },
   "secondAccounts": {
@@ -1845,12 +1789,7 @@
     },
     "columns": {
       "game": "Game",
-      "group": "Group",
-      "heartbeat": "Last heartbeat",
-      "players": "Players",
-      "server": "Server",
-      "started": "Started",
-      "state": "State"
+      "heartbeat": "Last heartbeat"
     },
     "command": {
       "all": "All servers",
@@ -1872,7 +1811,6 @@
       "pushDynamic": "Its files become a new template version of {{group}}, which servers use once you make it active.",
       "pushStatic": "Its files become a new template version of {{group}}, which the group uses at once.",
       "pushTitle": "Push the files of {{name}}?",
-      "stopTitle": "Stop {{name}}?",
       "stop": {
         "backend": {
           "atOnce": "It stops at once, and its players go to the default group.",
@@ -1884,20 +1822,20 @@
           "drain": "It takes no new players and stops once its last one has left, however long that takes.",
           "unknown": "It takes no new players and stops once its last one has left, however long that takes. If its group's drain timeout is 0, everyone connected through it is disconnected at once."
         }
-      }
+      },
+      "stopTitle": "Stop {{name}}?"
     },
     "detail": {
       "back": "Back to servers",
+      "facts": "Details",
       "failed": "This server could not be loaded",
       "gone": "This server is gone",
       "goneDescription": "It has stopped. Its group starts others as needed.",
       "here": "On this server",
       "id": "Server id",
       "idHint": "Logs carry this id; the name above ends in its last six characters.",
-      "profile": "Runtime",
       "since": "State changed",
-      "throughHere": "Connected through this proxy",
-      "facts": "Details"
+      "throughHere": "Connected through this proxy"
     },
     "empty": {
       "filtered": "No server matches",
@@ -1907,10 +1845,7 @@
     },
     "filters": {
       "all": "All",
-      "allGroups": "All groups",
       "draining": "Draining",
-      "group": "Group",
-      "phase": "State",
       "running": "Running",
       "search": "Search by name or id",
       "starting": "Starting"
@@ -1923,10 +1858,9 @@
     "kick": {
       "description": "Every player on it is disconnected and sees this message; they can join again.",
       "done": "Kicked the players on {{name}}",
+      "preview": "What the players see",
       "submit": "Kick players",
-      "title": "Kick everyone on {{name}}?",
-      "message": "Message",
-      "preview": "What the players see"
+      "title": "Kick everyone on {{name}}?"
     },
     "move": {
       "description": "Everyone on it moves: to a group, placed by the network's routing strategy, or to one server while it has room.",
@@ -1936,14 +1870,13 @@
     },
     "request": {
       "description": "One more server starts within a moment, also beyond the group's most servers. The autoscaler stops it again once it is empty and not needed.",
+      "descriptionStatic": "The group's one server starts within a moment.",
       "done": "Requested a server in {{group}}",
-      "group": "Group",
+      "eula": "No server starts before the EULA is accepted",
       "pickGroup": "Choose a group",
       "submit": "Request server",
       "taken": "This group has one server, and it is there already.",
-      "title": "Request a server",
-      "descriptionStatic": "The group's one server starts within a moment.",
-      "eula": "No server starts before the EULA is accepted"
+      "title": "Request a server"
     },
     "state": {
       "DRAINING": "Draining",
@@ -1957,7 +1890,6 @@
     "vitals": {
       "heap": "/ {{max}} heap",
       "lagging": "Lagging",
-      "memory": "Memory",
       "tick": "{{millis}} ms per tick",
       "tps": "TPS"
     }
@@ -1991,7 +1923,6 @@
       "skip": "Skip",
       "title": "Create the starter groups"
     },
-    "next": "Continue",
     "owner": {
       "description": "Owners have every permission and are the only ones who change roles and OAuth clients.",
       "submit": "Create owner account",
@@ -2040,7 +1971,6 @@
     },
     "networks": "All networks",
     "search": "Search",
-    "signOut": "Sign out",
     "signOutFailed": "Signing out failed. Try again.",
     "skip": "Skip to the page",
     "theme": {
@@ -2077,9 +2007,6 @@
     "activated": "Active now: {{version}}",
     "active": "Active",
     "columns": {
-      "by": "By",
-      "created": "Created",
-      "size": "Size",
       "source": "From",
       "version": "Version"
     },
@@ -2090,6 +2017,33 @@
     "download": "Download",
     "empty": "No template yet",
     "emptyDescription": "Upload a .tar.gz of the server folder: worlds, configs and plugins or mods. OgCloud adds its own itself.",
+    "import": {
+      "change": "Change",
+      "choose": "Choose file",
+      "chooseOther": "Choose another file",
+      "downloads_one": "{{formatted}} download",
+      "downloads_other": "{{formatted}} downloads",
+      "effectDynamic": "The pack becomes a new version you make active when you are ready.",
+      "effectStatic": "The pack becomes active at once and replaces this group's world and files at the next start. A running server's next save would replace the pack: start maintenance and stop the server first.",
+      "file": "File",
+      "fileHint": "A .mrpack from Modrinth, or the server pack (.zip) a CurseForge pack offers next to the one for players.",
+      "fileRefused": "{{name}} is neither a .mrpack nor a .zip.",
+      "modrinth": "Modrinth",
+      "noPacks": "No server modpack for {{profile}} matches.",
+      "noReleases": "This pack has no release for {{profile}}. Choose another one.",
+      "open": "Import modpack",
+      "packFile": "Pack file",
+      "packs": "Modpacks",
+      "pickPack": "Choose a modpack",
+      "release": "Release",
+      "search": "Search Modrinth",
+      "searchHint": "Packs that run on a server and have a version for {{profile}}. Your browser asks Modrinth directly.",
+      "source": "Where the pack comes from",
+      "submit": "Import",
+      "title": "Import a modpack"
+    },
+    "kept": "OgCloud keeps the active version and the three newest others.",
+    "named": "{{source}} of {{time}}",
     "rollbackDescription": "{{version}} is older than the active one; new servers start from it again, and running ones keep theirs until they are replaced. Newer versions stay until OgCloud cleans them up.",
     "source": {
       "BACKGROUND": "Background save",
@@ -2101,34 +2055,7 @@
     "title": "Template versions",
     "upload": "Upload template",
     "uploaded": "Uploaded a new version; make it active to use it",
-    "uploadedActive": "Uploaded and made active",
-    "import": {
-      "open": "Import modpack",
-      "title": "Import a modpack",
-      "submit": "Import",
-      "source": "Where the pack comes from",
-      "modrinth": "Modrinth",
-      "file": "File",
-      "search": "Search Modrinth",
-      "searchHint": "Packs that run on a server and have a version for {{profile}}. Your browser asks Modrinth directly.",
-      "pickPack": "Choose a modpack",
-      "packs": "Modpacks",
-      "noPacks": "No server modpack for {{profile}} matches.",
-      "downloads_one": "{{formatted}} download",
-      "downloads_other": "{{formatted}} downloads",
-      "change": "Change",
-      "release": "Release",
-      "noReleases": "This pack has no release for {{profile}}. Choose another one.",
-      "packFile": "Pack file",
-      "fileHint": "A .mrpack from Modrinth, or the server pack (.zip) a CurseForge pack offers next to the one for players.",
-      "choose": "Choose file",
-      "chooseOther": "Choose another file",
-      "fileRefused": "{{name}} is neither a .mrpack nor a .zip.",
-      "effectDynamic": "The pack becomes a new version you make active when you are ready.",
-      "effectStatic": "The pack becomes active at once and replaces this group's world and files at the next start. A running server's next save would replace the pack: start maintenance and stop the server first."
-    },
-    "named": "{{source}} of {{time}}",
-    "kept": "OgCloud keeps the active version and the three newest others."
+    "uploadedActive": "Uploaded and made active"
   },
   "texts": {
     "errors": {
@@ -2177,12 +2104,8 @@
       "unlinkTitle": "Unlink {{name}}'s Minecraft account?"
     },
     "columns": {
-      "created": "Created",
-      "email": "Email",
       "lastLogin": "Last sign-in",
       "minecraft": "Minecraft",
-      "role": "Role",
-      "state": "State",
       "user": "User"
     },
     "create": {
@@ -2195,7 +2118,6 @@
       "failed": "This user could not be loaded",
       "gone": "This user does not exist",
       "goneDescription": "They may have been deleted.",
-      "id": "User id",
       "ownerOnly": "Only owners manage owners.",
       "profile": "Profile"
     },
@@ -2208,11 +2130,9 @@
       "search": "Search by name or email"
     },
     "form": {
-      "email": "Email",
       "enabled": "Can sign in",
       "enabledHint": "Turning this off signs the user out everywhere.",
       "enabledOwnHint": "This is your own account: turning this off signs you out, and only someone else can turn it on again.",
-      "role": "Role",
       "roleHint": "Changing the role signs the user out everywhere.",
       "roleOwnHint": "This is your own account: changing the role signs you out everywhere.",
       "roleOwnerOnly": "Only owners change roles.",

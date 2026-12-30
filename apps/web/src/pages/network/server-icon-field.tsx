@@ -76,7 +76,7 @@ export function ServerIconField({
                 onValueChange(null);
               }}
             >
-              {t("network.form.iconRemove")}
+              {t("actions.remove")}
             </Button>
           )}
         </div>

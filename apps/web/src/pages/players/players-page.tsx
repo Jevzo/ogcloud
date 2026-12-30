@@ -61,7 +61,7 @@ export function PlayersPage() {
       <PageHeader title={t("nav.players")} />
       <FilterBar onClear={list.clear}>
         <Segmented
-          label={t("players.view")}
+          label={t("actions.show")}
           options={[
             { value: "online", label: t("players.online") },
             { value: "everyone", label: t("players.everyone") },
@@ -127,7 +127,7 @@ export function OnlineTable({
       const idOf = ({ session }: OnlinePlayerView) => session[`${key}Id`];
       return columns.accessor((player) => serverName(idOf(player)), {
         id: key,
-        header: () => t(`players.columns.${key}`),
+        header: () => t(`fields.${key}`),
         cell: ({ row }) => {
           const id = idOf(row.original);
           return id == null ? <Unknown /> : <ServerMention id={id} />;
@@ -135,9 +135,9 @@ export function OnlineTable({
       });
     };
     return columns.columns([
-      nameColumn(columns, t("players.columns.player")),
+      nameColumn(columns, t("fields.player")),
       columns.accessor("session.permissionGroupId", {
-        header: () => t("players.columns.rank"),
+        header: () => t("fields.rank"),
         cell: (cell) => <RankCell groupId={cell.getValue()} />,
       }),
       ...(canSeeServers && (server === undefined || server.proxy)
@@ -180,7 +180,7 @@ export function OnlineTable({
         badges: <PlayerBadges uuid={uuid} online />,
         facts: (
           <>
-            <DetailRow label={t("players.columns.rank")}>
+            <DetailRow label={t("fields.rank")}>
               <RankCell groupId={session.permissionGroupId} />
             </DetailRow>
             <SessionRows session={session} />

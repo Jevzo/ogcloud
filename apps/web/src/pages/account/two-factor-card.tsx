@@ -108,7 +108,7 @@ function AuthenticatorRow() {
           iconOnly
           onClick={() => setDialog("remove")}
         >
-          {t("account.totp.remove")}
+          {t("actions.remove")}
         </Button>
       ) : (
         <Button size="sm" onClick={() => setDialog("setup")}>
@@ -165,9 +165,7 @@ function TotpSetupDialog({ open, onClose }: CodeDialogProps) {
           : t("account.totp.setUpDescription")
       }
       submitLabel={
-        enrollment === null
-          ? t("account.totp.continue")
-          : t("account.totp.confirm")
+        enrollment === null ? t("actions.continue") : t("account.totp.confirm")
       }
       problems={
         enrollment === null
@@ -220,7 +218,7 @@ function TotpRemoveDialog({ open, onClose }: CodeDialogProps) {
       title={t("account.totp.removeTitle")}
       description={t("account.totp.removeDescription")}
       kind="danger"
-      submitLabel={t("account.totp.remove")}
+      submitLabel={t("actions.remove")}
       problems={{ code: codeProblem(code, t) }}
       onSubmit={() => remove({ data: { code } })}
     >
@@ -288,7 +286,7 @@ function PasskeyRows() {
                 iconOnly
                 onClick={() => pending.open("remove", passkey)}
               >
-                {t("account.passkeys.remove")}
+                {t("actions.remove")}
               </Button>
             </ItemRow>
           ))}
@@ -348,7 +346,7 @@ function RenamePasskeyDialog({
           : rename({ id: passkey.id, data: { label: label.trim() } })
       }
     >
-      <CheckedField name="name" label={t("account.passkeys.name")}>
+      <CheckedField name="name" label={t("fields.name")}>
         {(control) => (
           <Input
             {...control}
@@ -383,7 +381,7 @@ function RemovePasskeyDialog({
       title={t("account.passkeys.removeTitle", { name })}
       description={t("account.passkeys.removeDescription")}
       kind="danger"
-      submitLabel={t("account.passkeys.remove")}
+      submitLabel={t("actions.remove")}
       problems={{
         current: password === "" ? t("forms.required") : undefined,
       }}

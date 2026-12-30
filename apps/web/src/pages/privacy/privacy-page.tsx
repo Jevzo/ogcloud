@@ -130,7 +130,7 @@ function FindCard({ privacy }: { privacy: Privacy }) {
   const search = kind === "player" ? players : users;
   const failure = needle === "" ? undefined : loadFailure(search, t);
   const label =
-    kind === "player" ? t("privacy.findPlayer") : t("privacy.findUser");
+    kind === "player" ? t("fields.playerName") : t("privacy.findUser");
 
   return (
     <Card

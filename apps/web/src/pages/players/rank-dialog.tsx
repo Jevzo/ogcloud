@@ -102,7 +102,7 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
       disabled={known === undefined}
     >
       {failure === undefined ? null : <LoadFailed failure={failure} />}
-      <Field label={t("players.rank.rank")}>
+      <Field label={t("fields.rank")}>
         {(control) => (
           <Select
             {...control}

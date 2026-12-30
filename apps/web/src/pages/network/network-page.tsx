@@ -186,7 +186,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
             ) : undefined
           }
         >
-          <span className="font-label">{t("overview.eula")}</span>{" "}
+          <span className="font-label">{t("network.eula.missing")}</span>{" "}
           {t("network.eula.description")} <EulaLink />
         </Note>
       ) : null}
@@ -292,7 +292,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
             </form.AppField>
           </div>
         </Card>
-        <Card id="network-tablist" title={t("network.form.tablist")}>
+        <Card id="network-tablist" title={t("fields.tablist")}>
           <div className="flex flex-col gap-3">
             <form.AppField name="settings.tablistEnabled">
               {(field) => (
@@ -398,7 +398,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
         maintenance={
           view.settings.maintenance
             ? undefined
-            : t("overview.maintenanceDescription")
+            : t("network.maintenance.description")
         }
         confirmLabel={t("network.restart.action")}
         typedName={t("network.typed")}

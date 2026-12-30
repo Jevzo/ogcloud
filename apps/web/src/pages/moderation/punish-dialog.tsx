@@ -99,7 +99,7 @@ export function PunishDialog({
   const sentence = mode === "template" ? byTemplate(chosen) : byHand(kind, own);
   const templateProblem =
     chosen === undefined
-      ? t("forms.choose")
+      ? t("actions.choose")
       : chosen.running
         ? t("punishments.punish.stillRuns", {
             template: chosen.name,
@@ -136,7 +136,7 @@ export function PunishDialog({
         mode === "template"
           ? { template: templateProblem }
           : {
-              kind: kind === undefined ? t("forms.choose") : undefined,
+              kind: kind === undefined ? t("actions.choose") : undefined,
               reason:
                 own.reason.trim() === "" ? t("forms.required") : undefined,
               length:
@@ -172,7 +172,7 @@ export function PunishDialog({
         ) : (
           <CheckedField
             name="template"
-            label={t("punishments.punish.reason")}
+            label={t("fields.reason")}
             error={chosen?.running ? templateProblem : undefined}
           >
             {(control) => (
@@ -197,11 +197,11 @@ export function PunishDialog({
         )
       ) : (
         <>
-          <CheckedField name="kind" label={t("punishments.punish.kind")}>
+          <CheckedField name="kind" label={t("fields.type")}>
             {(control) => (
               <Segmented
                 {...control}
-                label={t("punishments.punish.kind")}
+                label={t("fields.type")}
                 options={kinds.map((value) => ({
                   value,
                   label: t(`punishments.kind.${value}`),
@@ -213,7 +213,7 @@ export function PunishDialog({
           </CheckedField>
           <CheckedField
             name="reason"
-            label={t("punishments.punish.reason")}
+            label={t("fields.reason")}
             hint={t("punishments.punish.reasonHint")}
           >
             {(control) => (
@@ -228,11 +228,11 @@ export function PunishDialog({
             )}
           </CheckedField>
           {kind === "KICK" ? null : (
-            <CheckedField name="length" label={t("punishments.columns.length")}>
+            <CheckedField name="length" label={t("fields.length")}>
               {(control) => (
                 <LengthInput
                   {...control}
-                  label={t("punishments.columns.length")}
+                  label={t("fields.length")}
                   value={own.length}
                   onChange={(length) => setOwn({ ...own, length })}
                 />

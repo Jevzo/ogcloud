@@ -31,7 +31,7 @@ export function CapacitySummary({
   return (
     <Card title={t("groups.create.capacity")}>
       <Details>
-        <DetailRow label={t("groups.create.servers")}>
+        <DetailRow label={t("fields.servers")}>
           {servers === null ? <Unknown /> : format.number(servers)}
         </DetailRow>
         <DetailRow label={t("groups.create.slots")}>
@@ -44,7 +44,7 @@ export function CapacitySummary({
             })
           )}
         </DetailRow>
-        <DetailRow label={t("groups.create.memory")}>
+        <DetailRow label={t("fields.memory")}>
           {gib === null || servers === null ? (
             <Unknown />
           ) : (

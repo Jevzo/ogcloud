@@ -78,7 +78,7 @@ export function MoveDialog({
       problems={{
         destination:
           (target === "group" ? group : server) === undefined
-            ? t("forms.choose")
+            ? t("actions.choose")
             : undefined,
       }}
     >
@@ -86,8 +86,8 @@ export function MoveDialog({
         <Segmented
           label={t("players.transfer.to")}
           options={[
-            { value: "group", label: t("players.transfer.group") },
-            { value: "server", label: t("players.transfer.server") },
+            { value: "group", label: t("fields.group") },
+            { value: "server", label: t("fields.server") },
           ]}
           value={target}
           onValueChange={setTarget}
@@ -96,13 +96,13 @@ export function MoveDialog({
       {target === "group" ? (
         <GroupSelectField
           name="destination"
-          label={t("players.transfer.group")}
+          label={t("fields.group")}
           groupIds={groupIds}
           value={group}
           onValueChange={setGroup}
         />
       ) : (
-        <CheckedField name="destination" label={t("players.transfer.server")}>
+        <CheckedField name="destination" label={t("fields.server")}>
           {(control) => (
             <Combobox
               {...control}

@@ -34,17 +34,17 @@ export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
     () =>
       columns.columns([
         columns.accessor("id", {
-          header: () => t("groups.columns.group"),
+          header: () => t("fields.group"),
           meta: { text: "short" },
           cell: (cell) => <GroupLink own id={cell.getValue()} />,
         }),
         columns.display({
           id: "status",
-          header: () => t("groups.columns.state"),
+          header: () => t("fields.state"),
           cell: (cell) => <GroupStatusBadges group={cell.row.original} />,
         }),
         columns.accessor("running", {
-          header: () => t("groups.columns.servers"),
+          header: () => t("fields.servers"),
           meta: { numeric: true },
           cell: (cell) => (
             <ServerCount
@@ -54,7 +54,7 @@ export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
           ),
         }),
         columns.accessor("players", {
-          header: () => t("groups.columns.players"),
+          header: () => t("fields.players"),
           meta: { numeric: true },
           cell: (cell) => (
             <Load value={cell.getValue()} max={cell.row.original.capacity} />
@@ -71,7 +71,7 @@ export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
       actions={
         canOpen ? (
           <Link to="/groups" className={ALL_LINK}>
-            {t("overview.groups.all")}
+            {t("fields.allGroups")}
           </Link>
         ) : undefined
       }
@@ -86,8 +86,8 @@ export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
         empty={
           <EmptyState
             icon={Layers}
-            title={t("overview.groups.empty")}
-            description={t("overview.groups.emptyDescription")}
+            title={t("groups.empty")}
+            description={t("groups.emptyDescription")}
           />
         }
       />

@@ -76,7 +76,7 @@ export function RequestServerDialog({
       problems={{
         group:
           group === undefined
-            ? t("forms.choose")
+            ? t("actions.choose")
             : eulaMissing
               ? t("servers.request.eula")
               : taken,
@@ -84,7 +84,7 @@ export function RequestServerDialog({
     >
       <GroupSelectField
         name="group"
-        label={t("servers.request.group")}
+        label={t("fields.group")}
         groupIds={groupIds}
         value={group}
         onValueChange={setGroup}

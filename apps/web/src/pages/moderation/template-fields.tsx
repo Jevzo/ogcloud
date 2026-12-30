@@ -43,7 +43,7 @@ export const TemplateFields = withFieldGroup({
             <group.AppField name="name" validators={filledIn(t)}>
               {(field) => (
                 <field.TextField
-                  label={t("moderation.templates.name")}
+                  label={t("fields.reason")}
                   hint={t("moderation.templates.nameHint")}
                 />
               )}
@@ -51,7 +51,7 @@ export const TemplateFields = withFieldGroup({
             <group.AppField name="kind">
               {(field) => (
                 <field.SegmentedField
-                  label={t("punishments.columns.kind")}
+                  label={t("fields.type")}
                   options={PUNISHMENT_KINDS.map((value) => ({
                     value,
                     label: t(`punishments.kind.${value}`),
@@ -63,7 +63,7 @@ export const TemplateFields = withFieldGroup({
           </div>
         </Card>
         {kind === "KICK" ? null : (
-          <Card title={t("moderation.templates.steps")}>
+          <Card title={t("fields.length")}>
             <div className="flex flex-col gap-3">
               <p className="text-small text-text-3">
                 {t("moderation.templates.stepsHint")}

@@ -12,7 +12,7 @@ export function LoadFailed({ failure }: { failure: TableFailure }) {
       action={
         failure.retry === undefined ? undefined : (
           <Button size="sm" icon={RotateCw} onClick={failure.retry}>
-            {t("errors.retry")}
+            {t("actions.retry")}
           </Button>
         )
       }

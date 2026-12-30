@@ -11,7 +11,7 @@ export function MaintenanceButton({ maintenance }: { maintenance: boolean }) {
   const [asking, setAsking] = useState(false);
   const send = useSend(useSetNetworkMaintenance(), {
     done: (_, enabled) =>
-      t(enabled ? "overview.maintenanceStarted" : "overview.maintenanceEnded"),
+      t(enabled ? "network.maintenance.started" : "network.maintenance.ended"),
   });
   return (
     <>
@@ -21,15 +21,15 @@ export function MaintenanceButton({ maintenance }: { maintenance: boolean }) {
         onClick={() => (maintenance ? send(false) : setAsking(true))}
       >
         {t(
-          maintenance ? "overview.endMaintenance" : "overview.startMaintenance",
+          maintenance ? "network.maintenance.end" : "network.maintenance.start",
         )}
       </Button>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title={t("overview.maintenanceTitle")}
-        description={t("overview.maintenanceDescription")}
-        confirmLabel={t("overview.startMaintenance")}
+        title={t("network.maintenance.title")}
+        description={t("network.maintenance.description")}
+        confirmLabel={t("network.maintenance.start")}
         danger
         onConfirm={() => send(true)}
       />

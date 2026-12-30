@@ -61,7 +61,7 @@ export function RankLookCard({ display }: { display: RankDisplayView }) {
                   lines={[[...prefix, ...name, ...suffix, ...message]]}
                 />
               </PreviewFrame>
-              <PreviewFrame label={t("permissions.look.tablist")}>
+              <PreviewFrame label={t("fields.tablist")}>
                 <TablistPreview
                   header={[
                     { text: "OgWars Network", color: minecraftColours.gold },

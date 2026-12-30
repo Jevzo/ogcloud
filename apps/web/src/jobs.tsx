@@ -80,7 +80,7 @@ export function useJobStarted(): (message: string) => ToastOptions {
       ? {
           message,
           action: {
-            label: t("jobs.show"),
+            label: t("actions.show"),
             onPress: () =>
               void navigate({ to: "/activity", search: { section: "jobs" } }),
           },

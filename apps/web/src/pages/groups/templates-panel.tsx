@@ -179,7 +179,7 @@ export function TemplatesPanel({
     () =>
       columns.columns([
         columns.accessor("createdAt", {
-          header: () => t("templates.columns.created"),
+          header: () => t("fields.created"),
           cell: (cell) => (
             <span className="flex items-center gap-2">
               <Ago at={cell.getValue()} className="font-label" />
@@ -202,11 +202,11 @@ export function TemplatesPanel({
         actorColumn(
           columns,
           "createdBy",
-          t("templates.columns.by"),
+          t("fields.by"),
           (version) => version.createdBy,
         ),
         columns.accessor("sizeBytes", {
-          header: () => t("templates.columns.size"),
+          header: () => t("fields.size"),
           meta: { numeric: true },
           cell: (cell) => (
             <span className="text-text-2">{format.bytes(cell.getValue())}</span>

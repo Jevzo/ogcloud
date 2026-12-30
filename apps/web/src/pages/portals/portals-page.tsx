@@ -51,11 +51,11 @@ export function PortalsPage() {
           ),
         }),
         columns.accessor("groupId", {
-          header: () => t("portals.columns.group"),
+          header: () => t("fields.group"),
           cell: (cell) => <GroupLink id={cell.getValue()} />,
         }),
         columns.accessor("settings.targetGroupId", {
-          header: () => t("portals.columns.target"),
+          header: () => t("fields.leadsTo"),
           cell: (cell) => (
             <LeadsTo
               groupId={cell.getValue()}
@@ -64,7 +64,7 @@ export function PortalsPage() {
           ),
         }),
         columns.accessor("place", {
-          header: () => t("portals.columns.location"),
+          header: () => t("fields.where"),
           enableSorting: false,
           cell: (cell) => (
             <Mono className="text-text-2">{placeOf(cell.getValue())}</Mono>
@@ -108,16 +108,16 @@ export function PortalsPage() {
           picture: <PortalPreview place={portal.place} />,
           facts: (
             <>
-              <DetailRow label={t("portals.columns.group")}>
+              <DetailRow label={t("fields.group")}>
                 <GroupLink id={portal.groupId} />
               </DetailRow>
-              <DetailRow label={t("portals.columns.target")}>
+              <DetailRow label={t("fields.leadsTo")}>
                 <LeadsTo
                   groupId={portal.settings.targetGroupId}
                   strategy={portal.settings.routingStrategy}
                 />
               </DetailRow>
-              <DetailRow label={t("portals.columns.location")}>
+              <DetailRow label={t("fields.where")}>
                 <Mono>{placeOf(portal.place)}</Mono>
               </DetailRow>
               <DetailRow label={t("portals.columns.blocks")}>

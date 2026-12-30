@@ -46,7 +46,7 @@ export function ChatRulesTab({ createButton, canConfigure }: SettingsTabProps) {
           ),
         }),
         columns.accessor("settings.enabled", {
-          header: () => t("chatRules.columns.state"),
+          header: () => t("fields.state"),
           cell: (cell) => <RuleStateBadge enabled={cell.getValue()} />,
         }),
         columns.accessor("settings.kind", {

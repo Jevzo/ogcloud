@@ -7,5 +7,5 @@ export function PlayerSearch(filter: {
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation("web");
-  return <SearchFilter label={t("players.search")} {...filter} />;
+  return <SearchFilter label={t("fields.byName")} {...filter} />;
 }

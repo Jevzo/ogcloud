@@ -93,7 +93,7 @@ export function PermissionPicker({
         {...control}
         // Only a refused form moves here, to show what is missing.
         tabIndex={-1}
-        aria-label={t("access.title")}
+        aria-label={t("fields.permissions")}
         className="m-0 flex min-w-0 flex-col border-0 p-0"
       >
         {(canRead
@@ -189,7 +189,7 @@ function MissingRight({
 export function PermissionsCard(props: PermissionPickerProps) {
   const { t } = useTranslation("web");
   return (
-    <Card title={t("access.title")}>
+    <Card title={t("fields.permissions")}>
       <PermissionPicker {...props} />
     </Card>
   );

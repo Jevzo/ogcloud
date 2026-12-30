@@ -82,7 +82,7 @@ function Setup() {
             loading={status.isFetching}
             onClick={() => void status.refetch()}
           >
-            {t("errors.retry")}
+            {t("actions.retry")}
           </Button>
         </StepActions>
       </SetupFrame>
@@ -185,7 +185,7 @@ function TokenStep({
       </CheckedField>
       <StepActions>
         <Button type="submit" kind="primary" icon={KeyRound}>
-          {t("setup.next")}
+          {t("actions.continue")}
         </Button>
       </StepActions>
     </CheckedForm>
@@ -258,7 +258,7 @@ function OwnerStep({
             />
           )}
         </CheckedField>
-        <CheckedField name="email" label={t("users.form.email")}>
+        <CheckedField name="email" label={t("fields.email")}>
           {(control) => (
             <Input
               {...control}

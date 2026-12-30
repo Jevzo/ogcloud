@@ -48,11 +48,7 @@ export function KickPlayersDialog({
       }}
       kind="danger"
     >
-      <CheckedField
-        name="message"
-        label={t("servers.kick.message")}
-        error={problem}
-      >
+      <CheckedField name="message" label={t("fields.message")} error={problem}>
         {(control) => (
           <TagTextField
             {...control}

@@ -46,7 +46,7 @@ export function ScalingTab() {
         agoColumn(
           columns,
           "occurredAt",
-          t("activity.audit.when"),
+          t("fields.when"),
           (entry) => entry.occurredAt,
         ),
         columns.accessor("action", {
@@ -56,7 +56,7 @@ export function ScalingTab() {
         ...(canReadServers
           ? [
               columns.accessor("serverId", {
-                header: () => t("servers.columns.server"),
+                header: () => t("fields.server"),
                 cell: (cell) => {
                   const id = cell.getValue();
                   return id == null ? <Unknown /> : <ServerMention id={id} />;
@@ -65,7 +65,7 @@ export function ScalingTab() {
             ]
           : []),
         columns.accessor("groupId", {
-          header: () => t("groups.columns.group"),
+          header: () => t("fields.group"),
           meta: { text: "short" },
           cell: (cell) => <GroupLink id={cell.getValue()} />,
         }),
@@ -73,7 +73,7 @@ export function ScalingTab() {
           header: () => t("activity.scaling.reason"),
           cell: (cell) => (
             <span className="text-text-2">
-              {t(`overview.scaling.reasons.${cell.getValue()}`)}
+              {t(`activity.scaling.reasons.${cell.getValue()}`)}
             </span>
           ),
         }),
@@ -99,7 +99,7 @@ export function ScalingTab() {
             <EmptyState
               icon={TrendingUp}
               title={t(
-                active ? "activity.scaling.noMatch" : "overview.scaling.empty",
+                active ? "activity.scaling.noMatch" : "activity.scaling.empty",
               )}
               description={t("activity.scaling.emptyDescription")}
             />

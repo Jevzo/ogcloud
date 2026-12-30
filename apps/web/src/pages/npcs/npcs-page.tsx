@@ -59,11 +59,11 @@ export function NpcsPage() {
           ),
         }),
         columns.accessor("settings.groupId", {
-          header: () => t("npcs.columns.group"),
+          header: () => t("fields.group"),
           cell: (cell) => <GroupLink id={cell.getValue()} />,
         }),
         columns.accessor("settings.location", {
-          header: () => t("npcs.columns.location"),
+          header: () => t("fields.where"),
           enableSorting: false,
           cell: (cell) => (
             <Mono className="text-text-2">{placeOf(cell.getValue())}</Mono>
@@ -124,10 +124,10 @@ export function NpcsPage() {
               <DetailRow label={t("npcs.columns.title")}>
                 <NpcTitleChip title={npc.settings.title} name={nameOf(npc)} />
               </DetailRow>
-              <DetailRow label={t("npcs.columns.group")}>
+              <DetailRow label={t("fields.group")}>
                 <GroupLink id={npc.settings.groupId} />
               </DetailRow>
-              <DetailRow label={t("npcs.columns.location")}>
+              <DetailRow label={t("fields.where")}>
                 <Mono>{placeOf(npc.settings.location)}</Mono>
               </DetailRow>
               <DetailRow label={t("npcs.columns.click")}>

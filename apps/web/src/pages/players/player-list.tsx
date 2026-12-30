@@ -107,14 +107,14 @@ export function SessionRows({ session }: { session: SessionView }) {
     <>
       {canSeeServers ? (
         <>
-          <DetailRow label={t("players.columns.server")}>
+          <DetailRow label={t("fields.server")}>
             {session.serverId == null ? (
               <Unknown />
             ) : (
               <ServerMention id={session.serverId} />
             )}
           </DetailRow>
-          <DetailRow label={t("players.columns.proxy")}>
+          <DetailRow label={t("fields.proxy")}>
             <ServerMention id={session.proxyId} />
           </DetailRow>
         </>

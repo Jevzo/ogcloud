@@ -126,7 +126,7 @@ export function LoginsCard() {
             >
               {login.current ? null : (
                 <Button size="sm" onClick={() => signOut(login)}>
-                  {t("account.logins.signOut")}
+                  {t("actions.signOut")}
                 </Button>
               )}
             </ItemRow>

@@ -45,7 +45,7 @@ export function AccountMenu({ me }: AccountMenuProps) {
             onSelect: () => void navigate({ to: "/account" }),
           },
           {
-            label: t("shell.signOut"),
+            label: t("actions.signOut"),
             icon: LogOut,
             onSelect: () => void signOut(),
           },

@@ -74,7 +74,7 @@ export function ServersPage() {
   const serverColumns = useMemo(() => {
     return columns.columns([
       columns.accessor("displayName", {
-        header: () => t("servers.columns.server"),
+        header: () => t("fields.server"),
         cell: (cell) => (
           <ServerLink own id={cell.row.original.id}>
             {cell.getValue()}
@@ -82,16 +82,16 @@ export function ServersPage() {
         ),
       }),
       columns.accessor("state", {
-        header: () => t("servers.columns.state"),
+        header: () => t("fields.state"),
         cell: (cell) => <ServerStateBadge state={cell.getValue()} />,
       }),
       columns.accessor("groupId", {
-        header: () => t("servers.columns.group"),
+        header: () => t("fields.group"),
         meta: { text: "short" },
         cell: (cell) => <GroupLink id={cell.getValue()} />,
       }),
       columns.accessor("players", {
-        header: () => t("servers.columns.players"),
+        header: () => t("fields.players"),
         meta: { numeric: true },
         cell: (cell) => (
           <Load value={cell.getValue()} max={cell.row.original.maxPlayers} />
@@ -118,7 +118,7 @@ export function ServersPage() {
         },
       }),
       columns.accessor("startedAt", {
-        header: () => t("servers.columns.started"),
+        header: () => t("fields.started"),
         cell: (cell) => <Ago at={cell.getValue()} />,
       }),
     ]);
@@ -147,7 +147,7 @@ export function ServersPage() {
       />
       <FilterBar onClear={active ? clear : undefined}>
         <Segmented
-          label={t("servers.filters.phase")}
+          label={t("fields.state")}
           options={(Object.keys(PHASES) as Phase[]).map((value) => ({
             value,
             label: t(`servers.filters.${value}`),

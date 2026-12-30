@@ -93,18 +93,18 @@ export function UsersPage() {
           ),
         }),
         columns.accessor("enabled", {
-          header: () => t("users.columns.state"),
+          header: () => t("fields.state"),
           cell: (cell) => <UserStatusBadge enabled={cell.getValue()} />,
         }),
         columns.accessor("email", {
-          header: () => t("users.columns.email"),
+          header: () => t("fields.email"),
           meta: { text: "short" },
           cell: (cell) => (
             <span className="text-text-2">{cell.getValue()}</span>
           ),
         }),
         columns.accessor("roleName", {
-          header: () => t("users.columns.role"),
+          header: () => t("fields.role"),
           meta: { text: "short" },
         }),
         columns.accessor((user) => user.linkedPlayerName ?? "", {
@@ -121,7 +121,7 @@ export function UsersPage() {
         agoColumn(
           columns,
           "createdAt",
-          t("users.columns.created"),
+          t("fields.created"),
           (user) => user.createdAt,
         ),
       ]),
@@ -140,7 +140,7 @@ export function UsersPage() {
       <SignInRulesCard />
       <FilterBar onClear={active ? clear : undefined}>
         <Segmented
-          label={t("users.columns.state")}
+          label={t("fields.state")}
           options={STATES.map((value) => ({
             value,
             label:
@@ -153,7 +153,7 @@ export function UsersPage() {
         />
         <Select
           className="w-40"
-          aria-label={t("users.columns.role")}
+          aria-label={t("fields.role")}
           options={[
             { value: ALL_ROLES, label: t("users.filters.allRoles") },
             ...rolesOf(users),
@@ -194,14 +194,10 @@ export function UsersPage() {
           badges: <UserBadges user={user} />,
           facts: (
             <>
-              <DetailRow label={t("users.columns.email")}>
-                {user.email}
-              </DetailRow>
-              <DetailRow label={t("users.columns.role")}>
-                {user.roleName}
-              </DetailRow>
+              <DetailRow label={t("fields.email")}>{user.email}</DetailRow>
+              <DetailRow label={t("fields.role")}>{user.roleName}</DetailRow>
               <UserPresence user={user} />
-              <DetailRow label={t("users.columns.created")}>
+              <DetailRow label={t("fields.created")}>
                 <Ago at={user.createdAt} className="" />
               </DetailRow>
             </>
@@ -256,7 +252,7 @@ function CreateUserDialog({
       submitLabel={t("users.create.title")}
       problems={{
         ...accountProblems({ username, email }, t),
-        role: roleId === undefined ? t("forms.choose") : undefined,
+        role: roleId === undefined ? t("actions.choose") : undefined,
         password: passwordProblem(password, t),
       }}
       onSubmit={() =>
@@ -282,7 +278,7 @@ function CreateUserDialog({
           />
         )}
       </CheckedField>
-      <CheckedField name="email" label={t("users.form.email")}>
+      <CheckedField name="email" label={t("fields.email")}>
         {(control) => (
           <Input
             {...control}
@@ -293,7 +289,7 @@ function CreateUserDialog({
           />
         )}
       </CheckedField>
-      <CheckedField name="role" label={t("users.form.role")}>
+      <CheckedField name="role" label={t("fields.role")}>
         {(control) => (
           <Select
             {...control}

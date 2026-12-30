@@ -92,16 +92,16 @@ export function ServerPage() {
                         {t(`servers.game.${view.gameState}`)}
                       </DetailRow>
                     )}
-                    <DetailRow label={t("servers.columns.started")}>
+                    <DetailRow label={t("fields.started")}>
                       <Ago at={view.startedAt} className="" />
                     </DetailRow>
                     <DetailRow label={t("servers.columns.heartbeat")}>
                       <Ago at={view.lastHeartbeatAt} className="" />
                     </DetailRow>
-                    <DetailRow label={t("servers.columns.group")}>
+                    <DetailRow label={t("fields.group")}>
                       <GroupLink id={view.groupId} />
                     </DetailRow>
-                    <DetailRow label={t("servers.detail.profile")}>
+                    <DetailRow label={t("fields.runtime")}>
                       {view.runtime}
                     </DetailRow>
                   </Details>
@@ -117,7 +117,7 @@ export function ServerPage() {
             {/* As many columns as the server has tiles. */}
             <div className="grid auto-cols-fr grid-flow-col gap-6">
               <KpiTile
-                label={t("servers.columns.players")}
+                label={t("fields.players")}
                 value={view.players}
                 format={format.number}
                 caption={t("groups.limit", {

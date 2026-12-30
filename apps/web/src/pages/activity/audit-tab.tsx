@@ -121,7 +121,7 @@ export function AuditTab() {
         agoColumn(
           columns,
           "occurredAt",
-          t("activity.audit.when"),
+          t("fields.when"),
           (entry) => entry.occurredAt,
         ),
         actorColumn(
@@ -219,7 +219,7 @@ function AuditFacts({ entry }: { entry: AuditEntryView }) {
   const { t } = useTranslation("web");
   return (
     <>
-      <DetailRow label={t("activity.audit.when")}>
+      <DetailRow label={t("fields.when")}>
         <Ago at={entry.occurredAt} className="" />
       </DetailRow>
       <DetailRow label={t("activity.audit.actor")}>

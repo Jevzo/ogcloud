@@ -47,7 +47,7 @@ export function RolesPage() {
     () =>
       columns.columns([
         columns.accessor("name", {
-          header: () => t("roles.columns.name"),
+          header: () => t("fields.role"),
           meta: { text: "short" },
           cell: (cell) => (
             <Link
@@ -59,14 +59,14 @@ export function RolesPage() {
             </Link>
           ),
         }),
-        monoColumn(columns, "id", t("roles.columns.id"), (role) => role.id),
+        monoColumn(columns, "id", t("fields.id"), (role) => role.id),
         columns.accessor("builtIn", {
-          header: () => t("roles.columns.type"),
+          header: () => t("fields.type"),
           cell: ({ row }) => <RoleBadge role={row.original} />,
         }),
         columns.accessor((role) => role.permissions.length, {
           id: "permissions",
-          header: () => t("roles.columns.permissions"),
+          header: () => t("fields.permissions"),
           meta: { numeric: true },
         }),
       ]),
@@ -102,10 +102,10 @@ export function RolesPage() {
           badges: <RoleBadge role={role} />,
           facts: (
             <>
-              <DetailRow label={t("roles.columns.id")}>
+              <DetailRow label={t("fields.id")}>
                 <Mono>{role.id}</Mono>
               </DetailRow>
-              <DetailRow label={t("roles.columns.permissions")}>
+              <DetailRow label={t("fields.permissions")}>
                 <HeldRights permissions={role.permissions} />
               </DetailRow>
             </>
@@ -119,11 +119,11 @@ export function RolesPage() {
         description={t("roles.create.description")}
         submitLabel={t("roles.create.title")}
         name={{
-          label: t("roles.form.name"),
+          label: t("fields.name"),
           placeholder: t("roles.form.namePlaceholder"),
         }}
         id={{
-          label: t("roles.form.id"),
+          label: t("fields.id"),
           hint: t("roles.form.idHint"),
           placeholder: "support",
           schema: RoleCreateBody.shape.id,

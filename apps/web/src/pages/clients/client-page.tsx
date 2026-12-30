@@ -137,7 +137,7 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
       >
         <Card title={t("clients.form.basics")}>
           <form.AppField name="settings.name">
-            {(field) => <field.TextField label={t("clients.form.name")} />}
+            {(field) => <field.TextField label={t("fields.name")} />}
           </form.AppField>
         </Card>
         <form.Field name="settings.scopes">

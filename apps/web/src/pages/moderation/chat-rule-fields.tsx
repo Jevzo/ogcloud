@@ -157,7 +157,7 @@ export const ChatRuleFields = withFieldGroup({
             <group.AppField name="name" validators={filledIn(t)}>
               {(field) => (
                 <field.TextField
-                  label={t("chatRules.name")}
+                  label={t("fields.name")}
                   hint={t("chatRules.nameHint")}
                 />
               )}
@@ -293,7 +293,7 @@ export const ChatRuleFields = withFieldGroup({
                   {(field) => (
                     <field.SelectField
                       label={t("chatRules.punishment.template")}
-                      placeholder={t("chatRules.punishment.choose")}
+                      placeholder={t("actions.choose")}
                       hint={failure}
                       unlisted="…"
                       options={choices}
