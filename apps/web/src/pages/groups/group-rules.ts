@@ -2,7 +2,7 @@ import type { GroupSettings, RuntimeProfileView } from "@ogcloud/api-client";
 import type { StandardSchemaV1 } from "@tanstack/react-form";
 import type { TFunction } from "i18next";
 import type { z } from "zod";
-import { contractSchema } from "../../form.tsx";
+import { contractSchema, countChanges } from "../../form.tsx";
 import { memoryQuantity, quantityOf } from "../../quantity.ts";
 
 const PERCENT = 100;
@@ -87,4 +87,21 @@ export function withGroupRules<T extends { settings: GroupSettings }>(
       }
     }),
   );
+}
+
+/** Whether a change reaches only servers that start after it: all but scaling, the drain timeout and maintenance do. */
+export function waitsForNewServers(
+  before: GroupSettings,
+  after: GroupSettings,
+): boolean {
+  const onStart = ({
+    scaling,
+    drainTimeoutSeconds: _drained,
+    maintenance: _maintained,
+    ...started
+  }: GroupSettings) => ({
+    ...started,
+    playersPerServer: scaling.playersPerServer,
+  });
+  return countChanges(onStart(before), onStart(after)) > 0;
 }

@@ -23,9 +23,8 @@ import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { DetailRow, Mono, Unknown } from "../../details.tsx";
-import { GroupLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
-import { SearchFilter } from "../../list-page.tsx";
+import { ListPage, SearchFilter } from "../../list-page.tsx";
 import { Load, ServerCount } from "../../load.tsx";
 import { inFull } from "../../paged.ts";
 import { useCan } from "../../permissions.ts";
@@ -33,12 +32,14 @@ import {
   placeholderGroup,
   placeholderGroupOverview,
 } from "../../placeholders.ts";
-import { RecordTable } from "../../record-list.tsx";
+import { RecordList } from "../../record-list.tsx";
 import { useGroupActions } from "./group-actions.tsx";
 import {
+  DefaultGroupBadge,
   GROUP_STATUSES,
+  GroupName,
   type GroupStatus,
-  GroupStatusBadge,
+  GroupStatusBadges,
   statusOf,
 } from "./group-status.tsx";
 
@@ -109,7 +110,7 @@ export function GroupsPage() {
         columns.accessor("view.id", {
           header: () => t("groups.columns.group"),
           meta: { text: "short" },
-          cell: (cell) => <GroupLink own id={cell.getValue()} />,
+          cell: (cell) => <GroupName id={cell.getValue()} />,
         }),
         ...(canSeeLoad
           ? [
@@ -153,10 +154,7 @@ export function GroupsPage() {
           meta: { numeric: true },
           cell: (cell) => (
             <span className="text-text-2">
-              {t("groups.range", {
-                min: cell.getValue().minOnline,
-                max: cell.getValue().maxInstances,
-              })}
+              <Size view={cell.row.original.view} />
             </span>
           ),
         }),
@@ -175,7 +173,7 @@ export function GroupsPage() {
     </Button>
   ) : undefined;
   return (
-    <div className="flex flex-col gap-6">
+    <ListPage fills={removed.length === 0}>
       <PageHeader title={t("nav.groups")} actions={createButton} />
       <FilterBar onClear={active ? clear : undefined}>
         {canSeeLoad ? (
@@ -208,69 +206,67 @@ export function GroupsPage() {
           onChange={(next) => set("search", next)}
         />
       </FilterBar>
-      <Card flush>
-        <RecordTable
-          label={t("nav.groups")}
-          list={{
-            ...inFull(groups, shown),
-            pending: groups.isPending || overview.isLoading,
-          }}
-          columns={groupColumns}
-          getRowId={({ view }) => view.id}
-          placeholder={PLACEHOLDER_ROW}
-          empty={{
-            icon: Layers,
-            title: t("overview.groups.empty"),
-            description: t("overview.groups.emptyDescription"),
-            action: createButton,
-            narrowed:
-              rows.length > 0
-                ? {
-                    title: t("groups.filters.empty"),
-                    description: t("groups.filters.emptyDescription"),
-                    clear,
-                  }
-                : undefined,
-          }}
-          page={({ view }) => actions.pageOf(view)}
-          actions={({ view, live }) =>
-            actions.actionsFor(live ?? stateOf(view))
-          }
-          drawer={({ view, live }) => ({
-            title: view.id,
-            badges: live === undefined ? undefined : <Status live={live} />,
-            facts: (
-              <>
-                <DetailRow label={t("groups.columns.type")}>
-                  {t(`groups.type.${view.type}`)}
-                </DetailRow>
-                <DetailRow label={t("groups.columns.profile")}>
-                  {view.runtime}
-                </DetailRow>
-                {live === undefined ? null : (
-                  <>
-                    <DetailRow label={t("groups.columns.servers")}>
-                      <Servers live={live} />
-                    </DetailRow>
-                    <DetailRow label={t("groups.columns.players")}>
-                      <Players live={live} />
-                    </DetailRow>
-                  </>
-                )}
-                <DetailRow label={t("groups.columns.scaling")}>
-                  {t("groups.range", {
-                    min: view.settings.scaling.minOnline,
-                    max: view.settings.scaling.maxInstances,
-                  })}
-                </DetailRow>
-                <DetailRow label={t("groups.create.memory")}>
-                  <Mono>{view.settings.resources.memoryLimit}</Mono>
-                </DetailRow>
-              </>
-            ),
-          })}
-        />
-      </Card>
+      <RecordList
+        label={t("nav.groups")}
+        list={{
+          ...inFull(groups, shown),
+          pending: groups.isPending || overview.isLoading,
+        }}
+        columns={groupColumns}
+        getRowId={({ view }) => view.id}
+        placeholder={PLACEHOLDER_ROW}
+        empty={{
+          icon: Layers,
+          title: t("overview.groups.empty"),
+          description: t("overview.groups.emptyDescription"),
+          action: createButton,
+          narrowed:
+            rows.length > 0
+              ? {
+                  title: t("groups.filters.empty"),
+                  description: t("groups.filters.emptyDescription"),
+                  clear,
+                }
+              : undefined,
+        }}
+        page={({ view }) => actions.pageOf(view)}
+        actions={({ view, live }) => actions.actionsFor(live ?? stateOf(view))}
+        drawer={({ view, live }) => ({
+          title: view.id,
+          badges: (
+            <>
+              {live === undefined ? null : <Status live={live} />}
+              <DefaultGroupBadge id={view.id} />
+            </>
+          ),
+          facts: (
+            <>
+              <DetailRow label={t("groups.columns.type")}>
+                {t(`groups.type.${view.type}`)}
+              </DetailRow>
+              <DetailRow label={t("groups.columns.profile")}>
+                {view.runtime}
+              </DetailRow>
+              {live === undefined ? null : (
+                <>
+                  <DetailRow label={t("groups.columns.servers")}>
+                    <Servers live={live} />
+                  </DetailRow>
+                  <DetailRow label={t("groups.columns.players")}>
+                    <Players live={live} />
+                  </DetailRow>
+                </>
+              )}
+              <DetailRow label={t("groups.columns.scaling")}>
+                <Size view={view} />
+              </DetailRow>
+              <DetailRow label={t("groups.create.memory")}>
+                <Mono>{view.settings.resources.memoryLimit}</Mono>
+              </DetailRow>
+            </>
+          ),
+        })}
+      />
       {removed.length === 0 ? null : (
         <Card title={t("groups.deleted.title")}>
           <p className="mb-2 text-small text-text-3">
@@ -297,7 +293,7 @@ export function GroupsPage() {
                   <Button
                     size="sm"
                     icon={Undo2}
-                    onClick={() => actions.request("restore", group)}
+                    onClick={() => actions.restore(group.id)}
                   >
                     {t("groups.actions.restore")}
                   </Button>
@@ -308,7 +304,7 @@ export function GroupsPage() {
         </Card>
       )}
       {actions.dialogs}
-    </div>
+    </ListPage>
   );
 }
 
@@ -343,5 +339,13 @@ function Players({ live }: Live) {
 }
 
 function Status({ live }: Live) {
-  return live === undefined ? <Unknown /> : <GroupStatusBadge group={live} />;
+  return live === undefined ? <Unknown /> : <GroupStatusBadges group={live} />;
+}
+
+/** How many servers a group may have: a static one has its one, always or when somebody requests it. */
+function Size({ view: { type, settings } }: { view: GroupView }) {
+  const { t } = useTranslation("web");
+  const { minOnline: min, maxInstances: max } = settings.scaling;
+  if (type !== "STATIC") return t("groups.range", { min, max });
+  return t(min > 0 ? "groups.oneServer" : "groups.oneOnRequest");
 }

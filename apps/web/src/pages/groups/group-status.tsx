@@ -6,8 +6,12 @@ import {
   Construction,
   type LucideIcon,
   OctagonPause,
+  SaveOff,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { GroupLink } from "../../links.tsx";
+import { DefaultBadge } from "../permissions/rank-look.tsx";
+import { useDefaultGroupId } from "./group-ids.ts";
 
 /** A group's states, most urgent first. */
 export const GROUP_STATUSES = [
@@ -39,4 +43,34 @@ export function GroupStatusBadge({ group }: { group: GroupOverview }) {
   const { t } = useTranslation("web");
   const status = statusOf(group);
   return <Badge {...STATUS_LOOK[status]}>{t(`groups.status.${status}`)}</Badge>;
+}
+
+/** The state, and beside it that the last server stopped without saving, which nothing else in a list would tell. */
+export function GroupStatusBadges({ group }: { group: GroupOverview }) {
+  const { t } = useTranslation("web");
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <GroupStatusBadge group={group} />
+      {group.saveFailed ? (
+        <Badge tone="warning" icon={SaveOff}>
+          {t("groups.status.unsaved")}
+        </Badge>
+      ) : null}
+    </span>
+  );
+}
+
+/** Marks the group where players land, whose maintenance keeps everybody off the network. */
+export function DefaultGroupBadge({ id }: { id: string }) {
+  return useDefaultGroupId() === id ? <DefaultBadge /> : null;
+}
+
+/** A group in its list's first column. */
+export function GroupName({ id }: { id: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      <GroupLink own id={id} />
+      <DefaultGroupBadge id={id} />
+    </span>
+  );
 }

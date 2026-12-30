@@ -1,5 +1,9 @@
 import type { GroupViewType } from "@ogcloud/api-client";
-import { useGroupList, useOverviewGet } from "@ogcloud/api-client/react";
+import {
+  useGroupList,
+  useNetworkGet,
+  useOverviewGet,
+} from "@ogcloud/api-client/react";
 import type { SelectOption } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
 import { useCan } from "../../permissions.ts";
@@ -24,6 +28,14 @@ export function useBackendGroupIds(): string[] {
   return useGroupTypes()
     .filter((group) => group.type !== "PROXY")
     .map((group) => group.id);
+}
+
+/** The group where players land; nothing for a role that may not read the network. */
+export function useDefaultGroupId(): string | undefined {
+  const network = useNetworkGet({
+    query: { enabled: useCan("network:read") },
+  });
+  return network.data?.data.settings.defaultGroupId;
 }
 
 interface GroupChoice {

@@ -1,4 +1,5 @@
-import { ConfirmDialog, Field, Input, useOnOpen } from "@ogcloud/ui";
+import { ConfirmDialog, Field, Input, Note, useOnOpen } from "@ogcloud/ui";
+import { Construction } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,12 +12,20 @@ interface RollDialogProps
     ComponentProps<typeof ConfirmDialog>,
     "children" | "disabled" | "onConfirm"
   > {
+  /** Set for a restart while maintenance, which it needs, is off: it starts first, and this says what that does. */
+  maintenance?: string | undefined;
   /** Answers false to keep the dialog open, as ConfirmDialog's. */
   onConfirm: (batchSize: number) => Promise<boolean>;
 }
 
 /** Confirms a job that replaces servers batch by batch, and asks how many go at a time. */
-export function RollDialog({ open, onConfirm, ...dialog }: RollDialogProps) {
+export function RollDialog({
+  open,
+  confirmLabel,
+  maintenance,
+  onConfirm,
+  ...dialog
+}: RollDialogProps) {
   const { t } = useTranslation("web");
   const [batch, setBatch] = useState(USUAL_BATCH);
   useOnOpen(open, () => setBatch(USUAL_BATCH));
@@ -26,9 +35,20 @@ export function RollDialog({ open, onConfirm, ...dialog }: RollDialogProps) {
     <ConfirmDialog
       {...dialog}
       open={open}
+      confirmLabel={
+        maintenance === undefined ? confirmLabel : t("roll.maintenance.submit")
+      }
       disabled={batchSize < 1}
       onConfirm={() => onConfirm(batchSize)}
     >
+      {maintenance === undefined ? null : (
+        <Note tone="warning" icon={Construction}>
+          <div className="font-label">{t("roll.maintenance.title")}</div>
+          <div className="text-small text-text-2">
+            {maintenance} {t("roll.maintenance.stays")}
+          </div>
+        </Note>
+      )}
       <Field
         label={t("roll.batch")}
         hint={t("roll.batchHint")}

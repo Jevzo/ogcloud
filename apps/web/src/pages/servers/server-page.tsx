@@ -25,7 +25,7 @@ import { LIVE_REFRESH_MS } from "../../timing.ts";
 import { usePlayerActions } from "../players/player-actions.tsx";
 import { OnlineTable } from "../players/players-page.tsx";
 import { SERVER_ACTION_ICONS, useServerActions } from "./server-actions.tsx";
-import { ServerStateBadge } from "./server-state.tsx";
+import { ServerStateBadge, StateSince } from "./server-state.tsx";
 import { VitalsTiles } from "./server-vitals.tsx";
 
 // Its everyday actions are buttons; the others stand in the menu before them.
@@ -84,12 +84,9 @@ export function ServerPage() {
           <PageColumns
             aside={
               <>
-                {/* The title's badge names the state; this card says since when and the rest. */}
-                <Card title={t("servers.detail.status")}>
+                <Card title={t("servers.detail.facts")}>
                   <Details>
-                    <DetailRow label={t("servers.detail.since")}>
-                      <Ago at={view.stateSince} className="" />
-                    </DetailRow>
+                    <StateSince server={view} />
                     {view.gameState == null ? null : (
                       <DetailRow label={t("servers.columns.game")}>
                         {t(`servers.game.${view.gameState}`)}

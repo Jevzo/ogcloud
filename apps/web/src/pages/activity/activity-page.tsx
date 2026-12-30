@@ -6,6 +6,7 @@ import { useAlerts } from "../../alerts.ts";
 import { filtersIn } from "../../list-filters.ts";
 import { ListPage } from "../../list-page.tsx";
 import { ACTIVITY_SECTIONS, type ActivitySection } from "../../navigation.ts";
+import { useCan } from "../../permissions.ts";
 import { useProblems } from "../../problems.ts";
 import { GROUP_ONLY } from "../groups/group-filter.tsx";
 import { AlertsTab } from "./alerts-tab.tsx";
@@ -29,10 +30,13 @@ const route = getRouteApi("/app/activity");
 export function ActivityPage() {
   const { t } = useTranslation("web");
   const waiting = useAlerts().unseen + useProblems().length;
+  // Alerts and problems come only to those who may see the overview; to others "No alerts" would read as an all-clear.
+  const seesAlerts = useCan("overview:read");
   const navigate = route.useNavigate();
   // What a visit without a tab in its address opens on; alerts that come later move nobody off what they read.
   const [first] = useState<ActivitySection>(waiting > 0 ? "alerts" : "audit");
-  const section = route.useSearch().section ?? first;
+  const asked = route.useSearch().section ?? first;
+  const section = asked === "alerts" && !seesAlerts ? "audit" : asked;
   // The address holds the tab, so a reload stays on it; replaced, so tabs add no history entries.
   const show = (next: ActivitySection) =>
     void navigate({
@@ -62,14 +66,18 @@ export function ActivityPage() {
             label: t("activity.tabs.jobs"),
             content: <JobsTab />,
           },
-          {
-            value: "alerts",
-            label:
-              waiting > 0
-                ? t("activity.tabs.alertsWaiting", { count: waiting })
-                : t("activity.tabs.alerts"),
-            content: <AlertsTab />,
-          },
+          ...(seesAlerts
+            ? [
+                {
+                  value: "alerts" as const,
+                  label:
+                    waiting > 0
+                      ? t("activity.tabs.alertsWaiting", { count: waiting })
+                      : t("activity.tabs.alerts"),
+                  content: <AlertsTab />,
+                },
+              ]
+            : []),
         ]}
       />
     </ListPage>

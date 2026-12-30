@@ -1,3 +1,4 @@
+import type { ToastTone } from "@ogcloud/ui";
 import type { TFunction } from "i18next";
 import {
   createContext,
@@ -32,6 +33,17 @@ export const AlertsContext = createContext<Alerts>({
 
 const CRASH_LOOP_PAUSED = "group.crash-loop-paused";
 const SAVE_FAILED = "group.save-failed";
+
+/** How urgent an alert looks, in its toast and on Activity. */
+export const ALERT_TONES: Record<Alert["severity"], ToastTone> = {
+  INFO: "info",
+  WARNING: "warning",
+  CRITICAL: "danger",
+};
+
+/** The group an alert is about, or none for a kind this dashboard does not know. */
+export const alertGroup = ({ kind, subjectId }: Alert): string | undefined =>
+  kind === CRASH_LOOP_PAUSED || kind === SAVE_FAILED ? subjectId : undefined;
 
 /** What an alert says, in the catalog's words where its kind has some. */
 export function alertMessage(t: TFunction<"web">, alert: Alert): string {

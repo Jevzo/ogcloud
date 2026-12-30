@@ -65,7 +65,10 @@ export function ServersPage() {
     (server) =>
       (states.length === 0 || states.includes(server.state)) &&
       (group === ALL_GROUPS || server.groupId === group) &&
-      (query === "" || server.displayName.includes(query)),
+      // Logs name a server by its id.
+      (query === "" ||
+        server.displayName.includes(query) ||
+        server.id.includes(query)),
   );
 
   const serverColumns = useMemo(() => {

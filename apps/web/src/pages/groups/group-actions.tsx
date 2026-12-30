@@ -1,4 +1,4 @@
-import type { GroupViewType } from "@ogcloud/api-client";
+import type { GroupOverview } from "@ogcloud/api-client";
 import {
   getGroupDeletedQueryKey,
   getGroupListQueryKey,
@@ -18,9 +18,11 @@ import {
 } from "@ogcloud/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  CirclePlay,
   Construction,
   type LucideIcon,
   Play,
+  Plus,
   RotateCw,
   Trash2,
 } from "lucide-react";
@@ -33,26 +35,22 @@ import { useCan, useCanOpen } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import type { RecordPage } from "../../record-drawer.tsx";
 import { RollDialog } from "../../roll-dialog.tsx";
+import { RequestServerDialog } from "../servers/request-server-dialog.tsx";
 import { useMaintenanceEffect } from "./maintenance-effect.ts";
 
-interface GroupRef {
-  id: string;
-  type: GroupViewType;
-}
-
-/** What the actions need to know about a group, from the overview or the groups list. */
-export interface GroupState extends GroupRef {
-  maintenance: boolean;
-  crashLoopPaused: boolean;
-}
+/** What the actions need to know about a group. */
+export type GroupState = Pick<
+  GroupOverview,
+  "id" | "type" | "maintenance" | "crashLoopPaused"
+>;
 
 export type GroupAction =
   | "startMaintenance"
   | "endMaintenance"
+  | "requestServer"
   | "restart"
   | "resume"
-  | "delete"
-  | "restore";
+  | "delete";
 
 function useGroupMutations() {
   const setMaintenance = useGroupSetMaintenanceHook();
@@ -94,23 +92,27 @@ function useGroupMutations() {
 }
 
 /**
- * A group's actions with the confirmations they need (D-0210): maintenance asks first, a restart needs maintenance
- * (as the API requires), and a delete can be undone, since deleted groups stay restorable for a while (D-0043). The
- * overview, the groups list and a group's page share them.
+ * A group's actions with the confirmations they need (D-0210): maintenance asks first, a restart starts it where it is
+ * off, since the API restarts only a group in maintenance, and a delete can be undone, since deleted groups stay
+ * restorable for a while (D-0043). The overview, the groups list and a group's page share them.
  */
 export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   /** Its page, for those who may open it. */
-  pageOf: (group: GroupRef) => RecordPage | undefined;
+  pageOf: (group: Pick<GroupState, "id">) => RecordPage | undefined;
   actionsFor: (group: GroupState) => MenuGroup[];
-  request: (action: GroupAction, group: GroupRef) => ReturnType<Press>;
+  request: (action: GroupAction, group: GroupState) => ReturnType<Press>;
+  /** Brings a deleted group back. */
+  restore: (id: string) => Promise<boolean>;
   canWrite: boolean;
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
   const canWrite = useCan("groups:write");
+  const canRequest = useCan("servers:command");
   const canOpen = useCanOpen("/groups");
   const mutations = useGroupMutations();
   const jobStarted = useJobStarted();
+  const effectOf = useMaintenanceEffect();
   const endMaintenance = useSend(
     (id: string) => mutations.maintenance.mutateAsync({ id, on: false }),
     { done: (_, id) => t("groups.actions.maintenanceEnded", { id }) },
@@ -125,9 +127,18 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   const restore = useSend(mutations.restore.mutateAsync, {
     done: (_, id) => t("groups.actions.restored", { id }),
   });
-  const restart = useSend(mutations.restart.mutateAsync, {
-    done: (_, { id }) => jobStarted(t("groups.actions.restarting", { id })),
-  });
+  const restart = useSend(
+    async ({ group, batchSize }: { group: GroupState; batchSize: number }) => {
+      const { id } = group;
+      if (!group.maintenance)
+        await mutations.maintenance.mutateAsync({ id, on: true });
+      return mutations.restart.mutateAsync({ id, batchSize });
+    },
+    {
+      done: (_, { group: { id } }) =>
+        jobStarted(t("groups.actions.restarting", { id })),
+    },
+  );
   const remove = useSend(mutations.remove.mutateAsync, {
     done: (_, id) => ({
       message: t("groups.actions.deleted", { id }),
@@ -138,29 +149,27 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
     }),
     onDone: () => options.onDeleted?.(),
   });
-  const confirming = usePendingAction<
-    "startMaintenance" | "restart" | "delete",
-    GroupRef
+  const pending = usePendingAction<
+    Exclude<GroupAction, "endMaintenance" | "resume">,
+    GroupState
   >();
-  const effect = useMaintenanceEffect(
-    confirming.isOpen("startMaintenance") ? confirming.target : undefined,
-  );
 
-  const request = (action: GroupAction, group: GroupRef): ReturnType<Press> => {
+  const request = (
+    action: GroupAction,
+    group: GroupState,
+  ): ReturnType<Press> => {
     switch (action) {
       case "endMaintenance":
         return endMaintenance(group.id);
       case "resume":
         return resume(group.id);
-      case "restore":
-        return restore(group.id);
       default:
-        confirming.open(action, group);
+        pending.open(action, group);
     }
   };
   const item = (
     action: GroupAction,
-    group: GroupRef,
+    group: GroupState,
     icon: LucideIcon,
     look: { danger?: boolean; inline?: boolean } = {},
   ): MenuItem => ({
@@ -169,55 +178,86 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
     ...look,
     onSelect: () => request(action, group),
   });
+  // Their players have nowhere else to go, so starting maintenance throws them off the network.
+  const disconnects = (group: GroupState) =>
+    !group.maintenance && ["proxy", "default"].includes(effectOf(group));
 
-  const pageOf = ({ id }: GroupRef): RecordPage | undefined =>
+  const pageOf = ({ id }: Pick<GroupState, "id">): RecordPage | undefined =>
     canOpen ? { to: "/groups/$groupId", params: { groupId: id } } : undefined;
-  const actionsFor = (group: GroupState): MenuGroup[] => [
-    ...(canWrite
-      ? [
-          [
+  const actionsFor = (group: GroupState): MenuGroup[] => {
+    const danger = disconnects(group);
+    const items = [
+      ...(canWrite && group.crashLoopPaused
+        ? [item("resume", group, CirclePlay, { inline: true })]
+        : []),
+      ...(canRequest
+        ? [item("requestServer", group, Plus, { inline: true })]
+        : []),
+      ...(canWrite
+        ? [
             group.maintenance
               ? item("endMaintenance", group, Play, { inline: true })
-              : item("startMaintenance", group, Construction, { inline: true }),
-            ...(group.maintenance ? [item("restart", group, RotateCw)] : []),
-            ...(group.crashLoopPaused ? [item("resume", group, Play)] : []),
-          ],
-          [item("delete", group, Trash2, { danger: true })],
-        ]
-      : []),
-  ];
+              : item("startMaintenance", group, Construction, {
+                  inline: true,
+                  danger,
+                }),
+            item("restart", group, RotateCw, { danger }),
+            // The API keeps the group where players land.
+            ...(effectOf(group) === "default"
+              ? []
+              : [item("delete", group, Trash2, { danger: true })]),
+          ]
+        : []),
+    ];
+    return [
+      items.filter((entry) => entry.danger !== true),
+      items.filter((entry) => entry.danger === true),
+    ];
+  };
 
-  const id = confirming.target?.id ?? "";
-  const dialogs = (
-    <>
-      <ConfirmDialog
-        open={confirming.isOpen("startMaintenance")}
-        onOpenChange={confirming.onOpenChange}
-        title={t("groups.confirm.maintenanceTitle", { id })}
-        description={t(`groups.confirm.maintenanceDescription.${effect}`, {
-          id,
-        })}
-        confirmLabel={t("groups.actions.startMaintenance")}
-        onConfirm={() => startMaintenance(id)}
-      />
-      <RollDialog
-        open={confirming.isOpen("restart")}
-        onOpenChange={confirming.onOpenChange}
-        title={t("groups.confirm.restartTitle", { id })}
-        description={t("groups.confirm.restartDescription", { id })}
-        confirmLabel={t("groups.actions.restart")}
-        onConfirm={(batchSize) => restart({ id, batchSize })}
-      />
-      <ConfirmDialog
-        open={confirming.isOpen("delete")}
-        onOpenChange={confirming.onOpenChange}
-        title={t("groups.confirm.deleteTitle", { id })}
-        description={t("groups.confirm.deleteDescription")}
-        confirmLabel={t("groups.actions.delete")}
-        danger
-        onConfirm={() => remove(id)}
-      />
-    </>
+  const target = pending.target;
+  const id = target?.id ?? "";
+  const consequences = t(
+    `groups.confirm.maintenanceDescription.${effectOf(target)}`,
+    { id },
   );
-  return { pageOf, actionsFor, request, canWrite, dialogs };
+  const dialogs =
+    target === undefined ? null : (
+      <>
+        <ConfirmDialog
+          open={pending.isOpen("startMaintenance")}
+          onOpenChange={pending.onOpenChange}
+          title={t("groups.confirm.maintenanceTitle", { id })}
+          description={consequences}
+          confirmLabel={t("groups.actions.startMaintenance")}
+          danger={disconnects(target)}
+          onConfirm={() => startMaintenance(id)}
+        />
+        <RollDialog
+          open={pending.isOpen("restart")}
+          onOpenChange={pending.onOpenChange}
+          title={t("groups.confirm.restartTitle", { id })}
+          description={t("groups.confirm.restartDescription", { id })}
+          maintenance={target.maintenance ? undefined : consequences}
+          confirmLabel={t("groups.actions.restart")}
+          danger={disconnects(target)}
+          onConfirm={(batchSize) => restart({ group: target, batchSize })}
+        />
+        <RequestServerDialog
+          open={pending.isOpen("requestServer")}
+          onOpenChange={pending.onOpenChange}
+          groupIds={[id]}
+        />
+        <ConfirmDialog
+          open={pending.isOpen("delete")}
+          onOpenChange={pending.onOpenChange}
+          title={t("groups.confirm.deleteTitle", { id })}
+          description={t("groups.confirm.deleteDescription")}
+          confirmLabel={t("groups.actions.delete")}
+          danger
+          onConfirm={() => remove(id)}
+        />
+      </>
+    );
+  return { pageOf, actionsFor, request, restore, canWrite, dialogs };
 }

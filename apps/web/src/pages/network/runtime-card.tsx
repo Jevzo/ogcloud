@@ -1,12 +1,18 @@
 import type { RuntimeProfileView } from "@ogcloud/api-client";
-import { useRuntimeList, useRuntimeRollout } from "@ogcloud/api-client/react";
+import {
+  useGroupList,
+  useRuntimeList,
+  useRuntimeRollout,
+  useServerList,
+} from "@ogcloud/api-client/react";
 import { Card, columnsFor, DataTable, EmptyState } from "@ogcloud/ui";
 import { Package, RefreshCw } from "lucide-react";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { loadFailure, useSend } from "../../errors.ts";
 import { useJobStarted } from "../../jobs.tsx";
+import { GroupLink } from "../../links.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderRuntime } from "../../placeholders.ts";
@@ -14,10 +20,27 @@ import { RollDialog } from "../../roll-dialog.tsx";
 
 const columns = columnsFor<RuntimeProfileView>();
 
-/** The runtimes groups can run, with their bundles; a rollout replaces the profile's servers onto a fresh bundle. */
+/** Which groups run on a runtime; none for a role that may not see groups. */
+function useGroupsOn(): ((profileId: string) => string[]) | undefined {
+  const canRead = useCan("groups:read");
+  const groups = useGroupList({ query: { enabled: canRead } }).data?.data;
+  return useMemo(
+    () =>
+      groups === undefined
+        ? undefined
+        : (profileId) =>
+            groups
+              .filter(({ settings }) => settings.profileId === profileId)
+              .map(({ id }) => id),
+    [groups],
+  );
+}
+
+/** The runtimes groups can run and who does; a rollout replaces a runtime's servers with ones on its newest files. */
 export function RuntimeCard({ anchor }: { anchor: string }) {
   const { t } = useTranslation("web");
   const canWrite = useCan("network:write");
+  const groupsOn = useGroupsOn();
   const runtime = useRuntimeList();
   const rollout = useRuntimeRollout();
   const pending = usePendingAction<"rollout", RuntimeProfileView>();
@@ -38,12 +61,30 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
           header: () => t("network.runtime.java"),
           meta: { numeric: true },
         }),
-        columns.accessor((profile) => profile.artifacts.length, {
-          id: "artifacts",
-          header: () => t("network.runtime.bundle"),
-          cell: (cell) =>
-            t("network.runtime.files", { count: cell.getValue() }),
-        }),
+        ...(groupsOn === undefined
+          ? []
+          : [
+              columns.accessor(({ id }) => groupsOn(id).join(", "), {
+                id: "groups",
+                header: () => t("network.runtime.usedBy"),
+                meta: { text: "rest" },
+                cell: (cell) => {
+                  const ids = groupsOn(cell.row.original.id);
+                  return ids.length === 0 ? (
+                    <span className="text-text-3">
+                      {t("network.runtime.unused")}
+                    </span>
+                  ) : (
+                    ids.map((id, index) => (
+                      <Fragment key={id}>
+                        {index === 0 ? null : ", "}
+                        <GroupLink id={id} />
+                      </Fragment>
+                    ))
+                  );
+                },
+              }),
+            ]),
         columns.accessor(
           (profile) =>
             profile.artifacts
@@ -57,7 +98,7 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
           },
         ),
       ]),
-    [t],
+    [t, groupsOn],
   );
 
   return (
@@ -74,16 +115,20 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
         placeholder={placeholderRuntime}
         actions={
           canWrite
-            ? (profile) => [
-                [
-                  {
-                    label: t("network.runtime.rollout"),
-                    icon: RefreshCw,
-                    inline: true,
-                    onSelect: () => pending.open("rollout", profile),
-                  },
-                ],
-              ]
+            ? (profile) =>
+                // Without a group on it there is nothing to replace.
+                groupsOn?.(profile.id).length === 0
+                  ? []
+                  : [
+                      [
+                        {
+                          label: t("network.runtime.rollout"),
+                          icon: RefreshCw,
+                          inline: true,
+                          onSelect: () => pending.open("rollout", profile),
+                        },
+                      ],
+                    ]
             : undefined
         }
         loading={runtime.isPending}
@@ -95,16 +140,54 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
           />
         }
       />
-      <RollDialog
-        open={pending.isOpen("rollout")}
-        onOpenChange={pending.onOpenChange}
-        title={t("network.runtime.confirmTitle", { name })}
-        description={t("network.runtime.confirmDescription")}
-        confirmLabel={t("network.runtime.rollout")}
-        onConfirm={(batchSize) =>
-          send({ profileId: pending.target?.id ?? "", data: { batchSize } })
-        }
-      />
+      {pending.target === undefined ? null : (
+        <RollDialog
+          open={pending.isOpen("rollout")}
+          onOpenChange={pending.onOpenChange}
+          title={t("network.runtime.confirmTitle", { name })}
+          description={
+            <Replaced
+              profile={pending.target}
+              groupIds={groupsOn?.(pending.target.id)}
+            />
+          }
+          confirmLabel={t("network.runtime.rollout")}
+          onConfirm={(batchSize) =>
+            send({ profileId: pending.target?.id ?? "", data: { batchSize } })
+          }
+        />
+      )}
     </Card>
+  );
+}
+
+/** What a rollout replaces, as far as the role may know: how many servers, and of which groups. */
+function Replaced({
+  profile,
+  groupIds,
+}: {
+  profile: RuntimeProfileView;
+  groupIds: string[] | undefined;
+}) {
+  const { t, i18n } = useTranslation("web");
+  const servers = useServerList(undefined, {
+    query: { enabled: useCan("servers:read") },
+  }).data?.data;
+  const count = servers?.filter(
+    ({ profileId }) => profileId === profile.id,
+  ).length;
+  const list = new Intl.ListFormat(i18n.language, { type: "conjunction" });
+  return (
+    <>
+      {groupIds === undefined
+        ? t("network.runtime.replaced", { name: profile.name })
+        : !count
+          ? t("network.runtime.replacedOf", { groups: list.format(groupIds) })
+          : t("network.runtime.replacedCount", {
+              count,
+              groups: list.format(groupIds),
+            })}{" "}
+      {t("network.runtime.replacedHow")}
+    </>
   );
 }

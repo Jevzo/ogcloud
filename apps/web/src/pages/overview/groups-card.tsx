@@ -15,7 +15,7 @@ import { GroupLink } from "../../links.tsx";
 import { Load, ServerCount } from "../../load.tsx";
 import { useCanOpen } from "../../permissions.ts";
 import { placeholderGroupOverview } from "../../placeholders.ts";
-import { GroupStatusBadge } from "../groups/group-status.tsx";
+import { GroupStatusBadges } from "../groups/group-status.tsx";
 
 const columns = columnsFor<GroupOverview>();
 
@@ -25,7 +25,7 @@ interface GroupsCardProps {
   menuOf: (group: GroupOverview) => readonly MenuGroup[];
 }
 
-/** Every group with its servers, players against capacity, and state. */
+/** Every group with its state, servers, and players against capacity; the Groups page has the rest. */
 export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
   const { t } = useTranslation("web");
   const canOpen = useCanOpen("/groups");
@@ -41,11 +41,7 @@ export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
         columns.display({
           id: "status",
           header: () => t("groups.columns.state"),
-          cell: (cell) => <GroupStatusBadge group={cell.row.original} />,
-        }),
-        columns.accessor("type", {
-          header: () => t("groups.columns.type"),
-          cell: (cell) => t(`groups.type.${cell.getValue()}`),
+          cell: (cell) => <GroupStatusBadges group={cell.row.original} />,
         }),
         columns.accessor("running", {
           header: () => t("groups.columns.servers"),

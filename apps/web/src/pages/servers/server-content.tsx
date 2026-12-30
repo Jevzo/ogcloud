@@ -5,7 +5,7 @@ import { DetailRow, Mono } from "../../details.tsx";
 import { GroupLink } from "../../links.tsx";
 import { Load } from "../../load.tsx";
 import type { DrawerContent } from "../../record-drawer.tsx";
-import { ServerStateBadge } from "./server-state.tsx";
+import { ServerStateBadge, StateSince } from "./server-state.tsx";
 import { VitalsRows } from "./server-vitals.tsx";
 
 /** A server's key facts for the drawer beside the list (D-0231). */
@@ -20,14 +20,15 @@ export function useServerContent(): (server: ServerView) => DrawerContent {
           <Load value={server.players} max={server.maxPlayers} />
         </DetailRow>
         {server.vitals == null ? null : <VitalsRows vitals={server.vitals} />}
-        <DetailRow label={t("servers.detail.since")}>
-          <Ago at={server.stateSince} className="" />
-        </DetailRow>
+        <StateSince server={server} />
         {server.gameState == null ? null : (
           <DetailRow label={t("servers.columns.game")}>
             {t(`servers.game.${server.gameState}`)}
           </DetailRow>
         )}
+        <DetailRow label={t("servers.columns.started")}>
+          <Ago at={server.startedAt} className="" />
+        </DetailRow>
         <DetailRow label={t("servers.columns.group")}>
           <GroupLink id={server.groupId} />
         </DetailRow>

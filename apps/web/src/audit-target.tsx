@@ -1,7 +1,7 @@
 import type { AuditEntryView } from "@ogcloud/api-client";
 import { Link } from "@tanstack/react-router";
 import type { ParseKeys } from "i18next";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorName } from "./actor.tsx";
 import { Mono } from "./details.tsx";
@@ -64,6 +64,18 @@ type Entry = Pick<
   AuditEntryView,
   "action" | "targetType" | "targetId" | "metadata"
 >;
+
+/** Every kind of record the log names, by its name here, to pick from. */
+export function useTargetOptions(): { value: string; label: string }[] {
+  const { t } = useTranslation("web");
+  return useMemo(
+    () =>
+      Object.entries(t("activity.targets", { returnObjects: true }))
+        .map(([value, label]) => ({ value, label }))
+        .sort((a, b) => a.label.localeCompare(b.label, "en")),
+    [t],
+  );
+}
 
 /** What was changed: its kind and its name, which leads to it for those who may open it, as long as it is there. */
 export function AuditTarget({ entry }: { entry: Entry }) {

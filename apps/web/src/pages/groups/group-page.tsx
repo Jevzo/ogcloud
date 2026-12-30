@@ -30,24 +30,16 @@ import {
   Value,
 } from "@ogcloud/ui";
 import { useParams, useSearch } from "@tanstack/react-router";
-import {
-  Construction,
-  Info,
-  Layers,
-  OctagonPause,
-  Play,
-  Plus,
-  RotateCw,
-  Trash2,
-  TriangleAlert,
-} from "lucide-react";
+import { Construction, Info, Layers, Play, Plus, SaveOff } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { ChangesCard } from "../../changes-card.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
 import { EditorForm, EditorPage, useRecordForm } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
+import { ActivityLink } from "../../event-item.tsx";
 import { keepingMaintenance } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
 import { useHourlyChange } from "../../history.ts";
@@ -59,13 +51,14 @@ import {
   placeholderGroupOverview,
   placeholderHistory,
 } from "../../placeholders.ts";
+import { TileLink } from "../../tile-link.tsx";
 import { DAY_MS, HISTORY_REFRESH_MS, LIVE_REFRESH_MS } from "../../timing.ts";
-import { RequestServerDialog } from "../servers/request-server-dialog.tsx";
-import { useGroupActions } from "./group-actions.tsx";
-import { withGroupRules } from "./group-rules.ts";
+import { type GroupState, useGroupActions } from "./group-actions.tsx";
+import { waitsForNewServers, withGroupRules } from "./group-rules.ts";
 import { GroupSettingsFields } from "./group-settings-fields.tsx";
-import { GroupStatusBadge } from "./group-status.tsx";
+import { DefaultGroupBadge, GroupStatusBadge } from "./group-status.tsx";
 import { useMaintenanceEffect } from "./maintenance-effect.ts";
+import { StartNote } from "./start-notes.tsx";
 import { TemplatesPanel } from "./templates-panel.tsx";
 
 // The header owns maintenance: the form shows no field for it, and a save keeps the value the edits began from.
@@ -80,8 +73,14 @@ export function groupSearch(search: Record<string, unknown>): {
 
 /** One group's page: its settings edited in place with a save bar, its live load beside them (D-0210). */
 export function GroupPage() {
+  const { t } = useTranslation("web");
   const { groupId } = useParams({ from: "/app/groups/$groupId" });
   const group = useGroupGet(groupId);
+  // Live load comes from the overview, which a role may lack beside groups:read.
+  const canSeeLoad = useCan("overview:read");
+  const overview = useOverviewGet({
+    query: { refetchInterval: LIVE_REFRESH_MS, enabled: canSeeLoad },
+  });
 
   return (
     <DetailPage
@@ -91,39 +90,54 @@ export function GroupPage() {
       subject={group.data?.data}
       placeholder={placeholderGroup}
       idOf={({ id }) => id}
+      waits={canSeeLoad && overview.isPending}
     >
-      {(view) => <GroupEditor view={view} />}
+      {(view, loading) => (
+        <GroupEditor
+          view={view}
+          loading={loading}
+          live={overview.data?.data.groups.find(({ id }) => id === view.id)}
+          liveFailure={loadFailure(overview, t)}
+        />
+      )}
     </DetailPage>
   );
 }
 
-function GroupEditor({ view }: { view: GroupView }) {
+interface GroupEditorProps {
+  view: GroupView;
+  loading: boolean;
+  /** What runs of it; nothing for a role that may not see that, or while it is unknown. */
+  live: GroupOverview | undefined;
+  liveFailure: TableFailure | undefined;
+}
+
+function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
   const { t } = useTranslation("web");
   const canWrite = useCan("groups:write");
   const canRequest = useCan("servers:command");
   const canReadRuntimes = useCan("network:read");
   const runtime = useRuntimeList({ query: { enabled: canReadRuntimes } });
   const profiles = runtime.data?.data ?? [];
-  // Live load comes from the overview, which a role may lack beside groups:read.
   const canSeeLoad = useCan("overview:read");
   const canReadTemplates = useCan("templates:read");
-  const overview = useOverviewGet({
-    query: { refetchInterval: LIVE_REFRESH_MS, enabled: canSeeLoad },
-  });
   const actions = useGroupActions({
     onDeleted: useLeaveDeleted("/groups"),
   });
-  const effect = useMaintenanceEffect(
-    view.settings.maintenance ? view : undefined,
-  );
-  const [requesting, setRequesting] = useState(false);
+  const effectOf = useMaintenanceEffect();
   const { section } = useSearch({ from: "/app/groups/$groupId" });
   // Only opens on the tab: writing it back would count as leaving, which unsaved settings question.
   const [tab, setTab] = useState<"settings" | "templates">(
     canReadTemplates ? (section ?? "settings") : "settings",
   );
   const update = useGroupUpdate();
-  const live = overview.data?.data.groups.find((group) => group.id === view.id);
+  const { maintenance } = view.settings;
+  const state: GroupState = {
+    id: view.id,
+    type: view.type,
+    maintenance,
+    crashLoopPaused: live?.crashLoopPaused ?? false,
+  };
   // A server saves its files until it is gone, which only the list shows; whoever cannot read it is warned either way.
   const canReadServers = useCan("servers:read");
   const servers = useServerList(
@@ -137,6 +151,7 @@ function GroupEditor({ view }: { view: GroupView }) {
   );
   const mayStillSave =
     view.type === "STATIC" && servers.data?.data.length !== 0;
+  const restart = () => void actions.request("restart", state);
   const { form, changes, saving } = useRecordForm({
     view,
     schema: withGroupRules<{ settings: GroupSettings }>(
@@ -151,55 +166,59 @@ function GroupEditor({ view }: { view: GroupView }) {
       }),
     queryKey: getGroupGetQueryKey(view.id),
     listPath: getGroupListQueryKey()[0],
-  });
-
-  const menu = canWrite
-    ? [
-        [
-          {
-            label: t("groups.actions.delete"),
-            icon: Trash2,
-            danger: true,
-            onSelect: () => actions.request("delete", view),
+    said: (saved, base) =>
+      live?.running === 0 || !waitsForNewServers(base.settings, saved.settings)
+        ? undefined
+        : {
+            message: t("groups.detail.savedForLater"),
+            // Stays a little longer than a mere confirmation.
+            tone: "info",
+            action: {
+              label: t("groups.actions.restart"),
+              onPress: restart,
+            },
           },
-        ],
-      ]
-    : [];
+  });
 
   return (
     <EditorPage>
       <PageHeader
         title={<Value>{view.id}</Value>}
-        badges={live === undefined ? null : <GroupStatusBadge group={live} />}
+        badges={
+          <>
+            {live === undefined ? null : <GroupStatusBadge group={live} />}
+            <DefaultGroupBadge id={view.id} />
+          </>
+        }
         actions={
           <>
-            <MoreMenu groups={menu} />
-            {canWrite && view.settings.maintenance ? (
-              <Button
-                icon={RotateCw}
-                onClick={() => actions.request("restart", view)}
-              >
-                {t("groups.actions.restart")}
-              </Button>
-            ) : null}
-            {canWrite && !view.settings.maintenance ? (
+            {/* What a list shows in a row stands beside it, or in the notes below. */}
+            <MoreMenu
+              groups={actions
+                .actionsFor(state)
+                .map((group) => group.filter(({ inline }) => inline !== true))}
+            />
+            {canWrite && !maintenance ? (
               <Button
                 icon={Construction}
                 data-skeleton=""
-                onClick={() => actions.request("startMaintenance", view)}
+                onClick={() => actions.request("startMaintenance", state)}
               >
                 {t("groups.actions.startMaintenance")}
               </Button>
             ) : null}
             {canRequest ? (
-              <Button icon={Plus} onClick={() => setRequesting(true)}>
-                {t("servers.request.submit")}
+              <Button
+                icon={Plus}
+                onClick={() => actions.request("requestServer", state)}
+              >
+                {t("groups.actions.requestServer")}
               </Button>
             ) : null}
           </>
         }
       />
-      {view.settings.maintenance ? (
+      {maintenance ? (
         // The header's badge names the state; the note says what it means and carries the way out.
         <Note
           tone="warning"
@@ -209,37 +228,24 @@ function GroupEditor({ view }: { view: GroupView }) {
               <Button
                 size="sm"
                 icon={Play}
-                onClick={() => actions.request("endMaintenance", view)}
+                onClick={() => actions.request("endMaintenance", state)}
               >
                 {t("groups.actions.endMaintenance")}
               </Button>
             ) : undefined
           }
         >
-          {t(`groups.detail.maintenance.${effect}`)}
+          {t(`groups.detail.maintenance.${effectOf(view)}`)}
         </Note>
       ) : null}
-      {live?.crashLoopPaused === true ? (
-        <Note
-          tone="danger"
-          icon={OctagonPause}
-          action={
-            canWrite ? (
-              <Button
-                size="sm"
-                icon={Play}
-                onClick={() => actions.request("resume", view)}
-              >
-                {t("groups.actions.resume")}
-              </Button>
-            ) : undefined
-          }
-        >
-          {t("overview.paused.reason")}
-        </Note>
-      ) : null}
+      {live === undefined ? null : (
+        <StartNote
+          group={live}
+          onResume={() => actions.request("resume", state)}
+        />
+      )}
       {live?.saveFailed === true ? (
-        <Note tone="warning" icon={TriangleAlert}>
+        <Note tone="warning" icon={SaveOff}>
           {t("groups.detail.saveFailed")}
         </Note>
       ) : null}
@@ -252,6 +258,7 @@ function GroupEditor({ view }: { view: GroupView }) {
           {
             value: "settings",
             label: t("groups.detail.settings"),
+            changed: changes > 0,
             keepMounted: true,
             content: (
               <EditorForm
@@ -260,24 +267,36 @@ function GroupEditor({ view }: { view: GroupView }) {
                 changes={changes}
                 saving={saving}
                 aside={
-                  canSeeLoad ? (
-                    <LivePanel
-                      groupId={view.id}
-                      live={live}
-                      failure={loadFailure(overview, t)}
+                  <>
+                    {canSeeLoad ? (
+                      <LivePanel
+                        groupId={view.id}
+                        live={live}
+                        failure={liveFailure}
+                      />
+                    ) : (
+                      <Note tone="info" icon={Info}>
+                        {t("groups.detail.liveHidden")}
+                      </Note>
+                    )}
+                    <ChangesCard
+                      about={{ targetType: "groups", targetId: view.id }}
+                      enabled={!loading}
                     />
-                  ) : (
-                    <Note tone="info" icon={Info}>
-                      {t("groups.detail.liveHidden")}
-                    </Note>
-                  )
+                  </>
                 }
               >
+                {canWrite ? (
+                  <p className="text-small text-text-2">
+                    {t("groups.detail.whenItCounts")}
+                  </p>
+                ) : null}
                 <GroupSettingsFields
                   form={form}
                   fields="settings"
                   type={view.type}
                   profiles={profiles}
+                  runs={{ id: view.settings.profileId, name: view.runtime }}
                 />
               </EditorForm>
             ),
@@ -298,6 +317,11 @@ function GroupEditor({ view }: { view: GroupView }) {
                         (profile) => profile.id === view.settings.profileId,
                       )}
                       mayStillSave={mayStillSave}
+                      restart={
+                        canWrite && (live?.running ?? 0) > 0
+                          ? restart
+                          : undefined
+                      }
                     />
                   ),
                 },
@@ -306,11 +330,6 @@ function GroupEditor({ view }: { view: GroupView }) {
         ]}
       />
       {actions.dialogs}
-      <RequestServerDialog
-        open={requesting}
-        onOpenChange={setRequesting}
-        groupIds={[view.id]}
-      />
     </EditorPage>
   );
 }
@@ -350,17 +369,19 @@ function LivePanel({
       ) : (
         <Loading when={live === undefined}>
           <div className="grid grid-cols-2 gap-6">
-            <KpiTile
-              label={t("groups.columns.servers")}
-              value={load.running}
-              format={format.number}
-              caption={
-                load.pending > 0
-                  ? t("groups.starting", { count: load.pending })
-                  : undefined
-              }
-              delta={change(load.running, (point) => point.running)}
-            />
+            <TileLink to="/servers" search={{ group: groupId }}>
+              <KpiTile
+                label={t("groups.columns.servers")}
+                value={load.running}
+                format={format.number}
+                caption={
+                  load.pending > 0
+                    ? t("groups.starting", { count: load.pending })
+                    : undefined
+                }
+                delta={change(load.running, (point) => point.running)}
+              />
+            </TileLink>
             <KpiTile
               label={t("groups.columns.players")}
               value={load.players}
@@ -372,7 +393,12 @@ function LivePanel({
           </div>
         </Loading>
       )}
-      <Card title={t("groups.detail.chartTitle")}>
+      <Card
+        title={t("groups.detail.chartTitle")}
+        actions={
+          <ActivityLink section="scaling" narrowed={{ group: groupId }} />
+        }
+      >
         {failure !== undefined && history.data === undefined ? (
           <LoadFailed failure={failure} />
         ) : points.length < 2 ? (

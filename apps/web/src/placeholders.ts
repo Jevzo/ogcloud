@@ -326,7 +326,7 @@ export const placeholderJob: JobView = {
   id: ID,
   kind: "group.restart",
   state: "RUNNING",
-  payload: { group: "lobby" },
+  payload: { groupId: "lobby" },
   completedSteps: 1,
   totalSteps: 3,
   message: "",

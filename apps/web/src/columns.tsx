@@ -25,12 +25,10 @@ export function monoColumn<T extends object>(
   id: string,
   header: string,
   value: (row: T) => string,
-  truncated = false,
 ) {
   return columns.accessor(value, {
     id,
     header: () => header,
-    ...(truncated ? { meta: { text: "short" } } : {}),
     cell: (cell) => <Mono className="text-text-2">{cell.getValue()}</Mono>,
   });
 }

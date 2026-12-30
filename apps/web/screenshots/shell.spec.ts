@@ -299,6 +299,26 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}templates-${theme}.png` });
   });
 
+  test(`restarts, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/network", theme);
+    await page.getByRole("button", { name: "More actions" }).first().click();
+    await page.getByRole("menuitem", { name: "Restart network" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}network-restart-${theme}.png` });
+  });
+
+  test(`a missing EULA, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/?eulaPending&problems", theme);
+    await page.screenshot({ path: `${OUT}overview-trouble-${theme}.png` });
+    await page.getByRole("button", { name: "Request server" }).first().click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}request-server-${theme}.png` });
+  });
+
   test(`modpack import, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/groups/modded?section=templates", theme);
@@ -423,11 +443,22 @@ for (const theme of THEMES) {
   test(`activity, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/activity", theme);
-    await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}activity-${theme}.png` });
+    await page.getByRole("cell", { name: "Group changed" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}activity-change-${theme}.png` });
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "Scaling" }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}activity-scaling-${theme}.png` });
     await page.getByRole("tab", { name: "Jobs" }).click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}jobs-${theme}.png` });
+    await page.getByRole("cell", { name: /Runtime rollout/ }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}job-drawer-${theme}.png` });
   });
 
   test(`everyone on a server, ${theme}`, async ({ page }) => {
@@ -487,9 +518,14 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}maintenance-default-${theme}.png` });
   });
 
-  test(`a typed confirmation, ${theme}`, async ({ page }) => {
+  test(`stopping and killing a server, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, `/servers/${SERVER}`, theme);
+    await page.getByRole("button", { name: "Stop" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}stop-dialog-${theme}.png` });
+    await page.keyboard.press("Escape");
     // The header's menu comes first; the players listed below carry their own.
     await page.getByRole("button", { name: "More actions" }).first().click();
     await page.getByRole("menuitem", { name: "Kill" }).click();

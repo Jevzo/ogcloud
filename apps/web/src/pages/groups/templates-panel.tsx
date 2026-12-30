@@ -37,9 +37,9 @@ import {
 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { actorColumn, agoColumn } from "../../columns.tsx";
+import { Ago } from "../../ago.tsx";
+import { actorColumn, monoColumn } from "../../columns.tsx";
 import { useDeleteRecord } from "../../delete-action.tsx";
-import { Mono } from "../../details.tsx";
 import { loadFailure, useSend } from "../../errors.ts";
 import { openDownload } from "../../files.ts";
 import { useFormat } from "../../format.ts";
@@ -57,7 +57,7 @@ const GZIP = "application/gzip";
 const SHORT_HASH = 12;
 const columns = columnsFor<TemplateVersionView>();
 
-/** What a version goes by, since it has no name. */
+/** What tells versions apart that were made alike, and short enough to type. */
 const shortHash = ({ sha256 }: TemplateVersionView) =>
   sha256.slice(0, SHORT_HASH);
 
@@ -70,6 +70,8 @@ interface TemplatesPanelProps {
   profile: RuntimeProfileView | undefined;
   /** The save of a STATIC group's server becomes the active version, while it runs and when it stops (D-0123, D-0323). */
   mayStillSave: boolean;
+  /** Replaces its running servers, which keep the version they started from; none where nothing runs or for others. */
+  restart: (() => void) | undefined;
 }
 
 /** A group's template versions (D-0042): upload a new one, make one active, download or delete the rest. */
@@ -79,9 +81,16 @@ export function TemplatesPanel({
   type,
   profile,
   mayStillSave,
+  restart,
 }: TemplatesPanelProps) {
   const { t } = useTranslation("web");
   const format = useFormat();
+  // A version has no name: it goes by where it came from and when.
+  const nameOf = ({ source, createdAt }: TemplateVersionView) =>
+    t("templates.named", {
+      source: t(`templates.source.${source}`),
+      time: format.dateTime(new Date(createdAt)),
+    });
   const client = useQueryClient();
   const canWrite = useCan("templates:write");
   // A server's own push reaches no open page by itself.
@@ -111,7 +120,8 @@ export function TemplatesPanel({
   const remove = useDeleteRecord<TemplateVersionView>({
     label: t("templates.delete"),
     name: shortHash,
-    description: t("templates.deleteDescription"),
+    description: (version) =>
+      t("templates.deleteDescription", { version: nameOf(version) }),
     remove: ({ id }) => deleteVersion.mutateAsync({ groupId, versionId: id }),
     listPaths: [
       getTemplateListQueryKey(groupId)[0],
@@ -147,18 +157,32 @@ export function TemplatesPanel({
         openDownload(getTemplateDownloadGetUrl({ ticket: data.ticket })),
     },
   );
-  const activate = useSend(promote.mutateAsync, {
-    done: t("templates.activated"),
-  });
+  const activate = useSend(
+    ({ id }: TemplateVersionView) =>
+      promote.mutateAsync({ groupId, data: { versionId: id } }),
+    {
+      done: (_, version) => ({
+        message: t("templates.activated", { version: nameOf(version) }),
+        ...(restart === undefined
+          ? {}
+          : {
+              action: {
+                label: t("groups.actions.restart"),
+                onPress: restart,
+              },
+            }),
+      }),
+    },
+  );
 
   const versionColumns = useMemo(
     () =>
       columns.columns([
-        columns.accessor("sha256", {
-          header: () => t("templates.columns.version"),
+        columns.accessor("createdAt", {
+          header: () => t("templates.columns.created"),
           cell: (cell) => (
             <span className="flex items-center gap-2">
-              <Mono>{cell.getValue().slice(0, SHORT_HASH)}</Mono>
+              <Ago at={cell.getValue()} className="font-label" />
               {cell.row.original.active ? (
                 <Badge tone="success" icon={CircleCheck}>
                   {t("templates.active")}
@@ -175,6 +199,12 @@ export function TemplatesPanel({
             </span>
           ),
         }),
+        actorColumn(
+          columns,
+          "createdBy",
+          t("templates.columns.by"),
+          (version) => version.createdBy,
+        ),
         columns.accessor("sizeBytes", {
           header: () => t("templates.columns.size"),
           meta: { numeric: true },
@@ -182,17 +212,11 @@ export function TemplatesPanel({
             <span className="text-text-2">{format.bytes(cell.getValue())}</span>
           ),
         }),
-        agoColumn(
+        monoColumn(
           columns,
-          "createdAt",
-          t("templates.columns.created"),
-          (version) => version.createdAt,
-        ),
-        actorColumn(
-          columns,
-          "createdBy",
-          t("templates.columns.by"),
-          (version) => version.createdBy,
+          "version",
+          t("templates.columns.version"),
+          shortHash,
         ),
       ]),
     [t, format],
@@ -253,7 +277,8 @@ export function TemplatesPanel({
         <p className="mb-2 px-4 text-small text-text-3">
           {type === "STATIC"
             ? t("templates.descriptionStatic")
-            : t("templates.descriptionDynamic")}
+            : t("templates.descriptionDynamic")}{" "}
+          {t("templates.kept")}
         </p>
         <DataTable
           label={t("templates.title")}
@@ -320,22 +345,21 @@ export function TemplatesPanel({
       <ConfirmDialog
         open={pending.isOpen("activate")}
         onOpenChange={pending.onOpenChange}
-        title={t("templates.activateTitle", {
-          version:
-            pending.target === undefined ? "" : shortHash(pending.target),
-        })}
+        title={t("templates.activateTitle")}
         description={
-          active !== undefined &&
-          pending.target !== undefined &&
-          pending.target.createdAt < active.createdAt
-            ? t("templates.rollbackDescription")
-            : t("templates.activateDescription")
+          pending.target === undefined
+            ? ""
+            : t(
+                active !== undefined &&
+                  pending.target.createdAt < active.createdAt
+                  ? "templates.rollbackDescription"
+                  : "templates.activateDescription",
+                { version: nameOf(pending.target) },
+              )
         }
         confirmLabel={t("templates.activate")}
         onConfirm={() =>
-          pending.target === undefined
-            ? undefined
-            : activate({ groupId, data: { versionId: pending.target.id } })
+          pending.target === undefined ? undefined : activate(pending.target)
         }
       />
       {remove.dialog}

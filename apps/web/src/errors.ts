@@ -7,11 +7,13 @@ import {
   useClearToast,
   useToast,
 } from "@ogcloud/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { demoMode } from "./demo/mode.ts";
 import { HttpStatus, ModrinthUnavailable, statusOf } from "./http.ts";
+import { refreshAudit } from "./queries.ts";
 import { useSession, useSignIn } from "./session-context.ts";
 
 /** The API's own words for a failure, when it sent a ProblemDetail; a fault of its own has a bare title at most. */
@@ -137,6 +139,7 @@ export function useSend<A, R>(
   const toast = useToast();
   const clear = useClearToast();
   const failed = useFailureToast();
+  const client = useQueryClient();
   const about = useId();
   return async (sent) => {
     clear(about);
@@ -147,6 +150,7 @@ export function useSend<A, R>(
       failed(error, about);
       return false;
     }
+    refreshAudit(client);
     const said = typeof done === "function" ? done(answer, sent) : done;
     if (said !== undefined)
       toast({

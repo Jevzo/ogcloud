@@ -200,7 +200,7 @@
       "DELETE /api/v1/me/totp": "Authenticator removed",
       "DELETE /api/v1/npcs/{id}": "NPC deleted",
       "DELETE /api/v1/oauth-clients/{clientId}": "OAuth client deleted",
-      "DELETE /api/v1/permission-groups/{id}": "Permission group deleted",
+      "DELETE /api/v1/permission-groups/{id}": "Rank deleted",
       "DELETE /api/v1/players/{uuid}/notes/{id}": "Note about a player deleted",
       "DELETE /api/v1/portals/{id}": "Portal deleted",
       "DELETE /api/v1/punishment-templates/{id}": "Punishment template deleted",
@@ -237,7 +237,7 @@
       "POST /api/v1/npcs": "NPC created",
       "POST /api/v1/oauth-clients": "OAuth client created",
       "POST /api/v1/oauth-clients/{clientId}/secret": "OAuth client secret replaced",
-      "POST /api/v1/permission-groups": "Permission group created",
+      "POST /api/v1/permission-groups": "Rank created",
       "POST /api/v1/players/{uuid}/notes": "Note about a player added",
       "POST /api/v1/players/{uuid}/punishments": "Player punished",
       "POST /api/v1/players/{uuid}/punishments/lift": "Punishments lifted",
@@ -266,8 +266,8 @@
       "PUT /api/v1/network/maintenance": "Network maintenance switched",
       "PUT /api/v1/npcs/{id}": "NPC changed",
       "PUT /api/v1/oauth-clients/{clientId}": "OAuth client changed",
-      "PUT /api/v1/permission-groups/{id}": "Permission group changed",
-      "PUT /api/v1/players/{uuid}/rank": "Rank changed",
+      "PUT /api/v1/permission-groups/{id}": "Rank changed",
+      "PUT /api/v1/players/{uuid}/rank": "Player's rank set",
       "PUT /api/v1/portals/{id}": "Portal changed",
       "PUT /api/v1/punishment-templates/{id}": "Punishment template changed",
       "PUT /api/v1/punishments/{id}/end": "Punishment shortened",
@@ -287,26 +287,31 @@
       "arrived": "Since you opened the dashboard",
       "empty": "No alerts",
       "emptyDescription": "Alerts that arrive while the dashboard is open show here, such as a group that stopped starting servers.",
-      "problems": "Needs attention now"
+      "problems": "Needs attention now",
+      "group": "Show group"
     },
     "audit": {
       "action": "Action",
       "actor": "Who",
       "details": "Details",
-      "empty": "Nothing matches",
-      "emptyDescription": "Changes are kept for 90 days by default; loosen the filters to see more.",
+      "empty": "No changes yet",
+      "emptyDescription": "Changes are kept for 90 days by default.",
       "filter": {
         "action": "Action",
         "actor": "Who",
-        "actorExample": "Who, as user:…",
+        "actorExample": "Who: user:…",
         "from": "From",
-        "targetId": "Target id",
-        "targetType": "Target type",
+        "targetId": "Its id",
+        "targetType": "Changed what",
         "until": "Until"
       },
       "recordedAs": "Recorded as",
-      "target": "Target",
-      "when": "When"
+      "target": "What",
+      "when": "When",
+      "noMatch": "No change matches the filters",
+      "backwards": "“Until” lies before “From”",
+      "byThem": "Everything by them",
+      "aboutIt": "Everything about it"
     },
     "jobs": {
       "empty": "No jobs yet",
@@ -316,25 +321,34 @@
       "kinds": {
         "bundleRollout": "Runtime rollout",
         "forwardingRotate": "Forwarding token rotation",
-        "groupDelete": "Group delete",
+        "groupDelete": "Group deletion",
         "groupRestart": "Group restart",
         "networkRestart": "Network restart",
         "templateImport": "Modpack import"
       },
-      "message": "Status",
+      "message": "Message",
       "progress": "Progress",
       "state": {
         "FAILED": "Failed",
         "QUEUED": "Queued",
         "RUNNING": "Running",
         "SUCCEEDED": "Done"
-      }
+      },
+      "asked": "Asked for",
+      "started": "Started",
+      "finished": "Finished"
     },
     "scaling": {
       "decision": "Decision",
       "emptyDescription": "The autoscaler writes each start, drain and stop here; it keeps 30 days by default.",
-      "noMatch": "No scaling decisions for this group",
-      "reason": "Why"
+      "noMatch": "No scaling decision for this group",
+      "reason": "Why",
+      "actions": {
+        "START": "Server started",
+        "DRAIN": "Server draining",
+        "UNDRAIN": "Server kept",
+        "STOP": "Server stopped"
+      }
     },
     "sections": "Sections",
     "tabs": {
@@ -732,7 +746,6 @@
       "endMaintenance": "End maintenance",
       "maintenanceEnded": "Maintenance ended for {{id}}",
       "maintenanceStarted": "Maintenance started for {{id}}",
-      "open": "Open",
       "restart": "Restart",
       "restarting": "Restarting {{id}}",
       "restore": "Restore",
@@ -740,7 +753,8 @@
       "resume": "Resume starts",
       "resumed": "{{id}} starts servers again",
       "startMaintenance": "Start maintenance",
-      "undo": "Undo"
+      "undo": "Undo",
+      "requestServer": "Request server"
     },
     "columns": {
       "group": "Group",
@@ -755,10 +769,10 @@
       "deleteDescription": "Its servers stop and it leaves the network. You can restore it while it is kept, 7 days by default; then its templates and volumes are deleted.",
       "deleteTitle": "Delete {{id}}?",
       "maintenanceDescription": {
-        "default": "{{id}} is where players land. Everyone in it without the bypass permission is disconnected, nobody without it can join the network, and the autoscaler leaves the group alone until maintenance ends.",
-        "other": "Players without the bypass permission move to the default group, and the autoscaler leaves {{id}} alone until maintenance ends.",
-        "proxy": "Everyone without the bypass permission who is connected through {{id}} is disconnected and cannot join through it, and the autoscaler leaves it alone until maintenance ends.",
-        "unknown": "Players without the bypass permission move to the default group, or are disconnected if {{id}} is the default group itself. The autoscaler leaves it alone until maintenance ends."
+        "default": "Players land in {{id}}: everyone in it without ogcloud.maintenance.bypass is disconnected, and nobody without it can join the network. The autoscaler leaves the group alone until maintenance ends.",
+        "other": "Players without ogcloud.maintenance.bypass move to the default group, and the autoscaler leaves {{id}} alone until maintenance ends.",
+        "proxy": "Everyone connected through {{id}} without ogcloud.maintenance.bypass is disconnected and cannot join through it, and the autoscaler leaves it alone until maintenance ends.",
+        "unknown": "Players without ogcloud.maintenance.bypass move to the default group, or are disconnected if {{id}} is the default group itself. The autoscaler leaves it alone until maintenance ends."
       },
       "maintenanceTitle": "Start maintenance for {{id}}?",
       "restartDescription": "Every server of {{id}} stops and is replaced, a batch at a time.",
@@ -770,7 +784,7 @@
       "done": "Created {{id}}",
       "memory": "Memory",
       "memoryValue": "{{total}} GiB, {{each}} GiB a server",
-      "noRuntimes": "A new group needs a runtime, and your role cannot list them. An owner can add the Network read permission to it.",
+      "noRuntimes": "A new group needs a runtime, and your role cannot see them. An owner can add Network: View to it.",
       "servers": "Servers",
       "slots": "Player slots",
       "slotsValue": "{{slots}}, {{each}} a server",
@@ -783,9 +797,13 @@
         "uploading": "Uploading {{percent}}",
         "use": "Use this pack",
         "remove": "Remove",
-        "maintenance": "The group is created in maintenance, so no server starts before the pack is in. End maintenance once it is imported and active.",
+        "maintenance": "No server starts before the pack is in. End maintenance once it is imported and active.",
         "notSent": "{{pack}} was not sent. {{id}} waits in maintenance; import the pack under its templates."
-      }
+      },
+      "startNow": "Start its servers now",
+      "startNowHint": "They start from an empty template. Switch it off to upload a template first: the group is then created in maintenance, and its servers start once you end that.",
+      "startNowPack": "Not before the modpack is in: the group is created in maintenance.",
+      "doneWaiting": "Created {{id}} in maintenance. End it once its template is in."
     },
     "deleted": {
       "description": "Deleted groups can be restored while they are kept, 7 days by default.",
@@ -799,17 +817,19 @@
       "failed": "This group could not be loaded",
       "gone": "This group does not exist",
       "goneDescription": "It may have been deleted; recently deleted groups are listed under Groups.",
-      "liveHidden": "Live servers and players show to roles that can read the overview.",
+      "liveHidden": "Your role cannot see live servers and players. An owner can add Overview: View to it.",
       "maintenance": {
-        "default": "Players land here, so nobody without the bypass permission can join the network. The autoscaler leaves the group alone until maintenance ends.",
-        "other": "Only players with the bypass permission stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
-        "proxy": "Only players with the bypass permission can join through these proxies. The autoscaler leaves the group alone until maintenance ends.",
-        "unknown": "Only players with the bypass permission stay here. The autoscaler leaves the group alone until maintenance ends."
+        "default": "Players land here, so nobody without ogcloud.maintenance.bypass can join the network. The autoscaler leaves the group alone until maintenance ends.",
+        "other": "Only players with ogcloud.maintenance.bypass stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
+        "proxy": "Only players with ogcloud.maintenance.bypass can join through these proxies. The autoscaler leaves the group alone until maintenance ends.",
+        "unknown": "Only players with ogcloud.maintenance.bypass stay here. The autoscaler leaves the group alone until maintenance ends."
       },
       "saveFailed": "The last server stopped without saving its files. They are still on the group's volume, and the next server starts from them. To use another template, choose it after a server has stopped and saved.",
       "sections": "Sections",
       "settings": "Settings",
-      "templates": "Templates"
+      "templates": "Templates",
+      "savedForLater": "Saved. Running servers keep the old settings until they are replaced.",
+      "whenItCounts": "Scaling and the drain timeout count at once, everything else for servers that start from now on."
     },
     "filters": {
       "allTypes": "All types",
@@ -856,7 +876,7 @@
       "memoryRequest": "Memory request",
       "minOnline": "Fewest servers",
       "minOnlineHint": "Kept running even when empty.",
-      "pickProfile": "Pick a runtime",
+      "pickProfile": "Choose a runtime",
       "playersPerServer": "Players per server",
       "playersPerServerHint": "Each server's player limit, which the autoscaler measures load against.",
       "playersPerServerStatic": "The server's player limit.",
@@ -872,7 +892,7 @@
       "scaleUp": "Scale up above",
       "scaleUpHint": "Another server starts when load passes this share.",
       "scaling": "Scaling",
-      "seconds": "s",
+      "seconds": "seconds",
       "startup": "Servers",
       "staticSize": "Size and uptime",
       "storage": "Volume size",
@@ -900,14 +920,26 @@
       "idle": "Idle",
       "maintenance": "Maintenance",
       "online": "Online",
-      "paused": "Paused"
+      "paused": "Paused",
+      "unsaved": "Not saved"
     },
     "type": {
       "DYNAMIC": "Dynamic",
       "PROXY": "Proxy",
       "STATIC": "Static"
     },
-    "unseen": "Your role cannot see groups. An owner can add Groups: View to it."
+    "unseen": "Your role cannot see groups. An owner can add Groups: View to it.",
+    "starts": {
+      "paused": "This group starts no servers",
+      "pausedText": "Its servers kept failing to start, so OgCloud waits until somebody resumes the group.",
+      "failed": "The newest server failed to start",
+      "failedText": "If more fail, OgCloud stops starting servers here until somebody resumes the group.",
+      "when": "Last failure, <ago/>:",
+      "memory": "It needed more memory than the group allows: raise the memory limit.",
+      "help": "<docs>What to look for</docs>"
+    },
+    "oneServer": "One server",
+    "oneOnRequest": "One, on request"
   },
   "identity": {
     "created": "Created",
@@ -1036,7 +1068,8 @@
       "accept": "Accept the EULA",
       "acceptedAt": "Accepted",
       "description": "Accepting it is up to an owner and cannot be taken back.",
-      "title": "Minecraft EULA"
+      "title": "Minecraft EULA",
+      "accepted": "EULA accepted, so servers can start"
     },
     "form": {
       "dateFormat": "Date format",
@@ -1052,14 +1085,14 @@
       "iconRefused": "{{name}} could not be read as an image.",
       "iconRemove": "Remove",
       "kickMessage": "Kick message",
-      "kickMessageHint": "What players without the bypass permission see when maintenance starts or they try to join.",
+      "kickMessageHint": "What players without ogcloud.maintenance.bypass see when maintenance starts or they try to join.",
       "maintenance": "In maintenance",
       "maintenanceVersionHint": "Shown in place of the player count while the network is in maintenance.",
       "maxPlayers": "Slots",
       "maxPlayersHint": "The player limit the server list shows.",
       "motd": "Message of the day",
       "motdHint": "Two lines under the network's name in the server list.",
-      "permissions": "Permission system",
+      "permissions": "Ranks and permissions",
       "permissionsHint": "Off, players keep no ranks or permissions from OgCloud.",
       "players": "Players",
       "routing": "Routing",
@@ -1069,8 +1102,9 @@
       "tablistEnabledHint": "Off, the servers keep their own tablists.",
       "timeZone": "Time zone",
       "timeZoneHint": "For dates that players read, such as until when a ban lasts.",
-      "timeZonePick": "Pick a time zone",
-      "versionName": "Version name"
+      "timeZonePick": "Choose a time zone",
+      "versionName": "Version name",
+      "iconNone": "Minecraft's default icon"
     },
     "look": {
       "maintenance": "In maintenance",
@@ -1087,7 +1121,7 @@
     },
     "rotate": {
       "action": "Rotate forwarding token",
-      "description": "Proxies and servers get a new BungeeGuard token; proxies restart one by one while both tokens are accepted.",
+      "description": "It is the secret by which servers know that players come through your proxies. Proxies and servers get a new one, and the proxies are replaced one by one while both are accepted.",
       "started": "Token rotation started",
       "title": "Rotate the forwarding token?"
     },
@@ -1106,20 +1140,23 @@
       "placedBy": "Placed by"
     },
     "runtime": {
-      "bundle": "Bundle",
-      "confirmDescription": "Its servers are replaced onto the current bundle, a batch at a time.",
       "confirmTitle": "Roll out {{name}}?",
-      "description": "What groups can run. A rollout replaces a runtime's servers after its bundle changed.",
+      "description": "The server software your groups can run. After an upgrade OgCloud replaces the servers by itself; “Roll out” does it by hand.",
       "empty": "No runtimes yet",
-      "emptyDescription": "The controller fills the bundles when it starts.",
-      "files_one": "{{count}} file",
-      "files_other": "{{count}} files",
+      "emptyDescription": "OgCloud adds them shortly after it starts.",
       "java": "Java",
       "profile": "Runtime",
+      "replaced": "Every server on {{name}} is replaced, a batch at a time.",
+      "replacedCount_one": "The {{count}} server of {{groups}} is replaced.",
+      "replacedCount_other": "The {{count}} servers of {{groups}} are replaced, a batch at a time.",
+      "replacedHow": "New ones start before the old ones drain; a static group's server stops first.",
+      "replacedOf": "Every server of {{groups}} is replaced, a batch at a time.",
       "rollout": "Roll out",
       "started": "Rolling out {{name}}",
       "stored": "Updated",
-      "title": "Runtimes"
+      "title": "Runtimes",
+      "unused": "No group",
+      "usedBy": "Used by"
     },
     "typed": "network"
   },
@@ -1234,18 +1271,13 @@
       "starting_one": "{{count}} starting",
       "starting_other": "{{count}} starting"
     },
-    "maintenanceDescription": "Only players with the bypass permission can join, and everyone else is disconnected. The autoscaler pauses until maintenance ends.",
+    "maintenanceDescription": "Only players with ogcloud.maintenance.bypass can join, and everyone else is disconnected. The autoscaler pauses until maintenance ends.",
     "maintenanceEnded": "Network maintenance ended",
     "maintenanceStarted": "Network maintenance started",
     "maintenanceTitle": "Start network maintenance?",
-    "paused": {
-      "group": "{{id}} stopped starting servers",
-      "reason": "Its servers kept failing to start. Fix the cause, then resume.",
-      "title": "Paused groups"
-    },
     "players": {
       "chart": "Players online over the last {{range}}",
-      "empty": "The history fills in once the controller has sampled for a few minutes.",
+      "empty": "The history fills in once OgCloud has counted for a few minutes.",
       "range": "Time range",
       "ranges": {
         "1h": "1 h",
@@ -1257,22 +1289,27 @@
     },
     "scaling": {
       "actions": {
-        "DRAIN": "Draining a server in {{group}}",
-        "START": "Started a server in {{group}}",
-        "STOP": "Stopped a server in {{group}}",
-        "UNDRAIN": "Kept a draining server in {{group}}"
+        "START": "<group/>: server started",
+        "DRAIN": "<group/>: server draining",
+        "UNDRAIN": "<group/>: server kept",
+        "STOP": "<group/>: server stopped"
       },
       "all": "Open activity",
-      "empty": "No scaling decisions yet.",
+      "empty": "No scaling decisions yet",
       "reasons": {
-        "LOAD": "Players above the scale-up threshold",
-        "MIN_ONLINE": "Below the group's minimum online",
-        "SCALE_DOWN": "Players below the scale-down threshold",
+        "LOAD": "Load rose above what scales up",
+        "MIN_ONLINE": "Fewer servers than the fewest",
+        "SCALE_DOWN": "Load fell below what scales down",
         "STATIC": "A static group keeps its one server"
       },
       "title": "Recent scaling"
     },
-    "startMaintenance": "Start maintenance"
+    "startMaintenance": "Start maintenance",
+    "problems": {
+      "action": "Show problems",
+      "several": "{{count}} problems need attention"
+    },
+    "paused": "<group/> starts no servers"
   },
   "palette": {
     "failed": "The search failed: {{detail}}",
@@ -1396,10 +1433,6 @@
     },
     "ends": "ends <ago/>",
     "everyone": "Everyone",
-    "kick": {
-      "message": "Message",
-      "preview": "What the player sees"
-    },
     "online": "Online",
     "rank": {
       "description": "The new rank applies at once, on every server the player is on.",
@@ -1754,7 +1787,12 @@
   },
   "roll": {
     "batch": "Servers at a time",
-    "batchHint": "More at once finishes sooner but needs more free memory and CPU while it runs."
+    "batchHint": "More at once finishes sooner but needs more free memory and CPU while it runs.",
+    "maintenance": {
+      "title": "Maintenance starts first",
+      "stays": "It stays on until you end it.",
+      "submit": "Start maintenance and restart"
+    }
   },
   "secondAccounts": {
     "all": "Show all {{count}}",
@@ -1799,31 +1837,41 @@
       "titleFor": "Run a command on {{name}}"
     },
     "confirm": {
-      "killDescription": "The pod is deleted at once. Its players are disconnected and anything not saved is lost.",
+      "killDescription": "It ends at once: its players are disconnected, and anything not saved is lost.",
       "killTitle": "Kill {{name}}?",
       "pushDynamic": "Its files become a new template version of {{group}}, which servers use once you make it active.",
       "pushStatic": "Its files become a new template version of {{group}}, which the group uses at once.",
       "pushTitle": "Push the files of {{name}}?",
-      "stopDescription": "Players move to other servers first; an empty or starting server stops at once.",
-      "stopProxy": "It takes no new players and stops once its last one has left, however long that takes. If its group's drain timeout is 0, everyone on it is disconnected at once.",
-      "stopTitle": "Stop {{name}}?"
+      "stopTitle": "Stop {{name}}?",
+      "stop": {
+        "backend": {
+          "atOnce": "It stops at once, and its players go to the default group.",
+          "drain": "It takes no new players. Whoever is still on it after {{time}} moves to another server, and then it stops. An empty or starting server stops at once.",
+          "unknown": "It takes no new players, and those on it move to other servers before it stops. An empty or starting server stops at once."
+        },
+        "proxy": {
+          "atOnce": "Its group's drain timeout is 0, so everyone connected through it is disconnected at once.",
+          "drain": "It takes no new players and stops once its last one has left, however long that takes.",
+          "unknown": "It takes no new players and stops once its last one has left, however long that takes. If its group's drain timeout is 0, everyone connected through it is disconnected at once."
+        }
+      }
     },
     "detail": {
       "back": "Back to servers",
       "failed": "This server could not be loaded",
       "gone": "This server is gone",
-      "goneDescription": "It stopped and left the live state. Its group starts others as needed.",
+      "goneDescription": "It has stopped. Its group starts others as needed.",
       "here": "On this server",
       "id": "Server id",
-      "idHint": "Pods and logs carry this id; the name above ends in its last six characters.",
+      "idHint": "Logs carry this id; the name above ends in its last six characters.",
       "profile": "Runtime",
       "since": "State changed",
-      "status": "Status",
-      "throughHere": "Connected through this proxy"
+      "throughHere": "Connected through this proxy",
+      "facts": "Details"
     },
     "empty": {
       "filtered": "No server matches",
-      "filteredDescription": "Clear the filters or search for another name.",
+      "filteredDescription": "Clear the filters or search for something else.",
       "none": "No servers are running",
       "noneDescription": "Groups start servers on their own once the Minecraft EULA is accepted; request one to start now."
     },
@@ -1834,7 +1882,7 @@
       "group": "Group",
       "phase": "State",
       "running": "Running",
-      "search": "Search by name",
+      "search": "Search by name or id",
       "starting": "Starting"
     },
     "game": {
@@ -1846,7 +1894,9 @@
       "description": "Every player on it is disconnected and sees this message; they can join again.",
       "done": "Kicked the players on {{name}}",
       "submit": "Kick players",
-      "title": "Kick everyone on {{name}}?"
+      "title": "Kick everyone on {{name}}?",
+      "message": "Message",
+      "preview": "What the players see"
     },
     "move": {
       "description": "Everyone on it moves: to a group, placed by the network's routing strategy, or to one server while it has room.",
@@ -1855,14 +1905,15 @@
       "title": "Move the players on {{name}}"
     },
     "request": {
-      "description": "One more server of the group starts as soon as the controller gets to it.",
+      "description": "One more server starts within a moment, also beyond the group's most servers. The autoscaler stops it again once it is empty and not needed.",
       "done": "Requested a server in {{group}}",
       "group": "Group",
-      "paused": "Its servers kept crashing, so OgCloud starts none until somebody resumes the group.",
-      "pickGroup": "Pick a group",
+      "pickGroup": "Choose a group",
       "submit": "Request server",
       "taken": "This group has one server, and it is there already.",
-      "title": "Request a server"
+      "title": "Request a server",
+      "descriptionStatic": "The group's one server starts within a moment.",
+      "eula": "No server starts before the EULA is accepted"
     },
     "state": {
       "DRAINING": "Draining",
@@ -1990,9 +2041,9 @@
   },
   "templates": {
     "activate": "Make active",
-    "activateDescription": "New servers of the group start from this version; running servers keep theirs until they are replaced.",
-    "activateTitle": "Make {{version}} the active version?",
-    "activated": "Active version changed",
+    "activateDescription": "{{version}}: new servers of the group start from it; running servers keep theirs until they are replaced.",
+    "activateTitle": "Make this version active?",
+    "activated": "Active now: {{version}}",
     "active": "Active",
     "columns": {
       "by": "By",
@@ -2002,13 +2053,13 @@
       "version": "Version"
     },
     "delete": "Delete version",
-    "deleteDescription": "The version is deleted for good. The active version cannot be deleted.",
+    "deleteDescription": "{{version}} is deleted for good.",
     "descriptionDynamic": "Each server starts from the active version. An upload becomes a new version you make active when you are ready.",
     "descriptionStatic": "The server starts from the active version. It saves its files every so often while it runs and when it stops, and each save becomes active, as an upload does.",
     "download": "Download",
     "empty": "No template yet",
     "emptyDescription": "Upload a .tar.gz of the server folder: worlds, configs and plugins or mods. OgCloud adds its own itself.",
-    "rollbackDescription": "This version is older than the active one; new servers start from it again. Newer versions stay kept until retention removes them.",
+    "rollbackDescription": "{{version}} is older than the active one; new servers start from it again, and running ones keep theirs until they are replaced. Newer versions stay until OgCloud cleans them up.",
     "source": {
       "BACKGROUND": "Background save",
       "IMPORT": "Import",
@@ -2029,14 +2080,14 @@
       "file": "File",
       "search": "Search Modrinth",
       "searchHint": "Packs that run on a server and have a version for {{profile}}. Your browser asks Modrinth directly.",
-      "pickPack": "Pick a modpack",
+      "pickPack": "Choose a modpack",
       "packs": "Modpacks",
       "noPacks": "No server modpack for {{profile}} matches.",
       "downloads_one": "{{formatted}} download",
       "downloads_other": "{{formatted}} downloads",
       "change": "Change",
       "release": "Release",
-      "noReleases": "This pack has no release for {{profile}}. Pick another one.",
+      "noReleases": "This pack has no release for {{profile}}. Choose another one.",
       "packFile": "Pack file",
       "fileHint": "A .mrpack from Modrinth, or the server pack (.zip) a CurseForge pack offers next to the one for players.",
       "choose": "Choose file",
@@ -2044,7 +2095,9 @@
       "fileRefused": "{{name}} is neither a .mrpack nor a .zip.",
       "effectDynamic": "The pack becomes a new version you make active when you are ready.",
       "effectStatic": "The pack becomes active at once and replaces this group's world and files at the next start. A running server's next save would replace the pack: start maintenance and stop the server first."
-    }
+    },
+    "named": "{{source}} of {{time}}",
+    "kept": "OgCloud keeps the active version and the three newest others."
   },
   "texts": {
     "errors": {

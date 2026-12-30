@@ -93,5 +93,10 @@ export function useListFilters<T extends Filters>(list: ListFilters<T>) {
       [],
     ),
     clear: useCallback(() => setFilters(rest), [rest]),
+    /** Narrows the list by these alone. */
+    only: useCallback(
+      (values: Partial<T>) => setFilters({ ...rest, ...values }),
+      [rest],
+    ),
   };
 }

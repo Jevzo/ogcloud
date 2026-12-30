@@ -7,8 +7,9 @@ import {
   RotateCcw,
   Square,
 } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
+import { GroupLink } from "../../links.tsx";
 
 const ACTION_LOOK: Record<
   ScalingLogView["action"],
@@ -38,9 +39,13 @@ export function ScalingCard({
         <EventItem
           key={entry.id}
           {...ACTION_LOOK[entry.action]}
-          title={t(`overview.scaling.actions.${entry.action}`, {
-            group: entry.groupId,
-          })}
+          title={
+            <Trans
+              t={t}
+              i18nKey={`overview.scaling.actions.${entry.action}`}
+              components={{ group: <GroupLink id={entry.groupId} /> }}
+            />
+          }
           detail={t(`overview.scaling.reasons.${entry.reason}`)}
           at={entry.occurredAt}
         />

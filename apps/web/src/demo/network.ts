@@ -173,25 +173,19 @@ export class DemoNetwork {
     const now = this.#settle();
     const point = (overview: OverviewView, at: number): LoadPointView => ({
       at: iso(at),
-      ...loadOf(overview, groupId),
+      ...first.loadOf(overview, groupId),
     });
-    const [start, whole] = [loadOf(this.#start, groupId), loadOf(this.#start)];
     const before = first
-      .loadHistory()
+      .loadHistory(groupId, this.#start)
       .points.slice(0, -1)
-      .filter(({ at }) => Date.parse(at) >= now - DAY_MS)
-      .map(({ at, players, running }) => ({
-        at,
-        players: Math.round((players * start.players) / whole.players),
-        running: Math.max(
-          Math.min(start.running, 1),
-          Math.round((running * start.running) / whole.running),
-        ),
-      }));
+      .filter(({ at }) => Date.parse(at) >= now - DAY_MS);
     return {
       points: [
         ...before,
-        ...this.#samples.map(({ at, overview }) => point(overview, at)),
+        ...this.#samples
+          // A sample of this very moment would stand there twice.
+          .filter(({ at }) => at !== now)
+          .map(({ at, overview }) => point(overview, at)),
         point(this.#overviewAt(now), now),
       ],
     };
@@ -311,11 +305,10 @@ export class DemoNetwork {
   requestServer(groupId: string): string {
     const now = this.#settle();
     const group = this.group(groupId);
-    const own = this.#machines(groupId).length;
-    if (own >= group.settings.scaling.maxInstances)
+    if (group.type === "STATIC" && this.#machines(groupId).length > 0)
       throw new Refusal(
         HttpStatus.CONFLICT,
-        `${groupId} already has all the servers it may have (${group.settings.scaling.maxInstances})`,
+        `Group ${groupId} is STATIC and has its one server already`,
       );
     return this.#world.start(group, now);
   }
@@ -839,20 +832,6 @@ function done(job: JobView, now: number, message: string): Partial<JobView> {
     completedSteps: job.totalSteps,
     message,
     finishedAt: iso(now),
-  };
-}
-
-/** The players and running servers of a group, or of the network. */
-function loadOf(
-  { groups, playersOnline }: OverviewView,
-  groupId?: string | null,
-) {
-  const group = groups.find(({ id }) => id === groupId);
-  if (groupId)
-    return { players: group?.players ?? 0, running: group?.running ?? 0 };
-  return {
-    players: playersOnline,
-    running: groups.reduce((sum, { running }) => sum + running, 0),
   };
 }
 

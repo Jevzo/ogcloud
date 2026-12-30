@@ -3,25 +3,57 @@ import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { DOCS } from "./demo/links.ts";
 import { useCanOpen } from "./permissions.ts";
 
 /** Mojang's end user licence agreement, which a network's owner accepts before servers start (D-0046). */
 const MINECRAFT_EULA_URL = "https://aka.ms/MinecraftEULA";
+const OUTSIDE = { target: "_blank", rel: "noreferrer" } as const;
 
 /** The way to read Minecraft's licence, in a tab of its own. */
 export function EulaLink({ className }: { className?: string }) {
   const { t } = useTranslation("web");
   return (
     <a
+      {...OUTSIDE}
       href={MINECRAFT_EULA_URL}
-      target="_blank"
-      rel="noreferrer"
       className={cn(linkLook, className)}
     >
       {t("actions.readEula")}
       <ExternalLink aria-hidden="true" size={14} />
     </a>
   );
+}
+
+/** Another site named in a sentence, opened in a tab of its own. */
+export function SiteLink({
+  href,
+  children,
+}: {
+  href: string;
+  // Set by the text around it, which `Trans` fills in.
+  children?: ReactNode;
+}) {
+  return (
+    <a
+      {...OUTSIDE}
+      href={href}
+      className="py-1 text-accent underline-offset-2 hover:underline"
+    >
+      {children}
+    </a>
+  );
+}
+
+/** A page of OgCloud's documentation named in a sentence, such as "run/troubleshooting/#servers". */
+export function DocsLink({
+  page,
+  children,
+}: {
+  page: string;
+  children?: ReactNode;
+}) {
+  return <SiteLink href={`${DOCS}/${page}`}>{children}</SiteLink>;
 }
 
 /** A record's name that leads to its page; the padding makes the line of text a 24 px target without moving it. */

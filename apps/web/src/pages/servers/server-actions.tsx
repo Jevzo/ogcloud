@@ -27,6 +27,7 @@ import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { CommandDialog } from "./command-dialog.tsx";
 import { KickPlayersDialog } from "./kick-players-dialog.tsx";
 import { MovePlayersDialog } from "./move-players-dialog.tsx";
+import { StopDialog } from "./stop-dialog.tsx";
 
 /** What the actions need to know about a server. */
 export interface ServerRef {
@@ -48,7 +49,8 @@ export const SERVER_ACTION_ICONS: Record<ServerAction, LucideIcon> = {
   kick: LogOut,
   kill: OctagonX,
 };
-const DANGEROUS: readonly ServerAction[] = ["kick", "kill"];
+/** Red in the menu as in their confirmation (D-0332). */
+const DANGEROUS: readonly ServerAction[] = ["stop", "kick", "kill"];
 /** Those a server's row and drawer show beside the menu. */
 const EVERYDAY: readonly ServerAction[] = ["move", "stop"];
 
@@ -137,17 +139,10 @@ export function useServerActions(): {
   const dialogs =
     server === undefined ? null : (
       <>
-        <ConfirmDialog
+        <StopDialog
           open={isOpen("stop")}
           onOpenChange={close}
-          title={t("servers.confirm.stopTitle", { name })}
-          description={
-            server.groupType === "PROXY"
-              ? t("servers.confirm.stopProxy")
-              : t("servers.confirm.stopDescription")
-          }
-          confirmLabel={t("servers.actions.stop")}
-          danger
+          server={server}
           onConfirm={() => sendStop({ id: server.id })}
         />
         <ConfirmDialog

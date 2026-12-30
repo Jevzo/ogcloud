@@ -514,7 +514,8 @@ export interface SettingsFormOptions<
   settingsOf: (view: V) => S;
   schema: StandardSchemaV1<{ settings: S }>;
   save: (settings: S, base: V) => Promise<A>;
-  onSaved: (answer: A) => void;
+  /** `base` is what the edits began from. */
+  onSaved: (answer: A, base: V) => void;
   /** `showLatest` makes the form take that view, dropping the edits. */
   onFailed: (
     error: unknown,
@@ -555,7 +556,7 @@ export function useSettingsForm<
       try {
         const answer = await save(value.settings, base);
         setStart({ base: answer.data, seen: view, sent: value.settings });
-        onSaved(answer);
+        onSaved(answer, base);
       } catch (error) {
         await onFailed(error, base, (latest) =>
           setStart({ base: latest, seen: latest }),
