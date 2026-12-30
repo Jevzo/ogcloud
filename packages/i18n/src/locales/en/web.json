@@ -2042,7 +2042,11 @@
     "title": "Template versions",
     "upload": "Upload template",
     "uploaded": "Uploaded a new version; make it active to use it",
-    "uploadedActive": "Uploaded and made active"
+    "uploadedActive": "Uploaded and made active",
+    "activateStatic": "{{version}}: the group's next server starts with its files, in place of those saved last.",
+    "activateReplaced": "{{version}} will not stay active: the group's server is still there, and its next save, at the latest as it stops, replaces it. Start the group's maintenance, stop the server and wait until it is gone first.",
+    "uploadedForNow": "Uploaded and active, until the group's server saves again",
+    "activeForNow": "Active until the group's server saves again: {{version}}"
   },
   "texts": {
     "errors": {

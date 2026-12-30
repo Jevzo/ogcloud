@@ -70,7 +70,10 @@ interface TemplatesPanelProps {
   profile: RuntimeProfileView | undefined;
   /** The save of a STATIC group's server becomes the active version, while it runs and when it stops (D-0123, D-0323). */
   mayStillSave: boolean;
-  /** Replaces its running servers, which keep the version they started from; none where nothing runs or for others. */
+  /**
+   * Replaces its running servers, which keep the version they started from. None where nothing runs, for others, and for
+   * a STATIC group, whose server would save over the version just chosen as it stops.
+   */
   restart: (() => void) | undefined;
 }
 
@@ -142,11 +145,13 @@ export function TemplatesPanel({
       done: (uploaded) =>
         uploaded === undefined
           ? undefined
-          : t(
-              type === "STATIC"
-                ? "templates.uploadedActive"
-                : "templates.uploaded",
-            ),
+          : mayStillSave
+            ? { message: t("templates.uploadedForNow"), tone: "warning" }
+            : t(
+                type === "STATIC"
+                  ? "templates.uploadedActive"
+                  : "templates.uploaded",
+              ),
     },
   );
   const download = useSend(
@@ -162,15 +167,14 @@ export function TemplatesPanel({
       promote.mutateAsync({ groupId, data: { versionId: id } }),
     {
       done: (_, version) => ({
-        message: t("templates.activated", { version: nameOf(version) }),
-        ...(restart === undefined
-          ? {}
-          : {
-              action: {
-                label: t("groups.actions.restart"),
-                onPress: restart,
-              },
-            }),
+        message: t(
+          mayStillSave ? "templates.activeForNow" : "templates.activated",
+          { version: nameOf(version) },
+        ),
+        ...(mayStillSave && { tone: "warning" }),
+        ...(restart !== undefined && {
+          action: { label: t("groups.actions.restart"), onPress: restart },
+        }),
       }),
     },
   );
@@ -350,10 +354,14 @@ export function TemplatesPanel({
           pending.target === undefined
             ? ""
             : t(
-                active !== undefined &&
-                  pending.target.createdAt < active.createdAt
-                  ? "templates.rollbackDescription"
-                  : "templates.activateDescription",
+                mayStillSave
+                  ? "templates.activateReplaced"
+                  : type === "STATIC"
+                    ? "templates.activateStatic"
+                    : active !== undefined &&
+                        pending.target.createdAt < active.createdAt
+                      ? "templates.rollbackDescription"
+                      : "templates.activateDescription",
                 { version: nameOf(pending.target) },
               )
         }

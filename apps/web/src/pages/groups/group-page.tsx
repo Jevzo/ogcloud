@@ -316,7 +316,9 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
                       )}
                       mayStillSave={mayStillSave}
                       restart={
-                        canWrite && (live?.running ?? 0) > 0
+                        canWrite &&
+                        view.type !== "STATIC" &&
+                        (live?.running ?? 0) > 0
                           ? restart
                           : undefined
                       }
