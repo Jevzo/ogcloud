@@ -64,6 +64,8 @@ export interface DrawerContent {
   picture?: ReactNode;
   /** Detail rows: the list's columns in their order, then what the list has no room for. */
   facts: ReactNode;
+  /** What belongs to it below its facts, such as what a change carried. */
+  more?: ReactNode;
 }
 
 interface RecordDrawerProps extends DrawerContent {
@@ -84,6 +86,7 @@ export function RecordDrawer({
   badges,
   picture,
   facts,
+  more,
   actions = [],
   openPage,
 }: RecordDrawerProps) {
@@ -126,6 +129,7 @@ export function RecordDrawer({
     >
       {picture}
       <Details>{facts}</Details>
+      {more}
     </Drawer>
   );
 }

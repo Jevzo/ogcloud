@@ -4,7 +4,6 @@ import {
   Loading,
   PAGE_TITLE_ID,
   PageHeader,
-  type ToastTone,
   useToast,
   Value,
 } from "@ogcloud/ui";
@@ -12,7 +11,12 @@ import { Outlet, useLocation } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertsContext, alertMessage, useAlertList } from "../alerts.ts";
+import {
+  ALERT_TONES,
+  AlertsContext,
+  alertMessage,
+  useAlertList,
+} from "../alerts.ts";
 import { DemoFoot } from "../demo/demo-foot.tsx";
 import { demoMode } from "../demo/mode.ts";
 import { type Alert, useLiveEvents } from "../live.ts";
@@ -35,12 +39,6 @@ import { NotAllowed } from "./no-page.tsx";
 import { focusPage, usePage } from "./page-focus.ts";
 import { LoginEnded, ShellFailure, SignedOut } from "./shell-failure.tsx";
 import { Sidebar } from "./sidebar.tsx";
-
-const ALERT_TONES: Record<Alert["severity"], ToastTone> = {
-  INFO: "info",
-  WARNING: "warning",
-  CRITICAL: "danger",
-};
 
 /** Everything behind sign-in: the sidebar, the header with search and live state, and the page. */
 export function AppShell() {

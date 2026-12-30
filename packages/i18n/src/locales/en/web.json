@@ -200,7 +200,7 @@
       "DELETE /api/v1/me/totp": "Authenticator removed",
       "DELETE /api/v1/npcs/{id}": "NPC deleted",
       "DELETE /api/v1/oauth-clients/{clientId}": "OAuth client deleted",
-      "DELETE /api/v1/permission-groups/{id}": "Permission group deleted",
+      "DELETE /api/v1/permission-groups/{id}": "Rank deleted",
       "DELETE /api/v1/players/{uuid}/notes/{id}": "Note about a player deleted",
       "DELETE /api/v1/portals/{id}": "Portal deleted",
       "DELETE /api/v1/punishment-templates/{id}": "Punishment template deleted",
@@ -237,7 +237,7 @@
       "POST /api/v1/npcs": "NPC created",
       "POST /api/v1/oauth-clients": "OAuth client created",
       "POST /api/v1/oauth-clients/{clientId}/secret": "OAuth client secret replaced",
-      "POST /api/v1/permission-groups": "Permission group created",
+      "POST /api/v1/permission-groups": "Rank created",
       "POST /api/v1/players/{uuid}/notes": "Note about a player added",
       "POST /api/v1/players/{uuid}/punishments": "Player punished",
       "POST /api/v1/players/{uuid}/punishments/lift": "Punishments lifted",
@@ -266,8 +266,8 @@
       "PUT /api/v1/network/maintenance": "Network maintenance switched",
       "PUT /api/v1/npcs/{id}": "NPC changed",
       "PUT /api/v1/oauth-clients/{clientId}": "OAuth client changed",
-      "PUT /api/v1/permission-groups/{id}": "Permission group changed",
-      "PUT /api/v1/players/{uuid}/rank": "Rank changed",
+      "PUT /api/v1/permission-groups/{id}": "Rank changed",
+      "PUT /api/v1/players/{uuid}/rank": "Player's rank set",
       "PUT /api/v1/portals/{id}": "Portal changed",
       "PUT /api/v1/punishment-templates/{id}": "Punishment template changed",
       "PUT /api/v1/punishments/{id}/end": "Punishment shortened",
@@ -287,26 +287,31 @@
       "arrived": "Since you opened the dashboard",
       "empty": "No alerts",
       "emptyDescription": "Alerts that arrive while the dashboard is open show here, such as a group that stopped starting servers.",
-      "problems": "Needs attention now"
+      "problems": "Needs attention now",
+      "group": "Show group"
     },
     "audit": {
       "action": "Action",
       "actor": "Who",
       "details": "Details",
-      "empty": "Nothing matches",
-      "emptyDescription": "Changes are kept for 90 days by default; loosen the filters to see more.",
+      "empty": "No changes yet",
+      "emptyDescription": "Changes are kept for 90 days by default.",
       "filter": {
         "action": "Action",
         "actor": "Who",
-        "actorExample": "Who, as user:…",
+        "actorExample": "Who: user:…",
         "from": "From",
-        "targetId": "Target id",
-        "targetType": "Target type",
+        "targetId": "Its id",
+        "targetType": "Changed what",
         "until": "Until"
       },
       "recordedAs": "Recorded as",
-      "target": "Target",
-      "when": "When"
+      "target": "What",
+      "when": "When",
+      "noMatch": "No change matches the filters",
+      "backwards": "“Until” lies before “From”",
+      "byThem": "Everything by them",
+      "aboutIt": "Everything about it"
     },
     "jobs": {
       "empty": "No jobs yet",
@@ -316,25 +321,34 @@
       "kinds": {
         "bundleRollout": "Runtime rollout",
         "forwardingRotate": "Forwarding token rotation",
-        "groupDelete": "Group delete",
+        "groupDelete": "Group deletion",
         "groupRestart": "Group restart",
         "networkRestart": "Network restart",
         "templateImport": "Modpack import"
       },
-      "message": "Status",
+      "message": "Message",
       "progress": "Progress",
       "state": {
         "FAILED": "Failed",
         "QUEUED": "Queued",
         "RUNNING": "Running",
         "SUCCEEDED": "Done"
-      }
+      },
+      "asked": "Asked for",
+      "started": "Started",
+      "finished": "Finished"
     },
     "scaling": {
       "decision": "Decision",
       "emptyDescription": "The autoscaler writes each start, drain and stop here; it keeps 30 days by default.",
-      "noMatch": "No scaling decisions for this group",
-      "reason": "Why"
+      "noMatch": "No scaling decision for this group",
+      "reason": "Why",
+      "actions": {
+        "START": "Server started",
+        "DRAIN": "Server draining",
+        "UNDRAIN": "Server kept",
+        "STOP": "Server stopped"
+      }
     },
     "sections": "Sections",
     "tabs": {
@@ -1263,17 +1277,17 @@
     },
     "scaling": {
       "actions": {
-        "DRAIN": "Draining a server in {{group}}",
-        "START": "Started a server in {{group}}",
-        "STOP": "Stopped a server in {{group}}",
-        "UNDRAIN": "Kept a draining server in {{group}}"
+        "START": "<group/>: server started",
+        "DRAIN": "<group/>: server draining",
+        "UNDRAIN": "<group/>: server kept",
+        "STOP": "<group/>: server stopped"
       },
       "all": "Open activity",
-      "empty": "No scaling decisions yet.",
+      "empty": "No scaling decisions yet",
       "reasons": {
-        "LOAD": "Players above the scale-up threshold",
-        "MIN_ONLINE": "Below the group's minimum online",
-        "SCALE_DOWN": "Players below the scale-down threshold",
+        "LOAD": "Load rose above what scales up",
+        "MIN_ONLINE": "Fewer servers than the fewest",
+        "SCALE_DOWN": "Load fell below what scales down",
         "STATIC": "A static group keeps its one server"
       },
       "title": "Recent scaling"

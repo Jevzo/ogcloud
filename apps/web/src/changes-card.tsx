@@ -21,7 +21,7 @@ import { loadFailure } from "./errors.ts";
 import { ActivityLink, EventItem, EventsCard } from "./event-item.tsx";
 import { useCan } from "./permissions.ts";
 
-const SHOWN = 6;
+const SHOWN = 5;
 // Enough to fill the card after what stands elsewhere is left out.
 const READ = 30;
 

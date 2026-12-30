@@ -204,25 +204,38 @@ export const problems: ProblemView[] = [
   },
 ];
 
+/** The last six characters of a server's id, which its name ends in; `fleet` counts through [FLEETS]. */
+function serverTail(fleet: number, index: number): string {
+  return (0x3fa9c1 + fleet * 0x10f3 + index * 0x2b7d)
+    .toString(16)
+    .padStart(6, "0");
+}
+
+function serverId(fleet: number, index: number): string {
+  return `0195b1d2-7c4e-7a10-9f3e-2b8d4c${serverTail(fleet, index)}`;
+}
+
 function scaling(): ScalingLogView[] {
   const entries: [
-    number,
+    minutes: number,
     ScalingLogView["action"],
-    string,
+    group: string,
+    server: string,
     ScalingLogView["reason"],
   ][] = [
-    [2, "START", "bedwars", "LOAD"],
-    [9, "DRAIN", "lobby", "SCALE_DOWN"],
-    [14, "START", "lobby", "MIN_ONLINE"],
-    [38, "UNDRAIN", "proxy", "LOAD"],
-    [71, "STOP", "bedwars", "SCALE_DOWN"],
+    [2, "START", "bedwars", serverId(2, 1), "LOAD"],
+    [9, "DRAIN", "lobby", serverId(1, 5), "SCALE_DOWN"],
+    [14, "START", "lobby", serverId(1, 4), "MIN_ONLINE"],
+    [38, "UNDRAIN", "proxy", serverId(0, 1), "LOAD"],
+    // One that is long gone.
+    [71, "STOP", "bedwars", serverId(2, 40), "SCALE_DOWN"],
   ];
-  return entries.map(([minutes, action, groupId, reason], index) => ({
+  return entries.map(([minutes, action, groupId, serverId, reason], index) => ({
     id: `0195b1d2-7c4e-7a10-9f3e-00000000000${index}`,
     occurredAt: minutesAgo(minutes),
     groupId,
     action,
-    serverId: null,
+    serverId,
     reason,
   }));
 }
@@ -328,15 +341,12 @@ function vitalsOf(fleet: Fleet, index: number): ServerVitalsView {
 /** The 25 live servers the overview counts, with ids that look like the controller's UUIDv7s. */
 export const servers: readonly ServerView[] = FLEETS.flatMap((fleet, f) =>
   fleet.players.map((players, index) => {
-    const tail = (0x3fa9c1 + f * 0x10f3 + index * 0x2b7d)
-      .toString(16)
-      .padStart(6, "0");
-    const id = `0195b1d2-7c4e-7a10-9f3e-2b8d4c${tail}`;
+    const id = serverId(f, index);
     const state = fleet.states?.[index] ?? "RUNNING";
     const started = state === "STARTING" ? null : minutesAgo(30 + index * 47);
     return {
       id,
-      displayName: `${fleet.group}-${tail}`,
+      displayName: `${fleet.group}-${serverTail(f, index)}`,
       groupId: fleet.group,
       groupType: fleet.type,
       profileId: fleet.profile,
@@ -969,7 +979,7 @@ export const jobs: JobView[] = [
     id: "0195b1d2-7c4e-7a10-9f3e-0000000c0001",
     kind: "group.restart",
     state: "RUNNING",
-    payload: { groupId: "bedwars" },
+    payload: { groupId: "bedwars", batchSize: "5" },
     completedSteps: 9,
     totalSteps: 15,
     message: "Replacing batch 2 of 3",
@@ -985,7 +995,7 @@ export const jobs: JobView[] = [
     payload: { profileId: "paper-26.3" },
     completedSteps: 21,
     totalSteps: 21,
-    message: "Every server runs the new bundle",
+    message: "servers of paper-26.3 run the new bundle",
     createdBy: OWN_ACTOR,
     createdAt: minutesAgo(300),
     startedAt: minutesAgo(300),

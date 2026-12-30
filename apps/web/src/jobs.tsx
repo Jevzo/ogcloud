@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Load } from "./load.tsx";
+import { useRuntimeName } from "./pages/network/runtime-names.ts";
 import { useCanOpen } from "./permissions.ts";
 import { HOUR_MS, MINUTE_MS, RUNNING_REFRESH_MS } from "./timing.ts";
 
@@ -38,19 +39,35 @@ export const JOB_LOOK = {
 export const isActive = (job: JobView): boolean => job.finishedAt == null;
 
 /** The group or the runtime a job is about, or none for one about the whole network. */
-export const jobSubject = ({ payload }: JobView): string | undefined =>
+const jobSubject = ({ payload }: JobView): string | undefined =>
   payload.groupId ?? payload.profileId;
 
-/** What a kind of job is called; one newer than this dashboard goes by the API's name. */
-export function useJobKind(): (kind: string) => string {
+/** What a job is called: its kind, by the API's name where that is newer than this dashboard, and what it is about. */
+export function useJobName(): {
+  kindOf: (job: JobView) => string;
+  nameOf: (job: JobView, kind?: string) => string;
+} {
   const { t } = useTranslation("web");
-  return useCallback(
-    (kind) =>
+  const runtimeName = useRuntimeName();
+  const kindOf = useCallback(
+    ({ kind }: JobView) =>
       Object.hasOwn(LABELS, kind)
         ? t(`activity.jobs.kinds.${LABELS[kind as JobKind]}`)
         : kind,
     [t],
   );
+  const nameOf = useCallback(
+    (job: JobView, kind = kindOf(job)) => {
+      const { groupId, profileId } = job.payload;
+      const subject =
+        profileId === undefined ? groupId : runtimeName(profileId);
+      return subject === undefined
+        ? kind
+        : t("activity.jobs.kindFor", { kind, subject });
+    },
+    [t, kindOf, runtimeName],
+  );
+  return { kindOf, nameOf };
 }
 
 /** The toast about a job that just started, with the way to where all of them stand. */
@@ -102,7 +119,7 @@ interface JobNotesProps {
  */
 export function JobNotes({ kinds, groupId, onFinished, next }: JobNotesProps) {
   const { t } = useTranslation("web");
-  const kindOf = useJobKind();
+  const { kindOf, nameOf } = useJobName();
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const list = useJobList(
     { limit: RECENT_JOBS },
@@ -132,11 +149,8 @@ export function JobNotes({ kinds, groupId, onFinished, next }: JobNotesProps) {
   }, [finished, onFinished]);
 
   const titleOf = (job: JobView) => {
-    const kind = t(`jobs.state.${job.state}`, { kind: kindOf(job.kind) });
-    const subject = groupId === undefined ? jobSubject(job) : undefined;
-    return subject === undefined
-      ? kind
-      : t("activity.jobs.kindFor", { kind, subject });
+    const kind = t(`jobs.state.${job.state}`, { kind: kindOf(job) });
+    return groupId === undefined ? nameOf(job, kind) : kind;
   };
   const latest = jobs[0];
   return (

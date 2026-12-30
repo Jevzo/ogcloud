@@ -31,7 +31,7 @@ export function EventItem({
 }: {
   icon: LucideIcon;
   tone?: Tone;
-  title: string;
+  title: ReactNode;
   detail: ReactNode;
   at: string;
   /** Shows the event in full; its title becomes the button. */

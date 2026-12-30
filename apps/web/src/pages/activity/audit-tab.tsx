@@ -6,27 +6,23 @@ import {
 import {
   Combobox,
   columnsFor,
-  DataTable,
   DateTimePicker,
-  Drawer,
-  EmptyState,
   FilterBar,
   Input,
 } from "@ogcloud/ui";
-import { ScrollText } from "lucide-react";
-import { useMemo, useState } from "react";
+import { FileSearch, ScrollText, UserSearch } from "lucide-react";
+import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorName } from "../../actor.tsx";
 import { Ago } from "../../ago.tsx";
 import { useActionName, useActionOptions } from "../../audit-action.ts";
-import { actorColumn, agoColumn, monoColumn } from "../../columns.tsx";
+import { AuditTarget, useTargetOptions } from "../../audit-target.tsx";
+import { actorColumn, agoColumn } from "../../columns.tsx";
 import { DetailRow, Details, Mono } from "../../details.tsx";
-import { loadFailure } from "../../errors.ts";
-import { useHeld } from "../../held.ts";
 import { useListFilters } from "../../list-filters.ts";
-import { ListCard } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
 import { placeholderAudit } from "../../placeholders.ts";
+import { RecordList } from "../../record-list.tsx";
 
 const columns = columnsFor<AuditEntryView>();
 
@@ -52,7 +48,13 @@ export const AUDIT_FILTERS = {
   },
   takes: { actor: isActor, from: isTime, until: isTime },
 };
-type AuditFilter = keyof typeof AUDIT_FILTERS.rest;
+
+// The six share one row from the smallest layout up, and grow no wider than what they hold needs.
+const FILTER = "min-w-0 max-w-52 flex-1 basis-0";
+
+/** What was changed, as the log names it: "groups bedwars". */
+const recordedTarget = ({ targetType, targetId }: AuditEntryView) =>
+  `${targetType} ${targetId}`.trim();
 
 /** Every change made through the API or in game, newest first, narrowed by who, what, which and when. */
 export function AuditTab() {
@@ -60,21 +62,25 @@ export function AuditTab() {
   const fetchAudit = useLogAuditHook();
   const nameOf = useActionName();
   const actions = useActionOptions();
-  const { filters, settled, set, active, clear } =
+  const targets = useTargetOptions();
+  const { filters, settled, set, active, clear, only } =
     useListFilters(AUDIT_FILTERS);
   const audit = usePaged(getLogAuditQueryKey(settled), (page) =>
     fetchAudit({ ...settled, ...page }),
   );
-  const [opened, setOpened] = useState<AuditEntryView | null>(null);
-  // The six share the row, so they fit on one line from the smallest layout up.
+  // Both as `toISOString` writes them, so they compare as they are.
+  const backwards =
+    filters.from !== "" &&
+    filters.until !== "" &&
+    filters.until <= filters.from;
   const textFilter = (
-    key: AuditFilter,
+    key: "actor" | "targetId",
     placeholder = t(`activity.audit.filter.${key}`),
     invalid = false,
   ) => (
     <Input
       mono
-      className="min-w-0 flex-1 basis-0"
+      className={FILTER}
       aria-label={t(`activity.audit.filter.${key}`)}
       aria-invalid={invalid ? true : undefined}
       placeholder={placeholder}
@@ -82,10 +88,25 @@ export function AuditTab() {
       onChange={(event) => set(key, event.target.value)}
     />
   );
+  const choice = (
+    key: "action" | "targetType",
+    options: ReturnType<typeof useActionOptions>,
+  ) => (
+    <div className={FILTER}>
+      <Combobox
+        aria-label={t(`activity.audit.filter.${key}`)}
+        options={options}
+        value={filters[key] === "" ? undefined : filters[key]}
+        onValueChange={(value) => set(key, value)}
+        placeholder={t(`activity.audit.filter.${key}`)}
+      />
+    </div>
+  );
   const timeFilter = (key: "from" | "until") => (
     <DateTimePicker
-      className="min-w-0 flex-1 basis-0"
+      className={FILTER}
       aria-label={t(`activity.audit.filter.${key}`)}
+      aria-invalid={backwards ? true : undefined}
       placeholder={t(`activity.audit.filter.${key}`)}
       value={filters[key] === "" ? null : new Date(filters[key])}
       onChange={(time) => set(key, time?.toISOString() ?? "")}
@@ -113,13 +134,12 @@ export function AuditTab() {
           id: "action",
           header: () => t("activity.audit.action"),
         }),
-        monoColumn(
-          columns,
-          "target",
-          t("activity.audit.target"),
-          (entry) => `${entry.targetType} ${entry.targetId}`.trim(),
-          true,
-        ),
+        columns.accessor(recordedTarget, {
+          id: "target",
+          header: () => t("activity.audit.target"),
+          meta: { text: "rest" },
+          cell: (cell) => <AuditTarget entry={cell.row.original} />,
+        }),
       ]),
     [t, nameOf],
   );
@@ -132,97 +152,116 @@ export function AuditTab() {
           t("activity.audit.filter.actorExample"),
           filters.actor.trim() !== "" && !isActor(filters.actor.trim()),
         )}
-        <div className="min-w-0 flex-[1.5] basis-0">
-          <Combobox
-            aria-label={t("activity.audit.filter.action")}
-            options={actions}
-            value={filters.action === "" ? undefined : filters.action}
-            onValueChange={(action) => set("action", action)}
-            placeholder={t("activity.audit.filter.action")}
-          />
-        </div>
-        {textFilter("targetType")}
+        {choice("action", actions)}
+        {choice("targetType", targets)}
         {textFilter("targetId")}
         {timeFilter("from")}
         {timeFilter("until")}
       </FilterBar>
-      <ListCard paged={audit}>
-        <DataTable
-          label={t("activity.tabs.audit")}
-          data={audit.items}
-          failure={loadFailure(audit, t)}
-          columns={auditColumns}
-          getRowId={(entry) => entry.id}
-          placeholder={placeholderAudit}
-          loading={audit.pending}
-          partial={audit.hasMore}
-          onRowOpen={setOpened}
-          fills
-          empty={
-            <EmptyState
-              icon={ScrollText}
-              title={t("activity.audit.empty")}
-              description={t("activity.audit.emptyDescription")}
-            />
-          }
-        />
-      </ListCard>
-      <AuditDrawer entry={opened} onClose={() => setOpened(null)} />
+      <RecordList
+        label={t("activity.tabs.audit")}
+        list={audit}
+        columns={auditColumns}
+        getRowId={(entry) => entry.id}
+        placeholder={placeholderAudit}
+        empty={{
+          icon: ScrollText,
+          title: t("activity.audit.empty"),
+          description: t("activity.audit.emptyDescription"),
+          narrowed: active
+            ? {
+                title: t(
+                  backwards
+                    ? "activity.audit.backwards"
+                    : "activity.audit.noMatch",
+                ),
+                description: t("activity.audit.emptyDescription"),
+                clear,
+              }
+            : undefined,
+        }}
+        actions={(entry) => [
+          [
+            {
+              label: t("activity.audit.byThem"),
+              icon: UserSearch,
+              inline: true,
+              onSelect: () => only({ actor: entry.actor }),
+            },
+            ...(entry.targetId === ""
+              ? []
+              : [
+                  {
+                    label: t("activity.audit.aboutIt"),
+                    icon: FileSearch,
+                    inline: true,
+                    onSelect: () =>
+                      only({
+                        targetType: entry.targetType,
+                        targetId: entry.targetId,
+                      }),
+                  },
+                ]),
+          ],
+        ]}
+        drawer={(entry) => ({
+          title: nameOf(entry.action),
+          facts: <AuditFacts entry={entry} />,
+          more: <Carried metadata={entry.metadata} />,
+        })}
+      />
     </div>
   );
 }
 
-/** One change in full, read-only: who made it, what it did to what, and what it carried (D-0231). */
-function AuditDrawer({
-  entry: current,
-  onClose,
-}: {
-  entry: AuditEntryView | null;
-  onClose: () => void;
-}) {
+/** A change as it was recorded, under the names of who made it and of what it changed. */
+function AuditFacts({ entry }: { entry: AuditEntryView }) {
   const { t } = useTranslation("web");
-  const nameOf = useActionName();
-  // The drawer slides out still showing what it showed.
-  const entry = useHeld(current);
-  if (entry === null) return null;
-  const metadata = Object.entries(entry.metadata);
   return (
-    <Drawer
-      open={current !== null}
-      onOpenChange={(open) => (open ? undefined : onClose())}
-      title={nameOf(entry.action)}
-    >
+    <>
+      <DetailRow label={t("activity.audit.when")}>
+        <Ago at={entry.occurredAt} className="" />
+      </DetailRow>
+      <DetailRow label={t("activity.audit.actor")}>
+        <Recorded as={entry.actor}>
+          <ActorName actor={entry.actor} />
+        </Recorded>
+      </DetailRow>
+      <DetailRow label={t("activity.audit.target")}>
+        <Recorded as={recordedTarget(entry)}>
+          <AuditTarget entry={entry} />
+        </Recorded>
+      </DetailRow>
+      <DetailRow label={t("activity.audit.recordedAs")}>
+        <Mono className="break-all">{entry.action}</Mono>
+      </DetailRow>
+    </>
+  );
+}
+
+function Recorded({ as, children }: { as: string; children: ReactNode }) {
+  return (
+    <span className="flex flex-col">
+      <span>{children}</span>
+      <Mono className="break-all text-text-3">{as}</Mono>
+    </span>
+  );
+}
+
+/** What a change carried, such as the fields it changed, by the API's names (D-0330). */
+function Carried({ metadata }: Pick<AuditEntryView, "metadata">) {
+  const { t } = useTranslation("web");
+  const values = Object.entries(metadata);
+  return values.length === 0 ? null : (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-heading">{t("activity.audit.details")}</h3>
       <Details>
-        <DetailRow label={t("activity.audit.when")}>
-          <Ago at={entry.occurredAt} className="" />
-        </DetailRow>
-        <DetailRow label={t("activity.audit.actor")}>
-          <span className="flex flex-col">
-            <ActorName actor={entry.actor} />
-            <Mono className="break-all text-text-3">{entry.actor}</Mono>
-          </span>
-        </DetailRow>
-        <DetailRow label={t("activity.audit.target")}>
-          <Mono className="break-all">
-            {`${entry.targetType} ${entry.targetId}`.trim()}
-          </Mono>
-        </DetailRow>
-        <DetailRow label={t("activity.audit.recordedAs")}>
-          <Mono className="break-all">{entry.action}</Mono>
-        </DetailRow>
+        {values.map(([key, value]) => (
+          <DetailRow key={key} label={key}>
+            <Mono className="break-all">{value}</Mono>
+          </DetailRow>
+        ))}
       </Details>
-      {metadata.length === 0 ? null : (
-        <section className="flex flex-col gap-2">
-          <h3 className="text-heading">{t("activity.audit.details")}</h3>
-          <Details>
-            {metadata.map(([key, value]) => (
-              <DetailRow key={key} label={key}>
-                <Mono className="break-all">{value}</Mono>
-              </DetailRow>
-            ))}
-          </Details>
-        </section>
-      )}
-    </Drawer>
+    </section>
   );
 }
