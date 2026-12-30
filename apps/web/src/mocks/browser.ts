@@ -176,7 +176,17 @@ export async function startMocks(): Promise<void> {
     getSetupStatusMockHandler({ pending: true }),
     getNpcListMockHandler(npcs),
     getPortalListMockHandler(portals),
-    getLogAuditMockHandler({ items: auditEntries, nextCursor: null }),
+    getLogAuditMockHandler(({ request }) => {
+      const asked = new URL(request.url).searchParams;
+      return {
+        items: auditEntries.filter((entry) =>
+          (["actor", "action", "targetType", "targetId"] as const).every(
+            (field) => !asked.get(field) || entry[field] === asked.get(field),
+          ),
+        ),
+        nextCursor: null,
+      };
+    }),
     getLogScalingMockHandler({
       items: overview.recentScaling,
       nextCursor: null,

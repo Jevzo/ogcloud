@@ -1488,7 +1488,7 @@
   "privacy": {
     "effects": {
       "deleted": {
-        "text": "A player's record, rank, seen times and profile; a user's account, passkeys, authenticator and logins. A player who is online cannot be erased.",
+        "text": "A player's record, rank, notes, past punishments and the cases about them, with their files; a user's account, passkeys, authenticator and sign-ins. A player who is online cannot be erased.",
         "title": "Erased at once"
       },
       "expires": {
@@ -1500,7 +1500,7 @@
         "title": "Export"
       },
       "pseudonym": {
-        "text": "Audit entries and the authors of jobs and templates stay, so the history is whole without naming them.",
+        "text": "Audit entries and the authors of jobs and templates stay, so the history is whole without naming them. A mute or ban that still runs keeps the player's UUID and its reason.",
         "title": "Kept under a pseudonym"
       },
       "title": "What export and erasure do",
@@ -1510,9 +1510,9 @@
       }
     },
     "erase": "Erase data",
-    "erasePlayerDescription": "Their player record, rank and profile go for good.",
+    "erasePlayerDescription": "Their record, rank, notes, past punishments and the cases about them go for good. A mute or ban that still runs stays until it ends.",
     "eraseTitle": "Erase {{name}}'s data?",
-    "eraseUserDescription": "Their account, passkeys, authenticator and logins go for good.",
+    "eraseUserDescription": "Their account, passkeys, authenticator and sign-ins go for good. What they did stays, without their name.",
     "erased": "Erased {{name}}'s data",
     "export": "Export data",
     "exported": "Exported {{name}}'s data",
@@ -1529,9 +1529,10 @@
     "noMatch": "Nobody found",
     "noMatchDescription": "Players are found by the start of their name.",
     "noUserDescription": "Dashboard users are found by any part of their username or email.",
+    "onlineStays": "Can be erased once they have left the network",
     "players": "Players",
     "recent": {
-      "detail": "{{target}} by <actor/>",
+      "detail": "<target/> by <actor/>",
       "empty": "No exports or erasures yet.",
       "title": "Recent requests"
     },

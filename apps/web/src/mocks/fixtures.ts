@@ -921,6 +921,20 @@ export const auditEntries: AuditEntryView[] = [
     95,
   ],
   ["PUT /api/v1/network", "network", "", "client:ogcloud-discord-bot", 180],
+  [
+    "GET /api/v1/privacy/players/{uuid}",
+    "privacy",
+    "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5c00",
+    OWN_ACTOR,
+    1_300,
+  ],
+  [
+    "POST /api/v1/privacy/players/{uuid}/erasure",
+    "privacy",
+    "erased-7f0c5e1a",
+    OWN_ACTOR,
+    2_900,
+  ],
 ].map(([action, targetType, targetId, actor, minutes], index) => ({
   id: `0195b1d2-7c4e-7a10-9f3e-0000000b${index.toString().padStart(4, "0")}`,
   occurredAt: minutesAgo(Number(minutes)),

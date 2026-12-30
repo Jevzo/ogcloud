@@ -38,6 +38,7 @@ export function usePrivacyActions(
   exportData: (subject: PrivacySubject) => Promise<boolean>;
   askErase: (subject: PrivacySubject) => void;
   canExport: boolean;
+  canErase: boolean;
   mayErase: (subject: PrivacySubject) => boolean;
   dialogs: ReactNode;
 } {
@@ -108,6 +109,7 @@ export function usePrivacyActions(
     exportData,
     askErase: (target) => pending.open("erase", target),
     canExport,
+    canErase,
     mayErase,
     dialogs: (
       <ConfirmDialog
