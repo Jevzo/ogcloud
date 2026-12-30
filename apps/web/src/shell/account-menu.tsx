@@ -4,6 +4,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { ChevronsUpDown, Layers, LogOut, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Initials } from "../avatar.tsx";
+import { demoMode } from "../demo/mode.ts";
+import { sitePages } from "../demo/site-pages.ts";
 import { useSignOut } from "../session-context.ts";
 
 interface AccountMenuProps {
@@ -50,6 +52,7 @@ export function AccountMenu({ me }: AccountMenuProps) {
             onSelect: () => void signOut(),
           },
         ],
+        ...(demoMode ? [sitePages(t)] : []),
       ]}
       trigger={
         <button
