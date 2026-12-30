@@ -1,16 +1,23 @@
 import { Command } from "cmdk";
 import { Check, ChevronDown } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
 import { controlTrigger } from "./input.tsx";
 import { optionRow, Popover } from "./popover.tsx";
 import { ListNote, type SelectOption } from "./select.tsx";
 
+/** A choice of a combobox, whose rows may be taller. */
+export interface ComboboxOption<T extends string> extends SelectOption<T> {
+  /** A sentence below the label on what is chosen with it. */
+  detail?: string;
+}
+
 interface OptionListProps<T extends string> {
-  options: readonly SelectOption<T>[];
+  options: readonly ComboboxOption<T>[];
   selected: T | undefined;
   onPick: (value: T) => void;
+  onType: (typed: string) => void;
   mono: boolean;
   allowOther: boolean;
   empty: ReactNode;
@@ -28,6 +35,7 @@ function OptionList<T extends string>({
   options,
   selected,
   onPick,
+  onType,
   mono,
   allowOther,
   empty,
@@ -42,7 +50,10 @@ function OptionList<T extends string>({
       <Command.Input
         placeholder={t(allowOther ? "list.searchOrType" : "list.search")}
         value={search}
-        onValueChange={setSearch}
+        onValueChange={(next) => {
+          setSearch(next);
+          onType(next.trim());
+        }}
         className="h-control border-border-subtle border-b bg-transparent px-3 outline-none placeholder:text-text-3"
       />
       <Command.List className="max-h-72 overflow-y-auto p-1">
@@ -59,18 +70,26 @@ function OptionList<T extends string>({
             <Command.Item
               key={option.value}
               value={option.value}
-              keywords={[option.label]}
+              keywords={[option.label, option.detail ?? ""]}
               onSelect={() => onPick(option.value)}
-              className={optionRow}
+              className={cn(
+                optionRow,
+                option.detail !== undefined && "h-auto py-1.5",
+              )}
             >
-              <span
-                className={cn(
-                  "flex-1 truncate",
-                  mono && "font-mono text-mono",
-                  current && "font-label text-accent",
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span
+                  className={cn(
+                    "truncate",
+                    mono && "font-mono text-mono",
+                    current && "font-label text-accent",
+                  )}
+                >
+                  {option.label}
+                </span>
+                {option.detail === undefined ? null : (
+                  <span className="text-meta text-text-3">{option.detail}</span>
                 )}
-              >
-                {option.label}
               </span>
               <span className="max-w-3/5 truncate text-meta text-text-3">
                 {option.hint}
@@ -106,12 +125,12 @@ function OptionList<T extends string>({
 
 interface ComboboxProps<T extends string> {
   id?: string;
-  options: readonly SelectOption<T>[];
+  options: readonly ComboboxOption<T>[];
   value: T | undefined;
   onValueChange: (value: T) => void;
   placeholder: string;
   mono?: boolean;
-  /** Offers what was typed as well, where the options are only suggestions. */
+  /** Takes what was typed as well, where the options are only suggestions; leaving the list keeps it, Escape does not. */
   allowOther?: boolean;
   /** Why there is nothing to choose, such as a list still loading. */
   empty?: ReactNode;
@@ -133,14 +152,27 @@ export function Combobox<T extends string>({
   ...trigger
 }: ComboboxProps<T>) {
   const [open, setOpen] = useState(false);
+  const typed = useRef("");
   // A value of one's own, or one whose option is gone, still shows.
   const shown =
     options.find((option) => option.value === value)?.label ?? (value || null);
   return (
     <Popover
       open={open}
-      onOpenChange={setOpen}
-      className="w-(--radix-popover-trigger-width) min-w-64"
+      onOpenChange={(next) => {
+        typed.current = "";
+        setOpen(next);
+      }}
+      onLeave={() => {
+        if (allowOther && typed.current !== "")
+          onValueChange(typed.current as T);
+      }}
+      className={cn(
+        "w-(--radix-popover-trigger-width)",
+        options.some((option) => option.detail !== undefined)
+          ? "min-w-96"
+          : "min-w-64",
+      )}
       trigger={
         <button
           type="button"
@@ -169,6 +201,9 @@ export function Combobox<T extends string>({
         onPick={(option) => {
           onValueChange(option);
           setOpen(false);
+        }}
+        onType={(next) => {
+          typed.current = next;
         }}
         mono={mono}
         allowOther={allowOther}
