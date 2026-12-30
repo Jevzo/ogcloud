@@ -41,9 +41,12 @@ export function usePaged<T>(
     initialPageParam: undefined as string | undefined,
     enabled,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    refetchInterval: ({ state: { data } }) => {
+    refetchInterval: ({ state: { data, error, fetchMeta } }) => {
       const pages = data?.pages ?? [];
-      if (refetchInterval === undefined || pages.length > 1) return false;
+      // A next page that did not come counts as asked for: reading again would take away why.
+      const wantsMore = error !== null && fetchMeta?.fetchMore !== undefined;
+      if (refetchInterval === undefined || pages.length > 1 || wantsMore)
+        return false;
       return typeof refetchInterval === "number"
         ? refetchInterval
         : refetchInterval(pages.flatMap((page) => page.items));
@@ -57,6 +60,7 @@ export function usePaged<T>(
     error: query.error,
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
+    moreError: query.isFetchNextPageError ? query.error : null,
     loadMore: () => void query.fetchNextPage(),
     refetch: () => query.refetch(),
   };
@@ -70,6 +74,8 @@ export interface Loaded<T> {
   refetch: Press;
   hasMore: boolean;
   loadingMore: boolean;
+  /** Why the next page did not come, or null. */
+  moreError: unknown;
   loadMore: () => void;
 }
 
@@ -98,6 +104,7 @@ export function inFull(
     refetch,
     hasMore: false,
     loadingMore: false,
+    moreError: null,
     loadMore: () => undefined,
   };
 }
