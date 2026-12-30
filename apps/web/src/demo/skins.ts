@@ -58,9 +58,13 @@ function pixels(look: Look): { colour: string; x: number; y: number }[] {
   );
 }
 
-export const asImage = (viewBox: string, shapes: string) =>
+export const asImage = (
+  viewBox: string,
+  shapes: string,
+  [width, height]: readonly [width?: number, height?: number] = [],
+) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" shape-rendering="crispEdges">${shapes}</svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"${width === undefined ? "" : ` width="${width}" height="${height}"`} shape-rendering="crispEdges">${shapes}</svg>`,
   )}`;
 
 function head(look: Look): string {

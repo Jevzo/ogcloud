@@ -189,7 +189,7 @@ for (const theme of THEMES) {
   test(`work on cases, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/cases", theme);
-    await page.getByRole("cell", { name: "B4rt" }).click();
+    await page.getByRole("cell", { name: "Griefing" }).click();
     await page.getByRole("dialog").waitFor();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}case-drawer-${theme}.png` });
@@ -211,6 +211,10 @@ for (const theme of THEMES) {
     await picture.click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}case-file-${theme}.png` });
+    await page.keyboard.press("ArrowLeft");
+    await page.getByRole("button", { name: /in full size/ }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-file-full-${theme}.png` });
   });
 
   test(`closing a case, ${theme}`, async ({ page }) => {

@@ -52,9 +52,16 @@ const FIRE = [
   "dddddddddddddttddddddddd",
 ];
 
-/** One as wide as a screen, one held upright. */
-const WIDE = { blocks: BRIDGE, view: "0 0 24 13.5" };
-const SCENES = [WIDE, { blocks: FIRE, view: "6 1 10 13" }];
+/** One as wide as a screen, one held upright; as large as such pictures are, so there is something to look closer at. */
+const WIDE = {
+  blocks: BRIDGE,
+  view: "0 0 24 13.5",
+  size: [1_920, 1_080],
+} as const;
+const SCENES = [
+  WIDE,
+  { blocks: FIRE, view: "6 1 10 13", size: [1_000, 1_300] },
+] as const;
 
 /** One of the scenes, always the same for the same file. */
 export function drawnScreenshot(id: string): string {
@@ -67,5 +74,5 @@ export function drawnScreenshot(id: string): string {
         `<rect x="${x}" y="${y}" width="1" height="1" fill="${COLOURS[key]}"/>`,
     ),
   );
-  return asImage(scene.view, blocks.join(""));
+  return asImage(scene.view, blocks.join(""), scene.size);
 }

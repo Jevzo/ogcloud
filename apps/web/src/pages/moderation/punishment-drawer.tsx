@@ -1,9 +1,10 @@
 import type { PunishmentView } from "@ogcloud/api-client";
+import { linkLook } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { DetailRow } from "../../details.tsx";
-import { MENTION_LINK, PlayerLink } from "../../links.tsx";
+import { PlayerLink } from "../../links.tsx";
 import {
   type DrawerContent,
   RecordDrawer,
@@ -90,7 +91,7 @@ export function usePunishmentContent({
               <Link
                 to="/cases/$caseId"
                 params={{ caseId }}
-                className={MENTION_LINK}
+                className={linkLook}
               >
                 {t("punishments.openCase")}
               </Link>

@@ -219,8 +219,10 @@ export function PunishmentsPage() {
             : { to: "/players/$playerId", params: { playerId: playerUuid } }
         }
         actions={(punishment) => [
-          punishment.caseId == null ? [] : [caseItem(punishment.caseId)],
-          actions.itemsFor(punishment),
+          [
+            ...(punishment.caseId == null ? [] : [caseItem(punishment.caseId)]),
+            ...actions.itemsFor(punishment),
+          ],
         ]}
         drawer={contentOf}
       />

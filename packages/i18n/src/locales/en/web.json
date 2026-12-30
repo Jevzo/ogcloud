@@ -422,18 +422,20 @@
     },
     "files": {
       "add": "Add file",
-      "added": "File added",
+      "added": "Added {{name}}",
       "broken": "This file cannot be shown. It may be gone, or your browser does not know what is in it.",
       "by": "Added by {{name}}, {{size}}.",
       "delete": {
         "action": "Delete file",
-        "description": "{{name}} goes for good.",
-        "done": "File deleted",
-        "title": "Delete this file?"
+        "description": "It is gone for everybody, for good."
       },
       "full": "This case holds all {{count}} files it takes.",
+      "fullSize": "{{name}} in full size",
       "hint": "PNG, JPEG, WebP, MP4 or WebM, up to {{size}} each.",
+      "next": "Next file",
       "none": "Nobody has added a picture or a video.",
+      "place": "{{at}} of {{count}}",
+      "previous": "Previous file",
       "title": "Pictures and videos",
       "tooBig": "{{name}} is larger than the {{size}} a file may have."
     },
