@@ -730,7 +730,6 @@
       "endMaintenance": "End maintenance",
       "maintenanceEnded": "Maintenance ended for {{id}}",
       "maintenanceStarted": "Maintenance started for {{id}}",
-      "open": "Open",
       "restart": "Restart",
       "restarting": "Restarting {{id}}",
       "restore": "Restore",
@@ -738,7 +737,8 @@
       "resume": "Resume starts",
       "resumed": "{{id}} starts servers again",
       "startMaintenance": "Start maintenance",
-      "undo": "Undo"
+      "undo": "Undo",
+      "requestServer": "Request server"
     },
     "columns": {
       "group": "Group",
@@ -753,10 +753,10 @@
       "deleteDescription": "Its servers stop and it leaves the network. You can restore it while it is kept, 7 days by default; then its templates and volumes are deleted.",
       "deleteTitle": "Delete {{id}}?",
       "maintenanceDescription": {
-        "default": "{{id}} is where players land. Everyone in it without the bypass permission is disconnected, nobody without it can join the network, and the autoscaler leaves the group alone until maintenance ends.",
-        "other": "Players without the bypass permission move to the default group, and the autoscaler leaves {{id}} alone until maintenance ends.",
-        "proxy": "Everyone without the bypass permission who is connected through {{id}} is disconnected and cannot join through it, and the autoscaler leaves it alone until maintenance ends.",
-        "unknown": "Players without the bypass permission move to the default group, or are disconnected if {{id}} is the default group itself. The autoscaler leaves it alone until maintenance ends."
+        "default": "Players land in {{id}}: everyone in it without ogcloud.maintenance.bypass is disconnected, and nobody without it can join the network. The autoscaler leaves the group alone until maintenance ends.",
+        "other": "Players without ogcloud.maintenance.bypass move to the default group, and the autoscaler leaves {{id}} alone until maintenance ends.",
+        "proxy": "Everyone connected through {{id}} without ogcloud.maintenance.bypass is disconnected and cannot join through it, and the autoscaler leaves it alone until maintenance ends.",
+        "unknown": "Players without ogcloud.maintenance.bypass move to the default group, or are disconnected if {{id}} is the default group itself. The autoscaler leaves it alone until maintenance ends."
       },
       "maintenanceTitle": "Start maintenance for {{id}}?",
       "restartDescription": "Every server of {{id}} stops and is replaced, a batch at a time.",
@@ -799,15 +799,17 @@
       "goneDescription": "It may have been deleted; recently deleted groups are listed under Groups.",
       "liveHidden": "Live servers and players show to roles that can read the overview.",
       "maintenance": {
-        "default": "Players land here, so nobody without the bypass permission can join the network. The autoscaler leaves the group alone until maintenance ends.",
-        "other": "Only players with the bypass permission stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
-        "proxy": "Only players with the bypass permission can join through these proxies. The autoscaler leaves the group alone until maintenance ends.",
-        "unknown": "Only players with the bypass permission stay here. The autoscaler leaves the group alone until maintenance ends."
+        "default": "Players land here, so nobody without ogcloud.maintenance.bypass can join the network. The autoscaler leaves the group alone until maintenance ends.",
+        "other": "Only players with ogcloud.maintenance.bypass stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
+        "proxy": "Only players with ogcloud.maintenance.bypass can join through these proxies. The autoscaler leaves the group alone until maintenance ends.",
+        "unknown": "Only players with ogcloud.maintenance.bypass stay here. The autoscaler leaves the group alone until maintenance ends."
       },
       "saveFailed": "The last server stopped without saving its files. They are still on the group's volume, and the next server starts from them. To use another template, choose it after a server has stopped and saved.",
       "sections": "Sections",
       "settings": "Settings",
-      "templates": "Templates"
+      "templates": "Templates",
+      "savedForLater": "Saved. Running servers keep the old settings until they are replaced.",
+      "whenItCounts": "Scaling and the drain timeout count at once, everything else for servers that start from now on."
     },
     "filters": {
       "allTypes": "All types",
@@ -870,7 +872,7 @@
       "scaleUp": "Scale up above",
       "scaleUpHint": "Another server starts when load passes this share.",
       "scaling": "Scaling",
-      "seconds": "s",
+      "seconds": "seconds",
       "startup": "Servers",
       "staticSize": "Size and uptime",
       "storage": "Volume size",
@@ -898,14 +900,24 @@
       "idle": "Idle",
       "maintenance": "Maintenance",
       "online": "Online",
-      "paused": "Paused"
+      "paused": "Paused",
+      "unsaved": "Not saved"
     },
     "type": {
       "DYNAMIC": "Dynamic",
       "PROXY": "Proxy",
       "STATIC": "Static"
     },
-    "unseen": "Your role cannot see groups. An owner can add Groups: View to it."
+    "unseen": "Your role cannot see groups. An owner can add Groups: View to it.",
+    "starts": {
+      "paused": "This group starts no servers",
+      "pausedText": "Its servers kept failing to start, so OgCloud waits until somebody resumes the group.",
+      "failed": "The newest server failed to start",
+      "failedText": "If more fail, OgCloud stops starting servers here until somebody resumes the group.",
+      "when": "Last failure, <ago/>:",
+      "memory": "It needed more memory than the group allows: raise the memory limit.",
+      "help": "<docs>What to look for</docs>"
+    }
   },
   "identity": {
     "created": "Created",
@@ -1237,11 +1249,6 @@
     "maintenanceEnded": "Network maintenance ended",
     "maintenanceStarted": "Network maintenance started",
     "maintenanceTitle": "Start network maintenance?",
-    "paused": {
-      "group": "{{id}} stopped starting servers",
-      "reason": "Its servers kept failing to start. Fix the cause, then resume.",
-      "title": "Paused groups"
-    },
     "players": {
       "chart": "Players online over the last {{range}}",
       "empty": "The history fills in once the controller has sampled for a few minutes.",
@@ -1271,7 +1278,12 @@
       },
       "title": "Recent scaling"
     },
-    "startMaintenance": "Start maintenance"
+    "startMaintenance": "Start maintenance",
+    "problems": {
+      "action": "Show problems",
+      "several": "{{count}} problems need attention"
+    },
+    "paused": "<group/> starts no servers"
   },
   "palette": {
     "failed": "The search failed: {{detail}}",
@@ -1753,7 +1765,12 @@
   },
   "roll": {
     "batch": "Servers at a time",
-    "batchHint": "More at once finishes sooner but needs more free memory and CPU while it runs."
+    "batchHint": "More at once finishes sooner but needs more free memory and CPU while it runs.",
+    "maintenance": {
+      "title": "Maintenance starts first",
+      "stays": "It stays on until you end it.",
+      "submit": "Start maintenance and restart"
+    }
   },
   "secondAccounts": {
     "all": "Show all {{count}}",
@@ -1854,14 +1871,15 @@
       "title": "Move the players on {{name}}"
     },
     "request": {
-      "description": "One more server of the group starts as soon as the controller gets to it.",
+      "description": "One more server starts within a moment, also beyond the group's most servers. The autoscaler stops it again once it is empty and not needed.",
       "done": "Requested a server in {{group}}",
       "group": "Group",
-      "paused": "Its servers kept crashing, so OgCloud starts none until somebody resumes the group.",
-      "pickGroup": "Pick a group",
+      "pickGroup": "Choose a group",
       "submit": "Request server",
       "taken": "This group has one server, and it is there already.",
-      "title": "Request a server"
+      "title": "Request a server",
+      "descriptionStatic": "The group's one server starts within a moment.",
+      "eula": "No server starts before the EULA is accepted"
     },
     "state": {
       "DRAINING": "Draining",

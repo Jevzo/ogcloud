@@ -1,12 +1,11 @@
 import { useOverviewGet, useOverviewHistory } from "@ogcloud/api-client/react";
-import { Button, Loading, Note, PageHeader } from "@ogcloud/ui";
-import { Link } from "@tanstack/react-router";
-import { FileWarning, Plus } from "lucide-react";
+import { Button, Loading, PageHeader } from "@ogcloud/ui";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { loadFailure } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
-import { useCan, useCanOpen } from "../../permissions.ts";
+import { useCan } from "../../permissions.ts";
 import { placeholderOverview } from "../../placeholders.ts";
 import { usePageItem } from "../../record-drawer.tsx";
 import { HISTORY_REFRESH_MS } from "../../timing.ts";
@@ -17,14 +16,13 @@ import { MaintenanceButton } from "../network/maintenance-button.tsx";
 import { RequestServerDialog } from "../servers/request-server-dialog.tsx";
 import { GroupsCard } from "./groups-card.tsx";
 import { KpiRow } from "./kpi-row.tsx";
-import { PausedCard } from "./paused-card.tsx";
+import { OverviewNotes } from "./overview-notes.tsx";
 import { PlayersCard } from "./players-card.tsx";
 import { ScalingCard } from "./scaling-card.tsx";
 
 // Thirds, like the KPI row above, so their edges line up. Each column stacks its own cards, so a card keeps its
 // content's height instead of its neighbour's (D-0231).
 const GRID = "grid grid-cols-3 items-start gap-6";
-const COLUMN = "flex min-w-0 flex-col gap-6";
 
 /** The network at a glance (D-0104): players, servers, groups and the autoscaler's latest decisions. */
 export function OverviewPage() {
@@ -36,7 +34,6 @@ export function OverviewPage() {
   const groupActions = useGroupActions();
   const pageItem = usePageItem();
   const groupIds = useGroupIds();
-  const canOpenNetwork = useCanOpen("/network");
 
   const failure = loadFailure(overview, t);
   if (overview.data === undefined && failure !== undefined) {
@@ -68,27 +65,13 @@ export function OverviewPage() {
             />
           }
         />
-        {data.eulaAccepted ? null : (
-          <Note
-            tone="warning"
-            icon={FileWarning}
-            action={
-              canOpenNetwork ? (
-                <Link
-                  to="/network"
-                  className="font-label text-small underline-offset-2 hover:underline"
-                >
-                  {t("overview.eulaAction")}
-                </Link>
-              ) : undefined
-            }
-          >
-            {t("overview.eula")}
-          </Note>
-        )}
+        <OverviewNotes
+          data={data}
+          onResume={(group) => groupActions.request("resume", group)}
+        />
         <KpiRow data={data} history={history.data?.data.points ?? []} />
         <div className={GRID}>
-          <div className={`${COLUMN} col-span-2`}>
+          <div className="col-span-2 flex min-w-0 flex-col gap-6">
             <PlayersCard history={history} />
             <GroupsCard
               groups={data.groups}
@@ -101,11 +84,7 @@ export function OverviewPage() {
               }}
             />
           </div>
-          <div className={COLUMN}>
-            <PausedCard
-              paused={data.groups.filter((group) => group.crashLoopPaused)}
-              onResume={(group) => groupActions.request("resume", group)}
-            />
+          <div className="min-w-0">
             <ScalingCard entries={data.recentScaling} />
           </div>
         </div>

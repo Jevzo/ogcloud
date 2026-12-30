@@ -311,11 +311,10 @@ export class DemoNetwork {
   requestServer(groupId: string): string {
     const now = this.#settle();
     const group = this.group(groupId);
-    const own = this.#machines(groupId).length;
-    if (own >= group.settings.scaling.maxInstances)
+    if (group.type === "STATIC" && this.#machines(groupId).length > 0)
       throw new Refusal(
         HttpStatus.CONFLICT,
-        `${groupId} already has all the servers it may have (${group.settings.scaling.maxInstances})`,
+        `Group ${groupId} is STATIC and has its one server already`,
       );
     return this.#world.start(group, now);
   }

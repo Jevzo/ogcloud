@@ -150,12 +150,15 @@ export async function startMocks(): Promise<void> {
       ...me,
       ...SEEN_AS[new URLSearchParams(window.location.search).get("as") ?? ""],
     })),
-    // `?problems` shows a platform in trouble, for the Activity page's screenshots.
-    getOverviewGetMockHandler(() =>
-      new URLSearchParams(window.location.search).has("problems")
-        ? { ...overview, problems }
-        : overview,
-    ),
+    // `?problems` shows a platform in trouble, for the screenshots of Overview and Activity.
+    getOverviewGetMockHandler(() => {
+      const search = new URLSearchParams(window.location.search);
+      return {
+        ...overview,
+        ...(search.has("problems") && { problems }),
+        ...(search.has("eulaPending") && { eulaAccepted: false }),
+      };
+    }),
     getOverviewHistoryMockHandler(loadHistory),
     getServerListMockHandler([...servers]),
     getGroupListMockHandler(groups),
@@ -167,7 +170,7 @@ export async function startMocks(): Promise<void> {
     ),
     getImportModrinthMockHandler(importedPack),
     ...modrinthHandlers,
-    // `?eulaPending` shows a network whose owner has not accepted the EULA yet, for the setup's screenshots.
+    // `?eulaPending` shows a network whose owner has not accepted the EULA yet.
     getNetworkGetMockHandler(() =>
       new URLSearchParams(window.location.search).has("eulaPending")
         ? { ...networkSettings, eulaAcceptedAt: null }

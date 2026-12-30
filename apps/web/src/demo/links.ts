@@ -1,2 +1,3 @@
 export const WEBSITE = "https://ogcloud.dev";
-export const INSTALL_GUIDE = "https://docs.ogcloud.dev/install/requirements/";
+export const DOCS = "https://docs.ogcloud.dev";
+export const INSTALL_GUIDE = `${DOCS}/install/requirements/`;
