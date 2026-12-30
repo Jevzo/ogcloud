@@ -184,6 +184,11 @@ export const overview: OverviewView = {
   problems: [],
 };
 
+/** The same groups with none paused, for the picture in the README and on the website. */
+export const calmGroups = overview.groups.map(
+  ({ lastFailure: _, ...group }) => ({ ...group, crashLoopPaused: false }),
+);
+
 /** A network whose backups broke, for the Activity page's screenshots. */
 export const problems: ProblemView[] = [
   {

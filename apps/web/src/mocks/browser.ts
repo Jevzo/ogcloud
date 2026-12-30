@@ -66,6 +66,7 @@ import { attemptOf } from "./chat-filter.ts";
 import {
   ALL_PERMISSIONS,
   auditEntries,
+  calmGroups,
   deletedGroups,
   groupById,
   groups,
@@ -156,13 +157,14 @@ export async function startMocks(): Promise<void> {
       ...me,
       ...SEEN_AS[new URLSearchParams(window.location.search).get("as") ?? ""],
     })),
-    // `?problems` shows a platform in trouble, for the screenshots of Overview and Activity.
+    // `?problems` shows a platform in trouble and `?calm` one where everything runs, for the screenshots.
     getOverviewGetMockHandler(() => {
       const search = new URLSearchParams(window.location.search);
       return {
         ...overview,
         ...(search.has("problems") && { problems }),
         ...(search.has("eulaPending") && { eulaAccepted: false }),
+        ...(search.has("calm") && { groups: calmGroups }),
       };
     }),
     getOverviewHistoryMockHandler(({ request }) =>

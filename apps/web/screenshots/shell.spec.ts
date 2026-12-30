@@ -310,6 +310,13 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}network-restart-${theme}.png` });
   });
 
+  // For the README and the website.
+  test(`a network without trouble, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/?calm", theme);
+    await page.screenshot({ path: `${OUT}overview-calm-${theme}.png` });
+  });
+
   test(`a missing EULA, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/?eulaPending&problems", theme);
