@@ -42,7 +42,8 @@ export function Tabs<T extends string>({
           <Primitive.Trigger
             key={tab.value}
             value={tab.value}
-            className="-mb-px cursor-pointer border-transparent border-b-2 px-3 pb-2 rounded-control font-label text-text-2 hover:text-text data-[state=active]:border-accent data-[state=active]:text-text"
+            // The line lies on the divider, as thin as that. A border would bend with the corners, and Safari draws its top ones too.
+            className="relative -mb-px cursor-pointer rounded-control px-3 pb-2.5 font-label text-text-2 after:absolute after:inset-x-0 after:bottom-0 after:h-px hover:text-text data-[state=active]:text-text data-[state=active]:after:bg-accent"
           >
             {tab.label}
             {tab.changed === true ? (
