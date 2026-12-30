@@ -100,7 +100,7 @@ export function PunishmentsPage() {
           header: () => t("punishments.columns.player"),
           cell: ({ row: { original } }) =>
             original.playerName == null ? (
-              <span className="text-text-3">{t("punishments.erased")}</span>
+              <span className="text-text-3">{t("actors.erased")}</span>
             ) : (
               <PlayerLink own uuid={original.playerUuid}>
                 {original.playerName}

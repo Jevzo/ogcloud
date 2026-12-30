@@ -48,7 +48,7 @@ export function usePunishmentContent({
         <>
           {onPlayerPage ? null : (
             <DetailRow label={t("punishments.columns.player")}>
-              {playerName ?? t("punishments.erased")}
+              {playerName ?? t("actors.erased")}
             </DetailRow>
           )}
           <DetailRow label={t("punishments.columns.reason")}>

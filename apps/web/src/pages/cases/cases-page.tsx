@@ -7,6 +7,7 @@ import { FilterBar, PageHeader, Segmented } from "@ogcloud/ui";
 import { Flag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { DetailRow } from "../../details.tsx";
+import { PlayerLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListPage } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
@@ -88,17 +89,16 @@ export function CasesPage() {
             : undefined,
         }}
         page={({ id }) => ({ to: "/cases/$caseId", params: { caseId: id } })}
-        actions={(view) => {
-          const take = actions.take(view);
-          return [take === undefined ? [] : [take], ...actions.others(view)];
-        }}
+        actions={actions.all}
         drawer={(view) => ({
           title: caseName(view),
           badges: <CaseBadge view={view} />,
           facts: (
             <>
               <DetailRow label={t("cases.columns.player")}>
-                {view.playerName}
+                <PlayerLink uuid={view.playerUuid}>
+                  {view.playerName}
+                </PlayerLink>
               </DetailRow>
               <DetailRow label={t("cases.columns.reasons")}>
                 {view.reasons.join(", ")}

@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn } from "../../columns.tsx";
 import { Unknown } from "../../details.tsx";
-import { RECORD_LINK } from "../../links.tsx";
+import { PlayerLink, RECORD_LINK } from "../../links.tsx";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
 import { CaseBadge, caseName } from "./case-look.tsx";
 
@@ -32,6 +32,11 @@ export function useCaseColumns() {
         }),
         columns.accessor("playerName", {
           header: () => t("cases.columns.player"),
+          cell: ({ row: { original } }) => (
+            <PlayerLink uuid={original.playerUuid}>
+              {original.playerName}
+            </PlayerLink>
+          ),
         }),
         columns.accessor((row) => row.reasons.join(", "), {
           id: "reasons",

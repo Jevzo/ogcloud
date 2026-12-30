@@ -12,6 +12,7 @@ import {
 import {
   ActionDialog,
   CheckedField,
+  type MenuGroup,
   type MenuItem,
   Segmented,
   Select,
@@ -20,6 +21,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import {
   CircleCheck,
+  Gavel,
   Hand,
   type LucideIcon,
   Undo2,
@@ -34,7 +36,9 @@ import { LoadFailed } from "../../load-failed.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useMe, useOwnActor } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { PunishDialog } from "../moderation/punish-dialog.tsx";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
+import { usePunishmentRights } from "../moderation/punishment-rights.ts";
 import { CASE_OUTCOMES, type CaseOutcome, caseName } from "./case-look.tsx";
 
 const [CASES] = getCaseListQueryKey();
@@ -49,16 +53,16 @@ export function useRereadCases(): () => Promise<void> {
 type CaseAction = MenuItem & { icon: LucideIcon };
 
 interface CaseActions {
-  /** Taking a case nobody works on. */
-  take: (view: CaseView) => CaseAction | undefined;
-  /** Closing one's own case. */
-  close: (view: CaseView) => CaseAction | undefined;
+  /** The next step: taking a case nobody works on, closing one's own. */
+  next: (view: CaseView) => CaseAction | undefined;
   /** Bringing one's own Minecraft account to the player, unseen. */
   join: (view: CaseView) => CaseAction | undefined;
+  /** Punishing the player for one's own case; only somebody who is [online] can be kicked. */
+  punish: (view: CaseView, online?: boolean) => CaseAction | undefined;
   /** What is done less often: giving it back or on, taking it from somebody, deleting it. */
-  others: (view: CaseView) => MenuItem[][];
-  /** Asks what came of the case, with an answer to begin with. */
-  askToClose: (view: CaseView, outcome?: CaseOutcome) => void;
+  others: (view: CaseView) => MenuGroup[];
+  /** Everything of the above, for a list, which does not know who is online. */
+  all: (view: CaseView) => MenuGroup[];
   dialogs: ReactNode;
 }
 
@@ -74,20 +78,26 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
   const overrules = useCan("moderation:configure");
   const take = useCaseTake({ mutation: { onSettled: reread } });
   const release = useCaseRelease({ mutation: { onSettled: reread } });
-  const join = useCaseJoin();
+  const goThere = useCaseJoin();
   const takeIt = useSend(({ id }: CaseView) => take.mutateAsync({ id }), {
     done: (_, view) => t("cases.take.done", { name: caseName(view) }),
   });
   const giveBack = useSend(({ id }: CaseView) => release.mutateAsync({ id }), {
     done: (_, view) => t("cases.release.done", { name: caseName(view) }),
   });
-  const joinThem = useSend(({ id }: CaseView) => join.mutateAsync({ id }), {
+  const joinThem = useSend(({ id }: CaseView) => goThere.mutateAsync({ id }), {
     done: (_, { playerName: name }) => t("cases.join.done", { name }),
   });
   const remove = useCaseDelete();
+  const { kindsFor } = usePunishmentRights();
   const pending = usePendingAction<
     "close" | "assign",
     { view: CaseView; answer?: CaseOutcome | undefined }
+  >();
+  // Its own, since closing the case is asked for while this dialog still closes.
+  const punishing = usePendingAction<
+    "punish",
+    { view: CaseView; online: boolean }
   >();
   const deletion = useDeleteRecord<CaseView>({
     label: t("cases.delete.action"),
@@ -98,9 +108,42 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
     onDeleted,
   });
 
-  const askToClose = (view: CaseView, answer?: CaseOutcome) =>
-    pending.open("close", { view, answer });
-  const others = (view: CaseView): MenuItem[][] => {
+  const next = (view: CaseView): CaseAction | undefined => {
+    if (!canWrite) return undefined;
+    if (view.state === "OPEN")
+      return {
+        label: t("cases.take.action"),
+        icon: Hand,
+        inline: true,
+        onSelect: () => takeIt(view),
+      };
+    return isOwn(view)
+      ? {
+          label: t("cases.close.action"),
+          icon: CircleCheck,
+          inline: true,
+          onSelect: () => pending.open("close", { view }),
+        }
+      : undefined;
+  };
+  const join = (view: CaseView): CaseAction | undefined =>
+    canWrite && view.state !== "CLOSED" && me.linkedPlayerUuid != null
+      ? {
+          label: t("cases.join.action"),
+          icon: UserRoundSearch,
+          onSelect: () => joinThem(view),
+        }
+      : undefined;
+  const punish = (view: CaseView, online = true): CaseAction | undefined =>
+    canWrite && isOwn(view) && kindsFor({ online }).length > 0
+      ? {
+          label: t("players.actions.punish"),
+          icon: Gavel,
+          danger: true,
+          onSelect: () => punishing.open("punish", { view, online }),
+        }
+      : undefined;
+  const others = (view: CaseView): MenuGroup[] => {
     const theirs = view.mine || overrules;
     const taken = canWrite && view.state === "TAKEN";
     const work: MenuItem[] = [
@@ -136,34 +179,21 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
   };
 
   const { target } = pending;
+  const offender = punishing.target;
   return {
-    take: (view) =>
-      canWrite && view.state === "OPEN"
-        ? {
-            label: t("cases.take.action"),
-            icon: Hand,
-            inline: true,
-            onSelect: () => takeIt(view),
-          }
-        : undefined,
-    close: (view) =>
-      canWrite && view.state === "TAKEN" && view.mine
-        ? {
-            label: t("cases.close.action"),
-            icon: CircleCheck,
-            onSelect: () => askToClose(view),
-          }
-        : undefined,
-    join: (view) =>
-      canWrite && view.state !== "CLOSED" && me.linkedPlayerUuid != null
-        ? {
-            label: t("cases.join.action"),
-            icon: UserRoundSearch,
-            onSelect: () => joinThem(view),
-          }
-        : undefined,
+    next,
+    join,
+    punish,
     others,
-    askToClose,
+    all: (view) => {
+      const given = (...actions: (CaseAction | undefined)[]) =>
+        actions.filter((action) => action !== undefined);
+      const [work = [], removal = []] = others(view);
+      return [
+        [...given(next(view), join(view)), ...work],
+        [...given(punish(view)), ...removal],
+      ];
+    },
     dialogs: (
       <>
         {target === undefined ? null : (
@@ -181,11 +211,28 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
             />
           </>
         )}
+        {offender === undefined ? null : (
+          <PunishDialog
+            open={punishing.isOpen("punish")}
+            onOpenChange={punishing.onOpenChange}
+            player={{
+              uuid: offender.view.playerUuid,
+              name: offender.view.playerName,
+              online: offender.online,
+            }}
+            onPunished={() =>
+              pending.open("close", { view: offender.view, answer: "PUNISHED" })
+            }
+          />
+        )}
         {deletion.dialog}
       </>
     ),
   };
 }
+
+/** Whether it is the reader's to close and to punish for. */
+const isOwn = ({ state, mine }: CaseView) => state === "TAKEN" && mine;
 
 interface DialogProps {
   open: boolean;
@@ -278,7 +325,7 @@ function AssignDialog({ open, onOpenChange, view }: DialogProps) {
       title={t("cases.assign.title", { name: caseName(view) })}
       submitLabel={t("cases.assign.action")}
       problems={{ who: chosen === undefined ? t("forms.choose") : undefined }}
-      disabled={people.length === 0}
+      disabled={nobody || failure !== undefined}
       onSubmit={() =>
         chosen === undefined
           ? undefined
@@ -295,7 +342,7 @@ function AssignDialog({ open, onOpenChange, view }: DialogProps) {
             <Select
               {...control}
               placeholder={t("cases.assign.pick")}
-              disabled={assignees.isPending}
+              empty={t("cases.assign.loading")}
               options={people.map(({ who, around }) => ({
                 value: who.actor,
                 label: moderatorName(who),

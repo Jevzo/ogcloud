@@ -359,8 +359,9 @@
       "action": "Hand on",
       "around": "around",
       "done": "{{who}} works on case {{name}} now",
-      "nobody": "Nobody else of your team can work on cases.",
-      "pick": "Pick somebody",
+      "loading": "Loading your team",
+      "nobody": "Nobody else on your team can work on cases.",
+      "pick": "Choose somebody",
       "title": "Hand on case {{name}}",
       "who": "To"
     },
@@ -368,12 +369,12 @@
       "everybody": "Everybody",
       "filtered": "Held back for {{reason}}",
       "none": "No chat from the 15 minutes before was kept.",
-      "pending": "The chat is being collected, which takes some seconds.",
+      "pending": "The chat is being collected, which takes a few seconds.",
       "player": "Only {{name}}",
       "private": "privately",
       "privateTo": "to {{name}}",
       "reported": "Reported for {{reason}}",
-      "shown": "Whose lines",
+      "shown": "Show lines of",
       "title": "Chat before the reports",
       "unread": "What the chat filter held back stands here too, although nobody read it."
     },
@@ -411,7 +412,7 @@
       "goneDescription": "It may have been deleted, or it is about your own Minecraft account."
     },
     "empty": "No case is waiting",
-    "emptyDescription": "Players report each other in game with /report. What for stands in the moderation settings.",
+    "emptyDescription": "Players report each other in game with /report. The reasons are set in the moderation settings.",
     "facts": {
       "closed": "Closed",
       "closedBy": "Closed by",
@@ -455,10 +456,10 @@
       "done": "Case {{name}} is free again"
     },
     "reports": {
-      "by": "by {{name}}",
-      "byPlugin": "by a plugin on {{group}}",
+      "by": "by <player/>",
+      "byPlugin": "by a plugin on <group/>",
       "heldBack": "The chat filter held back “{{text}}”",
-      "none": "Nobody's report is left."
+      "none": "The reports have been deleted."
     },
     "standing": {
       "HANDLED": "Dealt with",
@@ -1554,7 +1555,6 @@
     },
     "empty": "Nobody was punished yet",
     "emptyDescription": "Mutes, kicks and bans stand here, given on a player's page or in game with /ogcloud punish.",
-    "erased": "Erased",
     "filters": {
       "allKinds": "All kinds",
       "states": {

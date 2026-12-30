@@ -95,7 +95,7 @@ export function useLengthText(): (
 /** Who punished or noted something; whoever was erased since has no name left. */
 export function useModeratorName(): (moderator: ModeratorView) => string {
   const { t } = useTranslation("web");
-  return useCallback(({ name }) => name ?? t("punishments.erased"), [t]);
+  return useCallback(({ name }) => name ?? t("actors.erased"), [t]);
 }
 
 /** When a punishment ends or ended; a dash for a kick. */
