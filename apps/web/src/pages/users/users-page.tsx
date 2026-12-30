@@ -144,9 +144,7 @@ export function UsersPage() {
           options={STATES.map((value) => ({
             value,
             label:
-              value === "all"
-                ? t("users.filters.allStates")
-                : t(`users.status.${value}`),
+              value === "all" ? t("fields.all") : t(`users.status.${value}`),
           }))}
           value={filters.state}
           onValueChange={(next) => set("state", next)}

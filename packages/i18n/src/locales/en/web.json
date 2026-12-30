@@ -727,6 +727,7 @@
     }
   },
   "fields": {
+    "all": "All",
     "allGroups": "All groups",
     "allTypes": "All types",
     "by": "By",
@@ -865,14 +866,7 @@
     "emptyDescription": "Create a proxy group and a lobby to let players in.",
     "filters": {
       "empty": "No group matches",
-      "emptyDescription": "Clear the filters or search for another name.",
-      "states": {
-        "all": "All",
-        "idle": "Idle",
-        "maintenance": "Maintenance",
-        "online": "Online",
-        "paused": "Paused"
-      }
+      "emptyDescription": "Clear the filters or search for another name."
     },
     "form": {
       "basics": "Name and type",
@@ -1611,13 +1605,6 @@
     },
     "empty": "Nobody was punished yet",
     "emptyDescription": "Mutes, kicks and bans stand here, given on a player's page or in game with /ogcloud punish.",
-    "filters": {
-      "states": {
-        "all": "All",
-        "over": "Over",
-        "running": "Running"
-      }
-    },
     "history": {
       "BAN": "Banned for {{length}}: {{reason}}",
       "BAN_EVER": "Banned permanently: {{reason}}",
@@ -2125,7 +2112,6 @@
     "emptyDescription": "Owners create users with a first password.",
     "filters": {
       "allRoles": "All roles",
-      "allStates": "All",
       "empty": "No user matches",
       "search": "Search by name or email"
     },

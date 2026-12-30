@@ -166,7 +166,8 @@ export function PunishmentsPage() {
           label={t("fields.state")}
           options={STATES.map((value) => ({
             value,
-            label: t(`punishments.filters.states.${value}`),
+            label:
+              value === ANY ? t("fields.all") : t(`punishments.state.${value}`),
           }))}
           value={filters.state}
           onValueChange={(next) => set("state", next)}

@@ -181,7 +181,8 @@ export function GroupsPage() {
             label={t("fields.state")}
             options={STATE_FILTERS.map((value) => ({
               value,
-              label: t(`groups.filters.states.${value}`),
+              label:
+                value === ANY ? t("fields.all") : t(`groups.status.${value}`),
             }))}
             value={state}
             onValueChange={(next) => set("state", next)}
