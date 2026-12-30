@@ -23,6 +23,7 @@
   --animate-flash: og-flash var(--og-duration-flash) var(--ease-exit);
   --animate-draw-in: og-draw-in var(--og-duration-slow) var(--ease-standard);
   --animate-spin: og-spin var(--og-duration-spin) linear infinite;
+  --animate-pulse: og-pulse var(--og-duration-pulse) var(--ease-standard) infinite;
 }
 
 @keyframes og-pop-in {
@@ -98,6 +99,12 @@
 @keyframes og-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes og-pulse {
+  50% {
+    opacity: 0.5;
   }
 }
 

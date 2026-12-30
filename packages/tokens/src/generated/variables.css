@@ -60,6 +60,7 @@
   --og-duration-shimmer: 1400ms;
   --og-duration-flash: 1000ms;
   --og-duration-spin: 900ms;
+  --og-duration-pulse: 2000ms;
   --og-glass-opacity: 78%;
   --og-glass-blur: 12px;
   --og-glass-saturate: 1.3;
