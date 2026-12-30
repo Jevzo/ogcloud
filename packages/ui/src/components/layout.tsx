@@ -176,7 +176,9 @@ export function Note({ tone, icon: Icon, children, action }: NoteProps) {
         />
         <div className="min-w-0 flex-1 text-text">{children}</div>
       </div>
-      {action === undefined ? null : <div className="ml-auto">{action}</div>}
+      {action === undefined ? null : (
+        <div className="ml-auto text-text">{action}</div>
+      )}
     </div>
   );
 }

@@ -99,17 +99,17 @@ export function UserLink({
   );
 }
 
-/** An OAuth client by its id, which leads to its page for those who may open it. */
+/** An OAuth client by its id, as large as the text around it; leads to its page for those who may open it. */
 export function ClientLink({ id }: { id: string }) {
   return useCanOpen("/clients") ? (
     <Link
       to="/clients/$clientId"
       params={{ clientId: id }}
-      className={cn("font-mono text-mono", MENTION_LINK)}
+      className={cn("font-mono", MENTION_LINK)}
     >
       {id}
     </Link>
   ) : (
-    <span className="font-mono text-mono">{id}</span>
+    <span className="font-mono">{id}</span>
   );
 }

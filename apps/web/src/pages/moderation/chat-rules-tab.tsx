@@ -62,7 +62,12 @@ export function ChatRulesTab({ createButton, canConfigure }: SettingsTabProps) {
         columns.accessor((row) => punishmentText(row.settings), {
           id: "punishment",
           header: () => t("chatRules.columns.punishment"),
-          meta: { text: "short" },
+          // A sentence around the template's name, so it needs more than a `short` column gives.
+          cell: (cell) => (
+            <span title={cell.getValue()} className="block max-w-72 truncate">
+              {cell.getValue()}
+            </span>
+          ),
           enableSorting: false,
         }),
       ]),

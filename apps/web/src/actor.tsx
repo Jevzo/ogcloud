@@ -2,7 +2,6 @@ import { usePlayerGet, useUserGet } from "@ogcloud/api-client/react";
 import { cn, Loading, useLoading, Value } from "@ogcloud/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Mono } from "./details.tsx";
 import { ClientLink, PlayerLink, UserLink } from "./links.tsx";
 import { useCan, useMe } from "./permissions.ts";
 import { HOUR_MS } from "./timing.ts";
@@ -35,7 +34,7 @@ export function ActorName({ actor }: { actor: string }) {
     case "system":
       return t("actors.system");
     default:
-      return <Mono>{actor}</Mono>;
+      return <span className="font-mono">{actor}</span>;
   }
 }
 
@@ -86,7 +85,7 @@ function Named({
   if (name !== undefined) return children(name);
   return (
     <Loading inline when={loading}>
-      <Value className={cn(!loading && "font-mono text-mono")}>
+      <Value className={cn(!loading && "font-mono")}>
         {loading ? SOMEBODY : id}
       </Value>
     </Loading>
