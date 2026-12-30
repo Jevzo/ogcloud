@@ -1,6 +1,5 @@
 import type { CaseDetailsView, CaseFileView } from "@ogcloud/api-client";
 import {
-  ApiConnectionContext,
   getCaseAddFileUrl,
   useCaseDeleteFile,
 } from "@ogcloud/api-client/react";
@@ -13,21 +12,13 @@ import {
   useToast,
 } from "@ogcloud/ui";
 import { CirclePlay, ImageOff, ImagePlus, Trash2 } from "lucide-react";
-import {
-  type ReactNode,
-  type SyntheticEvent,
-  useContext,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, type SyntheticEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { useFailureToast, useSend } from "../../errors.ts";
-import { uploadWithProgress } from "../../files.ts";
+import { useSend } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
-import { useGoneSignal } from "../../leave-guard.tsx";
 import { useCan, useMayDelete } from "../../permissions.ts";
-import { UploadGuard } from "../../upload-guard.tsx";
+import { UploadNote, useUploads } from "../../upload.tsx";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
 import { useRereadCases } from "./case-actions.tsx";
 import { isPlayed, isVideo, useFileSource } from "./file-sources.ts";
@@ -46,21 +37,62 @@ export function CaseFiles({
 }) {
   const { t } = useTranslation("web");
   const format = useFormat();
+  const toast = useToast();
   const canWrite = useCan("moderation:write");
   const { files, fileLimits } = details;
   const { id } = details.case;
   const [open, setOpen] = useState<CaseFileView>();
   const full = files.length >= fileLimits.maxFiles;
+  const uploads = useUploads();
+  const reread = useRereadCases();
+  const add = useSend(
+    (file: File) =>
+      uploads
+        .send<CaseFileView>(
+          file,
+          getCaseAddFileUrl(id, { name: file.name }),
+          BODY_TYPE,
+        )
+        .finally(() => void reread()),
+    {
+      done: (added) =>
+        added === undefined ? undefined : t("cases.files.added"),
+    },
+  );
+  const pick = (file: File) => {
+    if (file.size <= fileLimits.maxSizeBytes) {
+      void add(file);
+      return;
+    }
+    toast({
+      tone: "danger",
+      ofPage: true,
+      message: t("cases.files.tooBig", {
+        name: file.name,
+        size: format.memory(fileLimits.maxSizeBytes),
+      }),
+    });
+  };
   return (
     <Card
       title={t("cases.files.title")}
       actions={
-        canWrite && !loading ? (
-          <AddFile caseId={id} largest={fileLimits.maxSizeBytes} full={full} />
+        // Somebody else may add the last one meanwhile; what is being sent then hears so from the API.
+        canWrite && !loading && !full ? (
+          <FileButton
+            size="sm"
+            accept={ACCEPTED}
+            icon={ImagePlus}
+            loading={uploads.running !== null}
+            onPick={pick}
+          >
+            {t("cases.files.add")}
+          </FileButton>
         ) : undefined
       }
     >
       <div className="flex flex-col gap-4">
+        <UploadNote uploads={uploads} />
         {canWrite && !loading ? (
           <p className="text-small text-text-3">
             {full
@@ -93,78 +125,6 @@ export function CaseFiles({
         onClose={() => setOpen(undefined)}
       />
     </Card>
-  );
-}
-
-function AddFile({
-  caseId,
-  largest,
-  full,
-}: {
-  caseId: string;
-  largest: number;
-  full: boolean;
-}) {
-  const { t } = useTranslation("web");
-  const format = useFormat();
-  const toast = useToast();
-  const failed = useFailureToast();
-  const reread = useRereadCases();
-  const goneSignal = useGoneSignal();
-  const connection = useContext(ApiConnectionContext);
-  const [progress, setProgress] = useState<number | null>(null);
-
-  const add = (file: File) => {
-    if (connection === null) return;
-    if (file.size > largest) {
-      toast({
-        tone: "danger",
-        message: t("cases.files.tooBig", {
-          name: file.name,
-          size: format.memory(largest),
-        }),
-      });
-      return;
-    }
-    setProgress(0);
-    const gone = goneSignal();
-    uploadWithProgress<CaseFileView>(
-      connection,
-      getCaseAddFileUrl(caseId, { name: file.name }),
-      file,
-      BODY_TYPE,
-      (sent, total) => setProgress(total === 0 ? 0 : sent / total),
-      gone,
-    )
-      .then(
-        () => toast({ message: t("cases.files.added") }),
-        (error: unknown) => {
-          // Whoever left the page was asked, and knows that the upload stopped.
-          if (gone?.aborted !== true) failed(error);
-        },
-      )
-      .finally(() => {
-        setProgress(null);
-        void reread();
-      });
-  };
-  // Somebody else may add the last one meanwhile; what is being sent then hears so from the API.
-  if (full && progress === null) return null;
-  return (
-    <>
-      <UploadGuard when={() => progress !== null} />
-      <FileButton
-        size="sm"
-        accept={ACCEPTED}
-        icon={ImagePlus}
-        loading={progress !== null}
-        onPick={add}
-      >
-        {progress === null
-          ? t("cases.files.add")
-          : t("cases.files.adding", { percent: format.percent(progress) })}
-      </FileButton>
-    </>
   );
 }
 

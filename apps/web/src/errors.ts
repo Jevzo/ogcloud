@@ -120,7 +120,7 @@ export function useFailureToast(): (error: unknown, about?: string) => void {
 
 interface SendOptions<A, R> {
   /** The toast once it worked; none where the page shows it anyway. */
-  done?: Said | ((answer: R, sent: A) => Said);
+  done?: Said | ((answer: R, sent: A) => Said | undefined);
   /** What follows once it worked, such as leaving the page. */
   onDone?: (answer: R, sent: A) => void;
 }

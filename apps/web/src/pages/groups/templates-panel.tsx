@@ -6,8 +6,8 @@ import {
   type TemplateVersionView,
 } from "@ogcloud/api-client";
 import {
-  ApiConnectionContext,
   getGroupGetQueryKey,
+  getJobListQueryKey,
   getTemplateListQueryKey,
   useTemplateDelete,
   useTemplateDownloadTicket,
@@ -24,7 +24,6 @@ import {
   EmptyState,
   FileButton,
   Note,
-  useToast,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -36,24 +35,23 @@ import {
   Undo2,
   Upload,
 } from "lucide-react";
-import { useCallback, useContext, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn, monoColumn } from "../../columns.tsx";
 import { useDeleteRecord } from "../../delete-action.tsx";
 import { Mono } from "../../details.tsx";
-import { loadFailure, useFailureToast, useSend } from "../../errors.ts";
-import { openDownload, uploadWithProgress } from "../../files.ts";
+import { loadFailure, useSend } from "../../errors.ts";
+import { openDownload } from "../../files.ts";
 import { useFormat } from "../../format.ts";
-import { useGoneSignal } from "../../leave-guard.tsx";
+import { JobNotes } from "../../jobs.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderTemplate } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
-import { UploadGuard } from "../../upload-guard.tsx";
+import { UploadNote, useUploads } from "../../upload.tsx";
 import { ImportDialog } from "./import-dialog.tsx";
-import { ImportStatus, useImports } from "./import-status.tsx";
-import { takesPacks } from "./pack-import.ts";
+import { type PackChoice, takesPacks, usePackImport } from "./pack-import.ts";
 
 const GZIP = "application/gzip";
 const SHORT_HASH = 12;
@@ -83,17 +81,13 @@ export function TemplatesPanel({
   mayStillSave,
 }: TemplatesPanelProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const format = useFormat();
   const client = useQueryClient();
-  const connection = useContext(ApiConnectionContext);
   const canWrite = useCan("templates:write");
   // A server's own push reaches no open page by itself.
   const versions = useTemplateList(groupId, {
     query: { refetchInterval: open ? LIVE_REFRESH_MS : false },
   });
-  const [progress, setProgress] = useState<number | null>(null);
   const pending = usePendingAction<"activate", TemplateVersionView>();
   const refresh = useCallback(
     () =>
@@ -104,10 +98,13 @@ export function TemplatesPanel({
     [client, groupId],
   );
   const [importing, setImporting] = useState(false);
-  const imports = useImports(groupId, refresh);
-  const goneSignal = useGoneSignal();
-  const uploading =
-    progress !== null || typeof imports.starting?.sent === "number";
+  const uploads = useUploads();
+  const importPack = usePackImport(uploads.send);
+  const startImport = useSend((pack: PackChoice) =>
+    importPack(groupId, pack).finally(() =>
+      invalidatePaths(client, [getJobListQueryKey()[0]]),
+    ),
+  );
   const ticket = useTemplateDownloadTicket();
   const promote = useTemplatePromote({ mutation: { onSettled: refresh } });
   const deleteVersion = useTemplateDelete();
@@ -126,36 +123,22 @@ export function TemplatesPanel({
   );
   const active = rows.find((version) => version.active);
 
-  const upload = (file: File) => {
-    if (connection === null) return;
-    setProgress(0);
-    const gone = goneSignal();
-    uploadWithProgress<TemplateVersionView>(
-      connection,
-      getTemplateUploadUrl(groupId),
-      file,
-      GZIP,
-      (sent, total) => setProgress(total === 0 ? 0 : sent / total),
-      gone,
-    )
-      .then(
-        () =>
-          toast({
-            message:
+  const upload = useSend(
+    (file: File) =>
+      uploads
+        .send<TemplateVersionView>(file, getTemplateUploadUrl(groupId), GZIP)
+        .finally(refresh),
+    {
+      done: (uploaded) =>
+        uploaded === undefined
+          ? undefined
+          : t(
               type === "STATIC"
-                ? t("templates.uploadedActive")
-                : t("templates.uploaded"),
-          }),
-        (error: unknown) => {
-          // Whoever left the page was asked, and knows that the upload stopped.
-          if (gone?.aborted !== true) failed(error);
-        },
-      )
-      .finally(() => {
-        setProgress(null);
-        void refresh();
-      });
-  };
+                ? "templates.uploadedActive"
+                : "templates.uploaded",
+            ),
+    },
+  );
   const download = useSend(
     ({ id }: TemplateVersionView) =>
       ticket.mutateAsync({ groupId, versionId: id }),
@@ -217,20 +200,25 @@ export function TemplatesPanel({
 
   return (
     <div className="flex flex-col gap-6">
-      <UploadGuard when={() => uploading} />
       {mayStillSave ? (
         <Note tone="warning" icon={TriangleAlert}>
           {t("templates.staticWarning")}
         </Note>
       ) : null}
-      <ImportStatus
-        imports={imports}
-        activate={(jobId) => {
+      <UploadNote uploads={uploads} />
+      <JobNotes
+        kinds={["template.import"]}
+        groupId={groupId}
+        onFinished={refresh}
+        next={({ id }) => {
           // The imported version has its job's id (D-0273).
-          const version = rows.find(({ id }) => id === jobId);
+          const version = rows.find((row) => row.id === id);
           return !canWrite || version === undefined || version.active
             ? undefined
-            : () => pending.open("activate", version);
+            : {
+                label: t("templates.activate"),
+                onPress: () => pending.open("activate", version),
+              };
         }}
       />
       <Card
@@ -243,7 +231,7 @@ export function TemplatesPanel({
                 <Button
                   size="sm"
                   icon={PackagePlus}
-                  disabled={imports.starting !== null}
+                  disabled={uploads.running !== null}
                   onClick={() => setImporting(true)}
                 >
                   {t("templates.import.open")}
@@ -253,14 +241,10 @@ export function TemplatesPanel({
                 size="sm"
                 accept=".tar.gz,.tgz,application/gzip"
                 icon={Upload}
-                loading={progress !== null}
-                onPick={upload}
+                loading={uploads.running !== null}
+                onPick={(file) => void upload(file)}
               >
-                {progress === null
-                  ? t("templates.upload")
-                  : t("templates.uploading", {
-                      percent: format.percent(progress),
-                    })}
+                {t("templates.upload")}
               </FileButton>
             </>
           ) : undefined
@@ -326,7 +310,11 @@ export function TemplatesPanel({
               </p>
             )
           }
-          onPick={imports.start}
+          onPick={(pack) => {
+            const started = startImport(pack);
+            // A file takes its time, which the note behind the dialog shows.
+            return pack.from === "file" ? undefined : started;
+          }}
         />
       ) : null}
       <ConfirmDialog

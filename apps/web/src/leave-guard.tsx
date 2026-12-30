@@ -1,6 +1,6 @@
 import { ConfirmDialog } from "@ogcloud/ui";
 import { useBlocker } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 interface LeaveGuardProps {
   /** Asked as somebody is about to leave, so it may read a ref. */
@@ -54,15 +54,4 @@ export function LeaveGuard({
       }
     />
   );
-}
-
-/** A signal that aborts once the page is gone, for an upload nothing would show any more. */
-export function useGoneSignal(): () => AbortSignal | undefined {
-  const page = useRef<AbortController>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    page.current = controller;
-    return () => controller.abort();
-  }, []);
-  return useCallback(() => page.current?.signal, []);
 }

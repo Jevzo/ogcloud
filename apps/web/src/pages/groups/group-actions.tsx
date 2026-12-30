@@ -27,6 +27,7 @@ import {
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSend } from "../../errors.ts";
+import { useJobStarted } from "../../jobs.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useCanOpen } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
@@ -109,6 +110,7 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   const canWrite = useCan("groups:write");
   const canOpen = useCanOpen("/groups");
   const mutations = useGroupMutations();
+  const jobStarted = useJobStarted();
   const endMaintenance = useSend(
     (id: string) => mutations.maintenance.mutateAsync({ id, on: false }),
     { done: (_, id) => t("groups.actions.maintenanceEnded", { id }) },
@@ -124,7 +126,7 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
     done: (_, id) => t("groups.actions.restored", { id }),
   });
   const restart = useSend(mutations.restart.mutateAsync, {
-    done: (_, { id }) => t("groups.actions.restarting", { id }),
+    done: (_, { id }) => jobStarted(t("groups.actions.restarting", { id })),
   });
   const remove = useSend(mutations.remove.mutateAsync, {
     done: (_, id) => ({

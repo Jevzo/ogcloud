@@ -418,7 +418,6 @@
     "files": {
       "add": "Add file",
       "added": "File added",
-      "adding": "Adding {{percent}}",
       "broken": "This file cannot be shown. It may be gone, or your browser does not know what is in it.",
       "by": "Added by {{name}}, {{size}}.",
       "delete": {
@@ -686,7 +685,7 @@
       "maintenanceStarted": "Maintenance started for {{id}}",
       "open": "Open",
       "restart": "Restart",
-      "restarting": "Restarting {{id}}; follow it under Activity",
+      "restarting": "Restarting {{id}}",
       "restore": "Restore",
       "restored": "Restored {{id}}",
       "resume": "Resume starts",
@@ -713,7 +712,7 @@
         "unknown": "Players without the bypass permission move to the default group, or are disconnected if {{id}} is the default group itself. The autoscaler leaves it alone until maintenance ends."
       },
       "maintenanceTitle": "Start maintenance for {{id}}?",
-      "restartDescription": "Every server of {{id}} stops and is replaced, a batch at a time. The restart runs as a job under Activity.",
+      "restartDescription": "Every server of {{id}} stops and is replaced, a batch at a time.",
       "restartTitle": "Restart {{id}}?"
     },
     "create": {
@@ -732,6 +731,7 @@
         "title": "Modpack",
         "none": "Start the group from a modpack, or leave it out and add mods later through its templates.",
         "choose": "Choose modpack",
+        "uploading": "Uploading {{percent}}",
         "use": "Use this pack",
         "remove": "Remove",
         "maintenance": "The group is created in maintenance, so no server starts before the pack is in. End maintenance once it is imported and active.",
@@ -863,6 +863,16 @@
   "identity": {
     "created": "Created",
     "title": "Identity"
+  },
+  "jobs": {
+    "dismiss": "Dismiss",
+    "show": "Show",
+    "state": {
+      "FAILED": "{{kind}} failed",
+      "QUEUED": "{{kind}} is waiting to start",
+      "RUNNING": "{{kind}} is running",
+      "SUCCEEDED": "{{kind}} is done"
+    }
   },
   "link": {
     "again": "Send another code",
@@ -1021,14 +1031,14 @@
     },
     "restart": {
       "action": "Restart network",
-      "description": "Proxies, then the default group, then every other group are replaced in batches. It runs as a job under Activity.",
-      "started": "Network restart started; follow it under Activity",
+      "description": "Proxies, then the default group, then every other group are replaced in batches.",
+      "started": "Network restart started",
       "title": "Restart the whole network?"
     },
     "rotate": {
       "action": "Rotate forwarding token",
       "description": "Proxies and servers get a new BungeeGuard token; proxies restart one by one while both tokens are accepted.",
-      "started": "Token rotation started; follow it under Activity",
+      "started": "Token rotation started",
       "title": "Rotate the forwarding token?"
     },
     "routing": {
@@ -1047,7 +1057,7 @@
     },
     "runtime": {
       "bundle": "Bundle",
-      "confirmDescription": "Its servers are replaced onto the current bundle, a batch at a time. It runs as a job under Activity.",
+      "confirmDescription": "Its servers are replaced onto the current bundle, a batch at a time.",
       "confirmTitle": "Roll out {{name}}?",
       "description": "What groups can run. A rollout replaces a runtime's servers after its bundle changed.",
       "empty": "No runtimes yet",
@@ -1057,7 +1067,7 @@
       "java": "Java",
       "profile": "Runtime",
       "rollout": "Roll out",
-      "started": "Rolling out {{name}}; follow it under Activity",
+      "started": "Rolling out {{name}}",
       "stored": "Updated",
       "title": "Runtimes"
     },
@@ -1962,7 +1972,6 @@
     "upload": "Upload template",
     "uploaded": "Uploaded a new version; make it active to use it",
     "uploadedActive": "Uploaded and made active",
-    "uploading": "Uploading {{percent}}",
     "import": {
       "open": "Import modpack",
       "title": "Import a modpack",
@@ -1986,13 +1995,7 @@
       "chooseOther": "Choose another file",
       "fileRefused": "{{name}} is neither a .mrpack nor a .zip.",
       "effectDynamic": "The pack becomes a new version you make active when you are ready.",
-      "effectStatic": "The pack becomes active at once and replaces this group's world and files at the next start. A running server's next save would replace the pack: start maintenance and stop the server first.",
-      "uploading": "Uploading {{name}}",
-      "running": "Importing a modpack",
-      "queued": "Waiting to start",
-      "done": "Modpack imported",
-      "failed": "Modpack not imported",
-      "dismiss": "Dismiss"
+      "effectStatic": "The pack becomes active at once and replaces this group's world and files at the next start. A running server's next save would replace the pack: start maintenance and stop the server first."
     }
   },
   "texts": {
@@ -2014,9 +2017,11 @@
     "moreProblems_other": "{{problem}} {{count}} more problems are marked."
   },
   "uploads": {
+    "cancel": "Stop",
     "leave": "Leave and stop it",
     "leaveDescription": "The file is still being sent, and the upload stops if you leave now.",
-    "leaveTitle": "Stop the upload?"
+    "leaveTitle": "Stop the upload?",
+    "running": "Uploading {{name}}"
   },
   "users": {
     "actions": {

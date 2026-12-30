@@ -17,11 +17,10 @@ import { CreatePage } from "../../editing.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { countChanges, useAppForm } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
-import { useGoneSignal } from "../../leave-guard.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
-import { UploadGuard } from "../../upload-guard.tsx";
+import { UploadGuard, useUploads } from "../../upload.tsx";
 import { CapacitySummary } from "./capacity-summary.tsx";
 import { newGroupSettings, settingsForType } from "./group-defaults.ts";
 import { withGroupRules } from "./group-rules.ts";
@@ -60,16 +59,13 @@ export function GroupCreatePage() {
   });
 
   const canImport = useCan("templates:write");
-  const importPack = usePackImport();
+  const uploads = useUploads();
+  const importPack = usePackImport(uploads.send);
   // A pack fits the runtime it was picked for; another runtime drops it.
   const [picked, setPicked] = useState<{
     profileId: string;
     pack: PackChoice;
   }>();
-  const [sent, setSent] = useState<number>();
-  const goneSignal = useGoneSignal();
-  // A ref, since the page moves on by itself as soon as the upload ends.
-  const uploading = useRef(false);
   const created = useRef(false);
   const packFor = (profileId: string) =>
     picked?.profileId === profileId ? picked.pack : undefined;
@@ -103,25 +99,24 @@ export function GroupCreatePage() {
       created.current = true;
       toast({ message: t("groups.create.done", { id: value.id }) });
       if (pack !== undefined) {
-        const gone = goneSignal();
-        uploading.current = pack.from === "file";
-        await importPack(value.id, pack, setSent, gone).catch(
+        // The group exists either way, and its templates offer the import again.
+        const started = await importPack(value.id, pack).catch(
           (error: unknown) => {
-            if (gone?.aborted !== true) failed(error);
-            // The group exists either way, and its templates offer the import again.
-            else
-              toast({
-                message: t("groups.create.pack.notSent", {
-                  pack: packName(pack),
-                  id: value.id,
-                }),
-                tone: "warning",
-              });
+            failed(error);
+            return null;
           },
         );
-        uploading.current = false;
-        if (gone?.aborted === true) return;
-        setSent(undefined);
+        if (started === undefined) {
+          toast({
+            message: t("groups.create.pack.notSent", {
+              pack: packName(pack),
+              id: value.id,
+            }),
+            tone: "warning",
+          });
+          // Only leaving the page stops it here, and whoever left is where they wanted to be.
+          return;
+        }
       }
       void navigate({
         to: "/groups/$groupId",
@@ -158,9 +153,11 @@ export function GroupCreatePage() {
       filled={filled}
       submitting={submitting}
       submitLabel={
-        sent === undefined
+        uploads.running === null
           ? t("groups.create.submit")
-          : t("templates.uploading", { percent: format.percent(sent) })
+          : t("groups.create.pack.uploading", {
+              percent: format.percent(uploads.running.share),
+            })
       }
       onCancel={() => void navigate({ to: "/groups" })}
       aside={
@@ -171,7 +168,7 @@ export function GroupCreatePage() {
         </form.Subscribe>
       }
     >
-      <UploadGuard when={() => uploading.current} />
+      <UploadGuard uploads={uploads} />
       {canReadRuntimes ? null : (
         <Note tone="warning" icon={TriangleAlert}>
           {t("groups.create.noRuntimes")}

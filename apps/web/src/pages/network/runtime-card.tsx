@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { loadFailure, useSend } from "../../errors.ts";
+import { useJobStarted } from "../../jobs.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderRuntime } from "../../placeholders.ts";
@@ -21,8 +22,9 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
   const rollout = useRuntimeRollout();
   const pending = usePendingAction<"rollout", RuntimeProfileView>();
   const name = pending.target?.name ?? "";
+  const jobStarted = useJobStarted();
   const send = useSend(rollout.mutateAsync, {
-    done: t("network.runtime.started", { name }),
+    done: jobStarted(t("network.runtime.started", { name })),
   });
 
   const profileColumns = useMemo(

@@ -35,6 +35,7 @@ import {
 } from "../../editing.tsx";
 import { loadFailure, useSend } from "../../errors.ts";
 import { keepingMaintenance, settingsSchema } from "../../form.tsx";
+import { JobNotes, useJobStarted } from "../../jobs.tsx";
 import { EulaLink } from "../../links.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { LookCard } from "../../look-card.tsx";
@@ -89,12 +90,13 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const canReadOverview = useCan("overview:read");
   const overview = useOverviewGet({ query: { enabled: canReadOverview } });
   const update = useNetworkUpdate();
+  const jobStarted = useJobStarted();
   const restart = useSend(useNetworkRestart().mutateAsync, {
-    done: t("network.restart.started"),
+    done: jobStarted(t("network.restart.started")),
   });
   const rotateToken = useNetworkRotateForwardingToken();
   const rotate = useSend(() => rotateToken.mutateAsync(), {
-    done: t("network.rotate.started"),
+    done: jobStarted(t("network.rotate.started")),
   });
   const pending = usePendingAction<NetworkAction, true>();
   const section = useSectionInView(SECTION_IDS);
@@ -176,6 +178,9 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
           {t("network.eula.description")} <EulaLink />
         </Note>
       ) : null}
+      <JobNotes
+        kinds={["network.restart", "forwarding.rotate", "bundle.rollout"]}
+      />
       <EditorForm
         form={form}
         canWrite={canWrite}

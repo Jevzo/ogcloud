@@ -51,6 +51,7 @@ import { loadFailure } from "../../errors.ts";
 import { keepingMaintenance } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
 import { useHourlyChange } from "../../history.ts";
+import { JobNotes } from "../../jobs.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
 import {
@@ -242,6 +243,7 @@ function GroupEditor({ view }: { view: GroupView }) {
           {t("groups.detail.saveFailed")}
         </Note>
       ) : null}
+      <JobNotes kinds={["group.restart"]} groupId={view.id} />
       <Tabs
         label={t("groups.detail.sections")}
         value={tab}
