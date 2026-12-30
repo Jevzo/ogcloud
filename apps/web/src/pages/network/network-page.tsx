@@ -124,12 +124,12 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const { onSaved } = useDetailSave<NetworkSettingsView>(
     shown.queryKey,
     shown.listPath,
+    () => ({ message: t("network.eula.accepted") }),
   );
   const eula = useNetworkAcceptEula();
   const acceptEula = useSend(() => eula.mutateAsync(), {
-    done: t("network.eula.accepted"),
     onDone: (accepted) => {
-      onSaved(accepted);
+      onSaved(accepted, view);
       // Overview and every "Request server" say that it is missing.
       void invalidatePaths(client, [getOverviewGetQueryKey()[0]]);
     },
