@@ -57,6 +57,7 @@ const PAGES = [
   "/account",
 ] as const;
 
+/** Once in a test: with the clock set, a second page stays at the start of its entrance, so nothing of it shows. */
 async function open(
   page: Page,
   path: string,
@@ -381,7 +382,7 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}account-remove-totp-${theme}.png` });
   });
 
-  test(`who has a rank and what it allows, ${theme}`, async ({ page }) => {
+  test(`who has a rank, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/players?view=everyone&rank=vip", theme);
     await page.screenshot({ path: `${OUT}players-by-rank-${theme}.png` });
@@ -389,13 +390,17 @@ for (const theme of THEMES) {
     await page.getByRole("dialog").waitFor();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}player-drawer-${theme}.png` });
+  });
+
+  test(`what a rank allows, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/permissions/vip", theme);
     await page.getByRole("combobox", { name: "Permission node" }).click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}rank-permissions-${theme}.png` });
   });
 
-  test(`privacy search and new client, ${theme}`, async ({ page }) => {
+  test(`privacy search, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/privacy", theme);
     await page.getByRole("searchbox", { name: "Player name" }).fill("ki");
@@ -405,7 +410,11 @@ for (const theme of THEMES) {
     await page.getByRole("searchbox", { name: "Username or email" }).fill("j");
     await page.waitForTimeout(700);
     await page.screenshot({ path: `${OUT}privacy-users-${theme}.png` });
-    await page.goto("/clients");
+  });
+
+  test(`a new client, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/clients", theme);
     await page.getByRole("button", { name: "Create client" }).click();
     await page.getByRole("dialog").waitFor();
     await page.waitForTimeout(400);
