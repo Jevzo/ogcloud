@@ -7,11 +7,7 @@ export const permissionNodes = [
     doc: "\"/ogcloud server\" & <all> of it.",
   },
   {
-    value: 64,
-    doc: "How many.",
-  },
-  {
-    value: ["backend", "${proxy}"],
-    doc: "Every role.",
+    value: "${node}.*",
+    doc: "All below it.",
   },
 ] as const;

@@ -57,8 +57,7 @@ func TestRenderTypeScriptListsWhatPeopleRead(t *testing.T) {
 		Doc:    "What ranks can grant.",
 		Constants: []Constant{
 			{Name: "server", Value: "ogcloud.admin.server", Doc: `"/ogcloud server" & <all> of it.`},
-			{Name: "most", Type: "int", Value: "64", Doc: "How many."},
-			{Name: "roles", Values: []string{"backend", "${proxy}"}, Doc: "Every role."},
+			{Name: "everything", Value: "${node}.*", Doc: "All below it."},
 		},
 	}
 
@@ -70,11 +69,17 @@ func TestRenderTypeScriptListsWhatPeopleRead(t *testing.T) {
 	compareGolden(t, "permission-nodes.ts.golden", got)
 }
 
-func TestRenderTypeScriptRefusesWhatSaysNothing(t *testing.T) {
-	catalog := &Catalog{Object: "PermissionNodes", Constants: []Constant{{Name: "silent", Value: "x"}}}
+func TestRenderTypeScriptRefusesWhatPeopleCannotRead(t *testing.T) {
+	for want, constant := range map[string]Constant{
+		"silent needs a doc":          {Name: "silent", Value: "x"},
+		"most is not a single string": {Name: "most", Type: "int", Value: "64", Doc: "How many."},
+		"all is not a single string":  {Name: "all", Values: []string{"x", "y"}, Doc: "Every one."},
+	} {
+		catalog := &Catalog{Object: "PermissionNodes", Constants: []Constant{constant}}
 
-	if _, err := RenderTypeScript("contracts/permission-nodes.yaml", catalog); err == nil || !strings.Contains(err.Error(), "silent needs a doc") {
-		t.Errorf("got %v, want a refusal that names the constant", err)
+		if _, err := RenderTypeScript("contracts/permission-nodes.yaml", catalog); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("got %v, want %q", err, want)
+		}
 	}
 }
 
