@@ -6,6 +6,7 @@ import {
 import {
   getModerationSettingGetQueryKey,
   getNetworkGetQueryKey,
+  getOverviewGetQueryKey,
   useNetworkAcceptEula,
   useNetworkGet,
   useNetworkRestart,
@@ -23,6 +24,7 @@ import {
   PageHeader,
 } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
+import { useQueryClient } from "@tanstack/react-query";
 import { FileWarning, KeyRound, RotateCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
@@ -42,6 +44,7 @@ import { LookCard } from "../../look-card.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useIsOwner } from "../../permissions.ts";
 import { placeholderNetwork } from "../../placeholders.ts";
+import { invalidatePaths } from "../../queries.ts";
 import { RollDialog } from "../../roll-dialog.tsx";
 import { useTextValidator } from "../../texts.ts";
 import { useBackendGroupIds, useGroupChoice } from "../groups/group-ids.ts";
@@ -52,6 +55,7 @@ import { ROUTING_STRATEGIES } from "./routing.ts";
 import { RuntimeCard } from "./runtime-card.tsx";
 import { useSectionInView } from "./section-in-view.ts";
 import { ServerIconField } from "./server-icon-field.tsx";
+import { useSetNetworkMaintenance } from "./set-maintenance.ts";
 
 // The header owns maintenance: the form shows no field for it, and a save keeps the value the edits began from.
 const SettingsForm = settingsSchema<NetworkSettingsFields>(NetworkUpdateBody);
@@ -84,11 +88,19 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const callerIsOwner = useIsOwner();
   const canReadOverview = useCan("overview:read");
   const overview = useOverviewGet({ query: { enabled: canReadOverview } });
+  const client = useQueryClient();
   const update = useNetworkUpdate();
   const jobStarted = useJobStarted();
-  const restart = useSend(useNetworkRestart().mutateAsync, {
-    done: jobStarted(t("network.restart.started")),
-  });
+  const restartNetwork = useNetworkRestart();
+  const setMaintenance = useSetNetworkMaintenance();
+  // The API restarts only a network in maintenance.
+  const restart = useSend(
+    async (batchSize: number) => {
+      if (!view.settings.maintenance) await setMaintenance(true);
+      return restartNetwork.mutateAsync({ data: { batchSize } });
+    },
+    { done: jobStarted(t("network.restart.started")) },
+  );
   const rotateToken = useNetworkRotateForwardingToken();
   const rotate = useSend(() => rotateToken.mutateAsync(), {
     done: jobStarted(t("network.rotate.started")),
@@ -114,7 +126,14 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
     shown.listPath,
   );
   const eula = useNetworkAcceptEula();
-  const acceptEula = useSend(() => eula.mutateAsync(), { onDone: onSaved });
+  const acceptEula = useSend(() => eula.mutateAsync(), {
+    done: t("network.eula.accepted"),
+    onDone: (accepted) => {
+      onSaved(accepted);
+      // Overview and every "Request server" say that it is missing.
+      void invalidatePaths(client, [getOverviewGetQueryKey()[0]]);
+    },
+  });
   const { form, changes, saving } = useRecordForm({
     view,
     schema: SettingsForm,
@@ -135,18 +154,16 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
               <MoreMenu
                 groups={[
                   [
-                    ...(view.settings.maintenance
-                      ? [
-                          {
-                            label: t("network.restart.action"),
-                            icon: RotateCw,
-                            onSelect: () => pending.open("restart", true),
-                          },
-                        ]
-                      : []),
+                    {
+                      label: t("network.restart.action"),
+                      icon: RotateCw,
+                      danger: true,
+                      onSelect: () => pending.open("restart", true),
+                    },
                     {
                       label: t("network.rotate.action"),
                       icon: KeyRound,
+                      danger: true,
                       onSelect: () => pending.open("rotate", true),
                     },
                   ],
@@ -211,6 +228,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
                 <ServerIconField
                   value={field.state.value ?? null}
                   onValueChange={field.handleChange}
+                  readOnly={!canWrite}
                 />
               )}
             </form.AppField>
@@ -377,9 +395,14 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
         onOpenChange={pending.onOpenChange}
         title={t("network.restart.title")}
         description={t("network.restart.description")}
+        maintenance={
+          view.settings.maintenance
+            ? undefined
+            : t("overview.maintenanceDescription")
+        }
         confirmLabel={t("network.restart.action")}
         typedName={t("network.typed")}
-        onConfirm={(batchSize) => restart({ data: { batchSize } })}
+        onConfirm={restart}
       />
       <ConfirmDialog
         open={pending.isOpen("rotate")}

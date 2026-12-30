@@ -1065,7 +1065,8 @@
       "accept": "Accept the EULA",
       "acceptedAt": "Accepted",
       "description": "Accepting it is up to an owner and cannot be taken back.",
-      "title": "Minecraft EULA"
+      "title": "Minecraft EULA",
+      "accepted": "EULA accepted, so servers can start"
     },
     "form": {
       "dateFormat": "Date format",
@@ -1081,14 +1082,14 @@
       "iconRefused": "{{name}} could not be read as an image.",
       "iconRemove": "Remove",
       "kickMessage": "Kick message",
-      "kickMessageHint": "What players without the bypass permission see when maintenance starts or they try to join.",
+      "kickMessageHint": "What players without ogcloud.maintenance.bypass see when maintenance starts or they try to join.",
       "maintenance": "In maintenance",
       "maintenanceVersionHint": "Shown in place of the player count while the network is in maintenance.",
       "maxPlayers": "Slots",
       "maxPlayersHint": "The player limit the server list shows.",
       "motd": "Message of the day",
       "motdHint": "Two lines under the network's name in the server list.",
-      "permissions": "Permission system",
+      "permissions": "Ranks and permissions",
       "permissionsHint": "Off, players keep no ranks or permissions from OgCloud.",
       "players": "Players",
       "routing": "Routing",
@@ -1098,8 +1099,9 @@
       "tablistEnabledHint": "Off, the servers keep their own tablists.",
       "timeZone": "Time zone",
       "timeZoneHint": "For dates that players read, such as until when a ban lasts.",
-      "timeZonePick": "Pick a time zone",
-      "versionName": "Version name"
+      "timeZonePick": "Choose a time zone",
+      "versionName": "Version name",
+      "iconNone": "Minecraft's default icon"
     },
     "look": {
       "maintenance": "In maintenance",
@@ -1116,7 +1118,7 @@
     },
     "rotate": {
       "action": "Rotate forwarding token",
-      "description": "Proxies and servers get a new BungeeGuard token; proxies restart one by one while both tokens are accepted.",
+      "description": "It is the secret by which servers know that players come through your proxies. Proxies and servers get a new one, and the proxies are replaced one by one while both are accepted.",
       "started": "Token rotation started",
       "title": "Rotate the forwarding token?"
     },
@@ -1135,20 +1137,23 @@
       "placedBy": "Placed by"
     },
     "runtime": {
-      "bundle": "Bundle",
-      "confirmDescription": "Its servers are replaced onto the current bundle, a batch at a time.",
       "confirmTitle": "Roll out {{name}}?",
-      "description": "What groups can run. A rollout replaces a runtime's servers after its bundle changed.",
+      "description": "The server software your groups can run. After an upgrade OgCloud replaces the servers by itself; “Roll out” does it by hand.",
       "empty": "No runtimes yet",
-      "emptyDescription": "The controller fills the bundles when it starts.",
-      "files_one": "{{count}} file",
-      "files_other": "{{count}} files",
+      "emptyDescription": "OgCloud adds them shortly after it starts.",
       "java": "Java",
       "profile": "Runtime",
+      "replaced": "Every server on {{name}} is replaced, a batch at a time.",
+      "replacedCount_one": "The {{count}} server of {{groups}} is replaced.",
+      "replacedCount_other": "The {{count}} servers of {{groups}} are replaced, a batch at a time.",
+      "replacedHow": "New ones start before the old ones drain; a static group's server stops first.",
+      "replacedOf": "Every server of {{groups}} is replaced, a batch at a time.",
       "rollout": "Roll out",
       "started": "Rolling out {{name}}",
       "stored": "Updated",
-      "title": "Runtimes"
+      "title": "Runtimes",
+      "unused": "No group",
+      "usedBy": "Used by"
     },
     "typed": "network"
   },
@@ -1263,13 +1268,13 @@
       "starting_one": "{{count}} starting",
       "starting_other": "{{count}} starting"
     },
-    "maintenanceDescription": "Only players with the bypass permission can join, and everyone else is disconnected. The autoscaler pauses until maintenance ends.",
+    "maintenanceDescription": "Only players with ogcloud.maintenance.bypass can join, and everyone else is disconnected. The autoscaler pauses until maintenance ends.",
     "maintenanceEnded": "Network maintenance ended",
     "maintenanceStarted": "Network maintenance started",
     "maintenanceTitle": "Start network maintenance?",
     "players": {
       "chart": "Players online over the last {{range}}",
-      "empty": "The history fills in once the controller has sampled for a few minutes.",
+      "empty": "The history fills in once OgCloud has counted for a few minutes.",
       "range": "Time range",
       "ranges": {
         "1h": "1 h",
