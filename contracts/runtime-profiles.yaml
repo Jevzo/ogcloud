@@ -230,11 +230,13 @@ plugins:
 # one in the weekly pin PR (D-0284).
 bedrock:
   - id: geyser
-    version: "2.13.0"
-    build: 1358
-    url: https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1358/downloads/standalone
-    sha256: a1204ad80cec054f1d7f0f11ce82a6850119529d914c9566c1dc5aa8d0cc7f09
-    source: https://github.com/GeyserMC/Geyser/commit/d34130ba123c4a6e9a3b7bde2c8180faf1b56f7e
+    # Geyser 2.13 joins as Minecraft 26.4, which OgCloud does not let in yet (D-0288).
+    line: "2.12"
+    version: "2.12.2"
+    build: 1352
+    url: https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1352/downloads/standalone
+    sha256: 03b3dfa89d5440ceec5e1a5829f4a337848d923ece1967838f5f9a8792d7fabe
+    source: https://github.com/GeyserMC/Geyser/commit/9cab1846fea7f33236b5fc5a64bbf992c1f9fc6f
   - id: floodgate
     version: "2.2.5"
     build: 143

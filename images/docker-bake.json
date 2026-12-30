@@ -69,10 +69,10 @@
       "args": {
         "SERVER_LICENSE": "MIT",
         "SERVER_NAME": "Geyser",
-        "SERVER_SHA256": "a1204ad80cec054f1d7f0f11ce82a6850119529d914c9566c1dc5aa8d0cc7f09",
-        "SERVER_SOURCE": "https://github.com/GeyserMC/Geyser/commit/d34130ba123c4a6e9a3b7bde2c8180faf1b56f7e",
-        "SERVER_URL": "https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1358/downloads/standalone",
-        "SERVER_VERSION": "2.13.0"
+        "SERVER_SHA256": "03b3dfa89d5440ceec5e1a5829f4a337848d923ece1967838f5f9a8792d7fabe",
+        "SERVER_SOURCE": "https://github.com/GeyserMC/Geyser/commit/9cab1846fea7f33236b5fc5a64bbf992c1f9fc6f",
+        "SERVER_URL": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1352/downloads/standalone",
+        "SERVER_VERSION": "2.12.2"
       },
       "tags": [
         "${REGISTRY}/geyser:${VERSION}"
