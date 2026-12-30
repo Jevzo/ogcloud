@@ -77,7 +77,7 @@ export function PlayerPage() {
   });
   const actions = usePlayerActions();
   const punishments = usePunishmentActions();
-  const standing = useStanding(playerId, player.data !== undefined);
+  const standing = useStanding(playerId);
   const privacy = usePrivacyActions(useLeaveDeleted("/players"));
 
   return (
@@ -88,6 +88,7 @@ export function PlayerPage() {
       subject={player.data?.data}
       placeholder={placeholderPlayer}
       idOf={({ uuid }) => uuid}
+      waits={standing === undefined}
     >
       {(view, loading) => {
         const online = view.session != null;
