@@ -147,8 +147,14 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
       },
     },
   );
-  const mayStillSave =
-    view.type === "STATIC" && servers.data?.data.length !== 0;
+  const overruledBy =
+    view.type !== "STATIC"
+      ? undefined
+      : servers.data?.data.length !== 0
+        ? "save"
+        : live?.saveFailed === true
+          ? "volume"
+          : undefined;
   const restart = () => void actions.request("restart", state);
   const { form, changes, saving } = useRecordForm({
     view,
@@ -316,7 +322,7 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
                       profile={profiles.find(
                         (profile) => profile.id === view.settings.profileId,
                       )}
-                      mayStillSave={mayStillSave}
+                      overruledBy={overruledBy}
                       restart={
                         canWrite &&
                         view.type !== "STATIC" &&
