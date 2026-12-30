@@ -43,7 +43,10 @@ export function Popover({
           sideOffset={6}
           collisionPadding={8}
           aria-label={label}
-          onInteractOutside={() => onLeave?.()}
+          // Not Radix's "pressed outside", which comes only after the click that left.
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) onLeave?.();
+          }}
           className={cn(
             popoverSurface,
             "origin-(--radix-popover-content-transform-origin)",

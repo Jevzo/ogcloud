@@ -199,6 +199,8 @@ export function Combobox<T extends string>({
         options={options}
         selected={value}
         onPick={(option) => {
+          // What was typed only looked for it.
+          typed.current = "";
           onValueChange(option);
           setOpen(false);
         }}
