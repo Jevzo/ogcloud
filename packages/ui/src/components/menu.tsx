@@ -12,7 +12,6 @@ interface Action {
   /** One that answers a promise keeps the control it was chosen from busy until it settles. */
   onSelect: Press;
   danger?: boolean;
-  disabled?: boolean;
 }
 
 export type MenuItem = Action &
@@ -87,31 +86,21 @@ export function Menu({
               {index > 0 || header !== undefined ? (
                 <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
               ) : null}
-              {group.map(
-                ({
-                  label,
-                  icon: Icon,
-                  onSelect,
-                  danger = false,
-                  disabled = false,
-                }) => (
-                  <DropdownMenu.Item
-                    key={label}
-                    disabled={disabled}
-                    onSelect={() => run(onSelect)}
-                    className={cn(
-                      optionRow,
-                      "data-disabled:cursor-not-allowed data-disabled:opacity-45",
-                      danger && "text-danger data-highlighted:bg-danger-soft",
-                    )}
-                  >
-                    {Icon ? (
-                      <Icon aria-hidden="true" size={15} strokeWidth={1.75} />
-                    ) : null}
-                    {label}
-                  </DropdownMenu.Item>
-                ),
-              )}
+              {group.map(({ label, icon: Icon, onSelect, danger = false }) => (
+                <DropdownMenu.Item
+                  key={label}
+                  onSelect={() => run(onSelect)}
+                  className={cn(
+                    optionRow,
+                    danger && "text-danger data-highlighted:bg-danger-soft",
+                  )}
+                >
+                  {Icon ? (
+                    <Icon aria-hidden="true" size={15} strokeWidth={1.75} />
+                  ) : null}
+                  {label}
+                </DropdownMenu.Item>
+              ))}
             </DropdownMenu.Group>
           ))}
         </DropdownMenu.Content>
