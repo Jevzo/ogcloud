@@ -17,10 +17,10 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
-import type { FormEvent, ReactNode } from "react";
+import { type FormEvent, type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { Deletion } from "./delete-action.tsx";
-import { useFailureToast } from "./errors.ts";
+import { type SendOptions, useFailureToast, useSend } from "./errors.ts";
 import {
   countChanges,
   type SettingsFormOptions,
@@ -78,6 +78,7 @@ interface SaveOutcome<V> {
  * (D-0210). The API answers 409 for other conflicts too, such as a name already taken.
  */
 function useSaveFailure<V extends Versioned>(
+  about: string,
   readLatest: () => Promise<V | undefined>,
 ): SaveOutcome<V>["onFailed"] {
   const { t } = useTranslation("web");
@@ -87,10 +88,11 @@ function useSaveFailure<V extends Versioned>(
     const latest =
       statusOf(error) === HttpStatus.CONFLICT ? await readLatest() : undefined;
     if (latest === undefined || latest.version === base.version) {
-      failed(error);
+      failed(error, about);
       return;
     }
     toast({
+      about,
       message: t("editing.stale"),
       tone: "warning",
       action: {
@@ -110,7 +112,9 @@ function useSaveOutcome<D, V extends Versioned>(
   const { t } = useTranslation("web");
   const toast = useToast();
   const client = useQueryClient();
-  const onFailed = useSaveFailure<V>(async () => {
+  // One message about saving at a time: what went wrong goes once it worked.
+  const about = useId();
+  const onFailed = useSaveFailure<V>(about, async () => {
     await client.invalidateQueries({ queryKey });
     const read = client.getQueryData<{ data: D }>(queryKey);
     return read === undefined ? undefined : find(read.data);
@@ -118,7 +122,7 @@ function useSaveOutcome<D, V extends Versioned>(
   return {
     onSaved: (saved) => {
       keep(client, saved);
-      toast({ message: t("editing.saved") });
+      toast({ about, message: t("editing.saved") });
     },
     onFailed,
   };
@@ -325,9 +329,9 @@ interface CreateFormOptions<S extends object, A> {
   create: (settings: S) => Promise<A>;
   /** The list it goes into, which is read again. */
   listPath: string;
-  /** The toast once it exists. */
-  done: string;
-  /** Leaves the page, which does not ask about what was just sent. */
+  /** The toast once it exists, by its name where it has one. */
+  done: NonNullable<SendOptions<S, A>["done"]>;
+  /** Opens its page, without a question about what was just sent. */
   onCreated: (answer: A) => void;
 }
 
@@ -340,21 +344,20 @@ export function useCreateForm<S extends object, A>({
   done,
   onCreated,
 }: CreateFormOptions<S, A>) {
-  const toast = useToast();
-  const failed = useFailureToast();
   const client = useQueryClient();
+  const send = useSend(
+    (settings: S) =>
+      create(settings).finally(() => invalidatePaths(client, [listPath])),
+    { done, onDone: onCreated },
+  );
   const form = useAppForm({
     defaultValues: { settings: empty },
     validators: { onChange: schema },
     // As in useSettingsForm: creating waits for a text check that is still running.
     canSubmitWhenInvalid: true,
-    onSubmit: ({ value }) =>
-      create(value.settings)
-        .finally(() => invalidatePaths(client, [listPath]))
-        .then((answer) => {
-          toast({ message: done });
-          onCreated(answer);
-        }, failed),
+    onSubmit: async ({ value }) => {
+      await send(value.settings);
+    },
   });
   const submitting = useStore(form.store, (state) => state.isSubmitting);
   return {
