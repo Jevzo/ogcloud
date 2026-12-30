@@ -35,6 +35,7 @@ import { HttpStatus } from "../http.ts";
 import * as first from "../mocks/fixtures.ts";
 import { settingsWithIcon } from "../mocks/icon.ts";
 import { packNameOf } from "../mocks/modrinth.ts";
+import { searchIn } from "../mocks/search.ts";
 import { DAY_MS, iso, MINUTE_MS } from "../timing.ts";
 import { Cases } from "./cases.ts";
 import type { Person } from "./crowd.ts";
@@ -49,7 +50,6 @@ const FILES_A_SECOND = 8;
 const KEPT_VERSIONS = 3;
 const SAVED_BYTES = 187_400_000;
 const RECENT = 10;
-const FOUND = 5;
 const BYPASS = "ogcloud.maintenance.bypass";
 const DURATION_PARTS = /(\d+)([YMwdhms])/g;
 const SECONDS: Readonly<Record<string, number>> = {
@@ -240,24 +240,15 @@ export class DemoNetwork {
     );
   }
 
-  search(text: string): SearchResult {
-    const wanted = text.toLowerCase();
-    return {
-      groups: this.#groups
-        .map(({ id }) => id)
-        .filter((id) => id.includes(wanted)),
-      servers: this.servers()
-        .filter(({ displayName }) => displayName.includes(wanted))
-        .slice(0, FOUND),
-      players: this.players(text)
-        .slice(0, FOUND)
-        .map(({ uuid, name, session }) => ({
-          uuid,
-          name,
-          online: session != null,
-        })),
-    };
-  }
+  search = (text: string): SearchResult =>
+    searchIn(
+      {
+        groups: this.#groups,
+        servers: this.servers(),
+        players: this.players(),
+      },
+      text,
+    );
 
   groups = (): GroupView[] => this.#groups;
   deletedGroups = (): DeletedGroupView[] => this.#deleted;

@@ -16,7 +16,7 @@ import { AlertsContext, alertMessage, useAlertList } from "../alerts.ts";
 import { DemoFoot } from "../demo/demo-foot.tsx";
 import { demoMode } from "../demo/mode.ts";
 import { type Alert, useLiveEvents } from "../live.ts";
-import { navItemOf, PRIMARY_PERMISSIONS } from "../navigation.ts";
+import { missingFor, navItemOf, PRIMARY_PERMISSIONS } from "../navigation.ts";
 import { MeContext } from "../permissions.ts";
 import { placeholderMe } from "../placeholders.ts";
 import {
@@ -31,6 +31,7 @@ import { AccountMenu } from "./account-menu.tsx";
 import { CommandPalette } from "./command-palette.tsx";
 import { Header } from "./header.tsx";
 import { LinkRequired } from "./link-required.tsx";
+import { NotAllowed } from "./no-page.tsx";
 import { focusPage, usePage } from "./page-focus.ts";
 import { LoginEnded, ShellFailure, SignedOut } from "./shell-failure.tsx";
 import { Sidebar } from "./sidebar.tsx";
@@ -92,6 +93,7 @@ export function AppShell() {
   if (!loading && profile.permissions.length === 0) {
     return <LinkRequired me={profile} />;
   }
+  const missing = missingFor(pathname, profile.permissions);
 
   return (
     <AlertsContext.Provider value={alerts}>
@@ -149,8 +151,10 @@ export function AppShell() {
                       }
                     />
                   </Loading>
-                ) : (
+                ) : missing === undefined ? (
                   <Outlet />
+                ) : (
+                  <NotAllowed missing={missing} />
                 )}
               </motion.main>
             </div>
