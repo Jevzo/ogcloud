@@ -14,11 +14,9 @@ import { Users } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { Ago } from "../../ago.tsx";
 import { ChangesCard } from "../../changes-card.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { DetailRow } from "../../details.tsx";
 import { RecordEditor, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
@@ -27,7 +25,7 @@ import { placeholderUser } from "../../placeholders.ts";
 import { emailAddress } from "./account-rules.ts";
 import { useRoles } from "./roles.ts";
 import { useUserActions } from "./user-actions.tsx";
-import { LinkedPlayer, UserBadges } from "./user-look.tsx";
+import { UserBadges, UserPresence } from "./user-look.tsx";
 
 type UserSettings = Omit<UpdateUserRequest, "version">;
 
@@ -121,12 +119,7 @@ function UserEditor({ user, loading }: { user: UserView; loading: boolean }) {
               id={user.id}
               createdAt={user.createdAt}
             >
-              <DetailRow label={t("users.columns.minecraft")}>
-                <LinkedPlayer user={user} />
-              </DetailRow>
-              <DetailRow label={t("users.columns.lastLogin")}>
-                <Ago at={user.lastLoginAt} className="" />
-              </DetailRow>
+              <UserPresence user={user} />
             </IdentityCard>
             <ChangesCard
               about={{ actor: `user:${user.id}` }}

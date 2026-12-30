@@ -2,6 +2,8 @@ import type { UserView } from "@ogcloud/api-client";
 import { Badge } from "@ogcloud/ui";
 import { UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Ago } from "../../ago.tsx";
+import { DetailRow } from "../../details.tsx";
 import { PlayerLink } from "../../links.tsx";
 import { OnOffBadge } from "../../on-off-badge.tsx";
 import { useMe } from "../../permissions.ts";
@@ -45,5 +47,20 @@ export function LinkedPlayer({ user }: { user: UserView }) {
     <PlayerLink uuid={user.linkedPlayerUuid}>
       {user.linkedPlayerName}
     </PlayerLink>
+  );
+}
+
+/** Who the user is in game and when they were here last, on their page and in their drawer. */
+export function UserPresence({ user }: { user: UserView }) {
+  const { t } = useTranslation("web");
+  return (
+    <>
+      <DetailRow label={t("users.columns.minecraft")}>
+        <LinkedPlayer user={user} />
+      </DetailRow>
+      <DetailRow label={t("users.columns.lastLogin")}>
+        <Ago at={user.lastLoginAt} className="" />
+      </DetailRow>
+    </>
   );
 }

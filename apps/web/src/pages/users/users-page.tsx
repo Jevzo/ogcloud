@@ -38,6 +38,7 @@ import { useUserActions } from "./user-actions.tsx";
 import {
   LinkedPlayer,
   UserBadges,
+  UserPresence,
   UserStatusBadge,
   YouBadge,
 } from "./user-look.tsx";
@@ -199,12 +200,7 @@ export function UsersPage() {
               <DetailRow label={t("users.columns.role")}>
                 {user.roleName}
               </DetailRow>
-              <DetailRow label={t("users.columns.minecraft")}>
-                <LinkedPlayer user={user} />
-              </DetailRow>
-              <DetailRow label={t("users.columns.lastLogin")}>
-                <Ago at={user.lastLoginAt} className="" />
-              </DetailRow>
+              <UserPresence user={user} />
               <DetailRow label={t("users.columns.created")}>
                 <Ago at={user.createdAt} className="" />
               </DetailRow>
