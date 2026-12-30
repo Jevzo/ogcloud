@@ -2,7 +2,6 @@ import {
   getPlayerGetQueryKey,
   getPlayerKnownQueryKey,
   getPlayerOnlineQueryKey,
-  usePermissionGroupList,
   usePlayerGet,
   useRankSet,
 } from "@ogcloud/api-client/react";
@@ -21,7 +20,7 @@ import { loadFailure, useSend } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { invalidatePaths } from "../../queries.ts";
 import { SECOND_MS, SESSION_FOLLOWS_MS } from "../../timing.ts";
-import { useRank } from "../permissions/rank-look.tsx";
+import { useRank, useRanks } from "../permissions/ranks.ts";
 
 // The API takes v1's duration text (D-0102); whole seconds until the chosen time say the same.
 const PERMANENT_DURATION = "-1";
@@ -43,11 +42,11 @@ interface RankDialogProps {
   player: { uuid: string; name: string; permissionGroupId: string };
 }
 
-/** Gives a player a permission group, permanently or until a time; online players get it at once. */
+/** Gives a player a rank, permanently or until a time; online players get it at once. */
 export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
   const { t } = useTranslation("web");
   const client = useQueryClient();
-  const groups = usePermissionGroupList();
+  const ranks = useRanks();
   // Starts from the rank as it is, end included, or confirming would make a temporary one permanent.
   const current = usePlayerGet(player.uuid, { query: { enabled: open } });
   const [chosenGroup, setGroup] = useState<string>();
@@ -76,8 +75,10 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
   });
 
   const rank = useRank(group);
+  const unchanged =
+    group === known?.permissionGroupId && chosenEnd === undefined;
   const send = useSend(setRank.mutateAsync, {
-    done: t("players.rank.done", { name: player.name, group: rank.name }),
+    done: t("players.rank.done", { name: player.name, rank: rank.name }),
   });
 
   return (
@@ -88,22 +89,24 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
       description={t("players.rank.description")}
       submitLabel={t("players.rank.submit")}
       onSubmit={() =>
-        send({
-          uuid: player.uuid,
-          data: {
-            permissionGroupId: group,
-            duration: durationUntil(until, Date.now()),
-          },
-        })
+        unchanged
+          ? undefined
+          : send({
+              uuid: player.uuid,
+              data: {
+                permissionGroupId: group,
+                duration: durationUntil(until, Date.now()),
+              },
+            })
       }
       disabled={known === undefined}
     >
       {failure === undefined ? null : <LoadFailed failure={failure} />}
-      <Field label={t("players.rank.group")}>
+      <Field label={t("players.rank.rank")}>
         {(control) => (
           <Select
             {...control}
-            options={(groups.data?.data ?? []).map((candidate) => ({
+            options={ranks.map((candidate) => ({
               value: candidate.id,
               label: candidate.settings.name,
               hint: candidate.id,

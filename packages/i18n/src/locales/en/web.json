@@ -1309,6 +1309,10 @@
     },
     "empty": "No permission groups yet",
     "emptyDescription": "Every network has a default group; create others for staff and supporters.",
+    "filter": {
+      "all": "All ranks",
+      "label": "Rank"
+    },
     "form": {
       "basics": "Group",
       "chatPrefix": "Chat prefix",
@@ -1390,6 +1394,7 @@
       "knownDescription": "Everyone who joins the network once is listed here from then on.",
       "noMatch": "No player matches",
       "noMatchDescription": "Names match from their start; try fewer letters.",
+      "noRank": "Nobody has this rank",
       "online": "Nobody is online",
       "onlineDescription": "Players appear here as soon as they join through a proxy."
     },
@@ -1402,12 +1407,12 @@
     "online": "Online",
     "rank": {
       "description": "The new rank applies at once, on every server the player is on.",
-      "done": "{{name}} is now {{group}}",
-      "group": "Permission group",
+      "done": "{{name}} is now {{rank}}",
+      "rank": "Rank",
       "submit": "Set rank",
       "title": "Set the rank of {{name}}",
       "until": "Until",
-      "untilHint": "When it ends, the player falls back to the default group."
+      "untilHint": "When it ends, the player falls back to the default rank."
     },
     "search": "Search by name",
     "transfer": {
@@ -1494,7 +1499,7 @@
       }
     },
     "erase": "Erase data",
-    "erasePlayerDescription": "Their player record, rank and profile go for good. A player who is online cannot be erased.",
+    "erasePlayerDescription": "Their player record, rank and profile go for good.",
     "eraseTitle": "Erase {{name}}'s data?",
     "eraseUserDescription": "Their account, passkeys, authenticator and logins go for good.",
     "erased": "Erased {{name}}'s data",

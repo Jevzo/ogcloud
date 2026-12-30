@@ -2,7 +2,6 @@ import type { PermissionGroupView, RankDisplayView } from "@ogcloud/api-client";
 import {
   getPermissionGroupListQueryKey,
   usePermissionGroupDelete,
-  usePermissionGroupList,
 } from "@ogcloud/api-client/react";
 import {
   Badge,
@@ -18,27 +17,8 @@ import { useTranslation } from "react-i18next";
 import { useDeleteRecord } from "../../delete-action.tsx";
 import { GameChip } from "../../game-chip.tsx";
 import { Look } from "../../look-card.tsx";
-import { useCan } from "../../permissions.ts";
 import { type Client, isBlank, spansOf, useTextPreview } from "../../texts.ts";
-
-// Ranks change rarely; one list serves every row.
-const RANKS_STALE_MS = 60_000;
-
-/**
- * What a rank is called and how it looks in game. A role that may not see ranks gets its id for a name and no look
- * (D-0378).
- */
-export function useRank(id: string): {
-  name: string;
-  display: RankDisplayView | undefined;
-} {
-  const canRead = useCan("permissions:read");
-  const ranks = usePermissionGroupList({
-    query: { enabled: canRead, staleTime: RANKS_STALE_MS },
-  });
-  const settings = ranks.data?.data.find((rank) => rank.id === id)?.settings;
-  return { name: settings?.name ?? id, display: settings?.display };
-}
+import { useRank } from "./ranks.ts";
 
 /** A rank's texts as the API draws them for one kind of client (D-0202); invalid texts draw as nothing. */
 function useRankSpans(display: RankDisplayView) {

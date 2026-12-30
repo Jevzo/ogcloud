@@ -608,8 +608,8 @@ export const knownPlayers: PlayerView[] = [
         ? new Date(MOCK_NOW + (index + 3) * 86_400_000).toISOString()
         : null,
     firstSeenAt: minutesAgo(60 * 24 * (20 + index * 9)),
-    lastSeenAt: minutesAgo(index * 7),
-    session: null,
+    lastSeenAt: player.session.connectedAt,
+    session: player.session,
   })),
   ...AWAY.map(({ name, firstSeenDays, lastSeenMinutes }, index) => ({
     uuid: `5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5c${index.toString(16).padStart(2, "0")}`,
@@ -622,13 +622,12 @@ export const knownPlayers: PlayerView[] = [
   })),
 ];
 
-/** A player by id, online with their session when they are. */
+/** A player by id; an unknown one gets the first. */
 export function playerById(uuid: string): PlayerView {
   const known =
     knownPlayers.find((player) => player.uuid === uuid) ?? knownPlayers[0];
   if (known === undefined) throw new Error("The player fixture is empty");
-  const online = onlinePlayers.find((player) => player.uuid === known.uuid);
-  return { ...known, session: online?.session ?? null };
+  return known;
 }
 
 export const permissionGroups: PermissionGroupView[] = [
