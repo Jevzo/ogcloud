@@ -2,12 +2,22 @@ import { usePlayerGet, useUserGet } from "@ogcloud/api-client/react";
 import { cn, Loading, useLoading, Value } from "@ogcloud/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { HttpStatus, statusOf } from "./http.ts";
 import { ClientLink, PlayerLink, UserLink } from "./links.tsx";
 import { useCan, useMe } from "./permissions.ts";
 import { HOUR_MS } from "./timing.ts";
 
+// Whoever is gone stays gone; a read that failed would otherwise go out again on every visit.
+const mayBeThere = ({ state }: { state: { error: unknown } }) =>
+  statusOf(state.error) !== HttpStatus.NOT_FOUND;
 // Names change rarely, and a page of changes holds the same few again and again.
-const NAMED = { staleTime: HOUR_MS, retry: false } as const;
+const NAMED = {
+  staleTime: HOUR_MS,
+  gcTime: HOUR_MS,
+  retry: false,
+  retryOnMount: mayBeThere,
+  refetchOnWindowFocus: mayBeThere,
+} as const;
 /** As wide as a name, under a skeleton. */
 const SOMEBODY = "somebody";
 // What an erasure leaves in place of a person's id (Pseudonymizer.kt).
