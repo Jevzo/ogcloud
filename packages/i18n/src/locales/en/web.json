@@ -1288,37 +1288,41 @@
     "columns": {
       "id": "Id",
       "look": "In game",
-      "name": "Group",
-      "nodes": "Nodes",
+      "name": "Rank",
+      "nodes": "Permissions",
       "weight": "Weight"
     },
     "create": {
       "description": "Name it here; its look, weight and permissions are set on its page.",
       "done": "Created {{name}}",
-      "submit": "Create group",
-      "title": "Create permission group"
+      "submit": "Create rank",
+      "title": "Create rank"
     },
     "default": "Default",
     "detail": {
-      "back": "Back to permission groups",
-      "delete": "Delete group",
-      "deleteDescription": "Its players move to the default group for good, and its look and nodes are gone.",
-      "failed": "This permission group could not be loaded",
-      "gone": "This permission group does not exist",
-      "goneDescription": "It may have been deleted; its players then hold the default group."
+      "back": "Back to ranks",
+      "delete": "Delete rank",
+      "deleteDescription": "Moves its players to the default rank for good. The rank's look and permissions are gone.",
+      "deleteNamed": "Moves {{who}} to the default rank for good. The rank's look and permissions are gone.",
+      "deleteUnused": "Nobody has this rank. Its look and permissions are gone for good.",
+      "failed": "This rank could not be loaded",
+      "gone": "This rank does not exist",
+      "goneDescription": "It may have been deleted; its players then have the default rank.",
+      "idHint": "Commands take this id, such as /ogcloud perm player set.",
+      "others": "others"
     },
-    "empty": "No permission groups yet",
-    "emptyDescription": "Every network has a default group; create others for staff and supporters.",
+    "empty": "No ranks yet",
+    "emptyDescription": "Every network has a default rank; create others for staff and supporters.",
     "filter": {
       "all": "All ranks",
       "label": "Rank"
     },
     "form": {
-      "basics": "Group",
+      "basics": "Rank",
       "chatPrefix": "Chat prefix",
       "chatSuffix": "Chat suffix",
-      "default": "Default group",
-      "defaultHint": "New players and expired ranks land here. Making another group the default replaces this one.",
+      "default": "Default rank",
+      "defaultHint": "For new players and whoever's rank ends. Making another rank the default replaces this one.",
       "id": "Id",
       "idHint": "Lowercase letters, digits, dashes and underscores, starting with a letter. It cannot change later.",
       "look": "Look",
@@ -1329,7 +1333,12 @@
       "tabPrefix": "Tablist and nametag prefix",
       "tabPrefixHint": "Older clients show its first colour only and cut it to fit.",
       "weight": "Weight",
-      "weightHint": "Heavier groups list first."
+      "weightHint": "Heavier ranks list first."
+    },
+    "holders": {
+      "all": "All of them",
+      "none": "Nobody has this rank",
+      "title": "Players"
     },
     "look": {
       "chat": "Chat",

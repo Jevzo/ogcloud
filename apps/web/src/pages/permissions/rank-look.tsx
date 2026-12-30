@@ -18,6 +18,7 @@ import { useDeleteRecord } from "../../delete-action.tsx";
 import { GameChip } from "../../game-chip.tsx";
 import { Look } from "../../look-card.tsx";
 import { type Client, isBlank, spansOf, useTextPreview } from "../../texts.ts";
+import { DeleteRankNote } from "./holders.tsx";
 import { useRank } from "./ranks.ts";
 
 /** A rank's texts as the API draws them for one kind of client (D-0202); invalid texts draw as nothing. */
@@ -129,7 +130,7 @@ export function useDeletePermissionGroup(onDeleted?: () => void) {
   return useDeleteRecord<PermissionGroupView>({
     label: t("permissions.detail.delete"),
     name: ({ settings }) => settings.name,
-    description: t("permissions.detail.deleteDescription"),
+    description: (rank) => <DeleteRankNote rank={rank} />,
     remove: ({ id }) => remove.mutateAsync({ id }),
     listPaths: [getPermissionGroupListQueryKey()[0]],
     onDeleted,

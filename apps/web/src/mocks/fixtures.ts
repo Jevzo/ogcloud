@@ -706,7 +706,7 @@ export const permissionGroups: PermissionGroupView[] = [
   },
 ];
 
-/** A permission group by id; unknown ids get the first one. */
+/** A rank by id; unknown ids get the first one. */
 export function permissionGroupById(id: string): PermissionGroupView {
   const found =
     permissionGroups.find((group) => group.id === id) ?? permissionGroups[0];

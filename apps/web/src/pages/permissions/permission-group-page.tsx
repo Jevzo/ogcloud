@@ -18,10 +18,12 @@ import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
 import { RecordEditor, useRecordForm } from "../../editing.tsx";
 import { settingsSchema } from "../../form.tsx";
+import { IdentityCard } from "../../identity-card.tsx";
 import { LookCard } from "../../look-card.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPermissionGroup } from "../../placeholders.ts";
 import { useTextValidator } from "../../texts.ts";
+import { HoldersCard } from "./holders.tsx";
 import { invalidNode, PermissionsEditor } from "./permissions-editor.tsx";
 import {
   DefaultBadge,
@@ -33,7 +35,7 @@ const SettingsForm = settingsSchema<PermissionGroupSettings>(
   PermissionGroupUpdateBody,
 );
 
-/** One permission group's page: its look and nodes edited in place, previewed as the game shows them. */
+/** A rank's page: its look and permissions edited in place, previewed as the game shows them, and who has it. */
 export function PermissionGroupPage() {
   const { permissionGroupId } = useParams({
     from: "/app/permissions/$permissionGroupId",
@@ -88,9 +90,17 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
       form={form}
       canWrite={canWrite}
       aside={
-        <LookCard>
-          <RankLook display={display} />
-        </LookCard>
+        <>
+          <LookCard>
+            <RankLook display={display} />
+          </LookCard>
+          <HoldersCard rank={view.id} />
+          <IdentityCard
+            label={t("permissions.form.id")}
+            id={view.id}
+            hint={t("permissions.detail.idHint")}
+          />
+        </>
       }
     >
       <Card title={t("permissions.form.basics")}>
