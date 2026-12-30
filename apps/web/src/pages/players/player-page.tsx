@@ -1,13 +1,5 @@
-import type {
-  AuditEntryView,
-  PlayerView,
-  SessionView,
-} from "@ogcloud/api-client";
-import {
-  useLogAudit,
-  usePlayerGet,
-  useServerList,
-} from "@ogcloud/api-client/react";
+import type { PlayerView, SessionView } from "@ogcloud/api-client";
+import { usePlayerGet, useServerList } from "@ogcloud/api-client/react";
 import {
   Button,
   cn,
@@ -15,29 +7,16 @@ import {
   Loading,
   MoreMenu,
   PageHeader,
-  type Tone,
   Value,
 } from "@ogcloud/ui";
 import { Link, useParams } from "@tanstack/react-router";
-import {
-  ArrowRightLeft,
-  Crown,
-  Download,
-  Gavel,
-  History,
-  type LucideIcon,
-  StickyNote,
-  UserX,
-} from "lucide-react";
-import { Trans, useTranslation } from "react-i18next";
-import { ActorName } from "../../actor.tsx";
-import { useActionName } from "../../audit-action.ts";
+import { ArrowRightLeft, Crown, Gavel, UserX } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { PlayerBody } from "../../avatar.tsx";
+import { ChangesCard } from "../../changes-card.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
 import { DetailRow, Unknown } from "../../details.tsx";
-import { loadFailure } from "../../errors.ts";
-import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
 import { useFormat } from "../../format.ts";
 import { IdentityCard } from "../../identity-card.tsx";
 import { RECORD_LINK } from "../../links.tsx";
@@ -63,9 +42,7 @@ import { usePlayerActions } from "./player-actions.tsx";
 
 // About as tall as the tiles beside it with the box's padding.
 const BODY_WIDTH = 64;
-const RECENT_CHANGES = 6;
-// Punishments and notes have cards of their own, so enough is read to leave them out.
-const READ_CHANGES = 30;
+// Punishments and notes have cards of their own.
 const HAS_ITS_CARD = /\/(punishments|notes)(\/|$)/;
 
 /** A player as the game shows them, where they are, their rank, and what was changed about them (D-0238). */
@@ -78,6 +55,7 @@ export function PlayerPage() {
   const actions = usePlayerActions();
   const punishments = usePunishmentActions();
   const standing = useStanding(playerId);
+  const seesModeration = useCan("moderation:read");
   const privacy = usePrivacyActions(useLeaveDeleted("/players"));
 
   return (
@@ -179,7 +157,11 @@ export function PlayerPage() {
                 name={view.name}
                 enabled={!loading}
               />
-              <RecentChanges uuid={view.uuid} enabled={!loading} />
+              <ChangesCard
+                about={{ targetId: view.uuid }}
+                enabled={!loading}
+                {...(seesModeration ? { elsewhere: HAS_ITS_CARD } : {})}
+              />
             </PageColumns>
             {actions.dialogs}
             {punishments.dialogs}
@@ -295,92 +277,6 @@ function ServerTile({ session }: { session: SessionView }) {
         }
       />
     </Loading>
-  );
-}
-
-const CHANGES: readonly {
-  match: RegExp;
-  icon: LucideIcon;
-  tone: Tone;
-}[] = [
-  {
-    match: /\/rank$/,
-    icon: Crown,
-    tone: "info",
-  },
-  {
-    match: /\/transfer$/,
-    icon: ArrowRightLeft,
-    tone: "info",
-  },
-  {
-    match: /\/punishments(\/|$)/,
-    icon: Gavel,
-    tone: "warning",
-  },
-  {
-    match: /\/notes(\/|$)/,
-    icon: StickyNote,
-    tone: "neutral",
-  },
-  {
-    match: /^GET \/api\/v1\/privacy\//,
-    icon: Download,
-    tone: "neutral",
-  },
-];
-
-/** What was done to the player through the API or in game, newest first, from the audit log (D-0213). */
-function RecentChanges({ uuid, enabled }: { uuid: string; enabled: boolean }) {
-  const { t } = useTranslation("web");
-  const canRead = useCan("logs:read");
-  const seesModeration = useCan("moderation:read");
-  const audit = useLogAudit(
-    { targetId: uuid, limit: READ_CHANGES },
-    { query: { enabled: enabled && canRead } },
-  );
-  if (!canRead) return null;
-  const entries = (audit.data?.data.items ?? [])
-    .filter(({ action }) => !seesModeration || !HAS_ITS_CARD.test(action))
-    .slice(0, RECENT_CHANGES);
-  return (
-    <EventsCard
-      title={t("players.detail.changes.title")}
-      empty={t(
-        // What has a card of its own on this page may have pushed the rest out of what was read.
-        audit.data?.data.items.length === 0
-          ? "players.detail.changes.empty"
-          : "players.detail.changes.emptyLately",
-      )}
-      all={<ActivityLink section="audit" narrowed={{ targetId: uuid }} />}
-      loading={audit.isPending}
-      failure={loadFailure(audit, t)}
-    >
-      {entries.map((entry) => (
-        <ChangeItem key={entry.id} entry={entry} />
-      ))}
-    </EventsCard>
-  );
-}
-
-function ChangeItem({ entry }: { entry: AuditEntryView }) {
-  const { t } = useTranslation("web");
-  const nameOf = useActionName();
-  const change = CHANGES.find(({ match }) => match.test(entry.action));
-  return (
-    <EventItem
-      icon={change?.icon ?? History}
-      tone={change?.tone ?? "neutral"}
-      title={nameOf(entry.action)}
-      detail={
-        <Trans
-          t={t}
-          i18nKey="players.detail.changes.by"
-          components={{ actor: <ActorName actor={entry.actor} /> }}
-        />
-      }
-      at={entry.occurredAt}
-    />
   );
 }
 

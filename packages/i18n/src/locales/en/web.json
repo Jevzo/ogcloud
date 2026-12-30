@@ -342,6 +342,27 @@
       "audit": "Changes",
       "jobs": "Jobs",
       "scaling": "Scaling"
+    },
+    "targets": {
+      "cases": "Case",
+      "chat-rules": "Chat rule",
+      "commands": "All servers",
+      "groups": "Group",
+      "me": "Own account",
+      "moderation-settings": "Moderation settings",
+      "network": "Network",
+      "npcs": "NPC",
+      "oauth-clients": "OAuth client",
+      "permission-groups": "Rank",
+      "players": "Player",
+      "portals": "Portal",
+      "privacy": "Personal data",
+      "punishment-templates": "Punishment template",
+      "roles": "Role",
+      "runtime": "Runtime",
+      "servers": "Server",
+      "setup": "First owner",
+      "users": "User"
     }
   },
   "actors": {
@@ -478,6 +499,12 @@
       "current": "Current",
       "mine": "Mine"
     }
+  },
+  "changes": {
+    "by": "by <actor/>",
+    "empty": "Nothing was changed yet.",
+    "emptyLately": "Nothing else was changed lately.",
+    "title": "Recent changes"
   },
   "chatRules": {
     "allowed": "Allowed addresses",
@@ -1324,12 +1351,6 @@
     },
     "detail": {
       "back": "Back to players",
-      "changes": {
-        "by": "by <actor/>",
-        "empty": "Nothing was changed about this player yet.",
-        "emptyLately": "Nothing else was changed lately.",
-        "title": "Recent changes"
-      },
       "connectedFor": "Connected for",
       "dashboardUser": "Dashboard user",
       "failed": "This player could not be loaded",
