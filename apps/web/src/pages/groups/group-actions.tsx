@@ -244,7 +244,13 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
           open={pending.isOpen("restart")}
           onOpenChange={pending.onOpenChange}
           title={t("groups.confirm.restartTitle", { id })}
-          description={t("groups.confirm.restartDescription", { id })}
+          description={t(
+            target.type === "STATIC"
+              ? "groups.confirm.restartStatic"
+              : "groups.confirm.restartDescription",
+            { id },
+          )}
+          single={target.type === "STATIC"}
           maintenance={target.maintenance ? undefined : consequences}
           confirmLabel={t("groups.actions.restart")}
           danger={disconnects(target)}

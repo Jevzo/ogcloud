@@ -810,7 +810,8 @@
       },
       "maintenanceTitle": "Start maintenance for {{id}}?",
       "restartDescription": "Every server of {{id}} stops and is replaced, a batch at a time.",
-      "restartTitle": "Restart {{id}}?"
+      "restartTitle": "Restart {{id}}?",
+      "restartStatic": "The server of {{id}} stops, saves its files and is replaced."
     },
     "create": {
       "capacity": "At its largest",
