@@ -731,6 +731,7 @@
     "number": "Enter a number",
     "required": "Fill this in",
     "shorter": "At most {{limit}} characters",
+    "taken": "That id is taken",
     "whole": "Enter a whole number"
   },
   "groups": {

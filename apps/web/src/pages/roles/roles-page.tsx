@@ -127,6 +127,7 @@ export function RolesPage() {
           hint: t("roles.form.idHint"),
           placeholder: "support",
           schema: RoleCreateBody.shape.id,
+          taken: (roles.data?.data ?? []).map(({ id }) => id),
         }}
         create={(id, name) =>
           create.mutateAsync({ data: { id, name, permissions: [] } })

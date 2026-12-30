@@ -10,18 +10,36 @@ interface NameIdDialogProps {
   description: string;
   submitLabel: string;
   name: { label: string; placeholder: string };
-  /** `schema` is the contract's rule for the id, as orval generates it (D-0011). */
+  /** `schema` is the contract's rule for the id, as orval generates it (D-0011), which `hint` puts in words. */
   id: {
     label: string;
     hint: string;
     placeholder: string;
     schema: { safeParse: (value: string) => { success: boolean } };
+    /** The ids there are. */
+    taken: readonly string[];
   };
   create: (id: string, name: string) => Promise<unknown>;
   /** The toast once it exists. */
   done: (name: string) => string;
   /** Usually opens the new thing's page, where the rest is set. */
   onCreated: (id: string) => void;
+}
+
+// What every id takes: roles have the shortest ones.
+const LONGEST_ID = 31;
+
+/** An id out of a name: "Event Team" gives `event-team`, and nothing where the name has no letter to start with. */
+function idFrom(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/\p{Mark}/gu, "")
+    .toLowerCase()
+    .replaceAll("ß", "ss")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^[^a-z]+/, "")
+    .slice(0, LONGEST_ID)
+    .replace(/-$/, "");
 }
 
 /** Creates something that needs only a name and a fixed id; the rest is set on its page (D-0210). */
@@ -45,11 +63,13 @@ export function NameIdDialog({
       onDone: (_, sent) => onCreated(sent.id),
     },
   );
-  const [id, setId] = useState("");
   const [name, setName] = useState("");
+  // The id follows the name until somebody types their own.
+  const [typedId, setTypedId] = useState<string | null>(null);
+  const id = typedId ?? idFrom(name);
   useOnOpen(open, () => {
-    setId("");
     setName("");
+    setTypedId(null);
   });
   return (
     <ActionDialog
@@ -64,9 +84,11 @@ export function NameIdDialog({
         id:
           id === ""
             ? t("forms.required")
-            : idField.schema.safeParse(id).success
-              ? undefined
-              : t("forms.invalid"),
+            : !idField.schema.safeParse(id).success
+              ? idField.hint
+              : idField.taken.includes(id)
+                ? t("forms.taken")
+                : undefined,
       }}
     >
       <CheckedField name="name" label={nameField.label}>
@@ -86,7 +108,7 @@ export function NameIdDialog({
             mono
             value={id}
             placeholder={idField.placeholder}
-            onChange={(event) => setId(event.target.value)}
+            onChange={(event) => setTypedId(event.target.value)}
           />
         )}
       </CheckedField>
