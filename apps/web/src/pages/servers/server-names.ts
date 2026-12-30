@@ -3,9 +3,12 @@ import { useCallback } from "react";
 import { NO_VALUE } from "../../format.ts";
 import { useCan } from "../../permissions.ts";
 
-const SHORT_ID = 8;
+const TAIL = 6;
 
-/** What a server is called where players are: its short name, or its id's start without `servers:read` or once it is gone. */
+/**
+ * What a server is called wherever it is mentioned: its name, or without `servers:read` and once it is gone the last six
+ * characters of its id, in which its name ended. The first ones are the time, the same for all of about a minute.
+ */
 export function useServerName(): (
   serverId: string | null | undefined,
 ) => string {
@@ -17,7 +20,7 @@ export function useServerName(): (
       serverId == null
         ? NO_VALUE
         : (servers?.find((server) => server.id === serverId)?.displayName ??
-          serverId.slice(0, SHORT_ID)),
+          serverId.slice(-TAIL)),
     [servers],
   );
 }
