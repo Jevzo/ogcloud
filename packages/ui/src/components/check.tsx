@@ -13,8 +13,7 @@ import { Field } from "./field.tsx";
 /** What is missing or wrong in a small form, by its fields' names. */
 export type Problems = Readonly<Record<string, string | undefined>>;
 
-const NONE: Problems = {};
-const Marked = createContext<Problems>(NONE);
+const Marked = createContext<Problems>({});
 
 /** Moves to the first field marked wrong, which also scrolls to it: what is wrong may stand a screen away. */
 export function focusFirstInvalid(form: HTMLElement | null): void {
@@ -22,7 +21,7 @@ export function focusFirstInvalid(form: HTMLElement | null): void {
 }
 
 interface Check {
-  /** The problems to show: none until somebody tried to go on. */
+  /** The problems to show: none until somebody tried to go on, and then only of the fields that were there. */
   marked: Problems;
   fields: RefObject<HTMLDivElement | null>;
   submit: () => void;
@@ -31,11 +30,11 @@ interface Check {
 
 /** Lets a small form's button stay on: pressing it with something wrong marks those fields instead of acting. */
 export function useCheck(problems: Problems, onSubmit: () => void): Check {
-  const [tried, setTried] = useState(false);
+  const [tried, setTried] = useState<readonly string[]>([]);
   const fields = useRef<HTMLDivElement>(null);
-  const reset = () => setTried(false);
+  const reset = () => setTried([]);
   return {
-    marked: tried ? problems : NONE,
+    marked: Object.fromEntries(tried.map((name) => [name, problems[name]])),
     fields,
     reset,
     submit: () => {
@@ -45,7 +44,7 @@ export function useCheck(problems: Problems, onSubmit: () => void): Check {
         return;
       }
       // Drawn at once, so the marks are there to move to.
-      flushSync(() => setTried(true));
+      flushSync(() => setTried(Object.keys(problems)));
       focusFirstInvalid(fields.current);
     },
   };
