@@ -160,6 +160,7 @@ function ShortenDialog({ open, onOpenChange, punishment }: DialogProps) {
             value={end}
             onChange={setEnd}
             now={new Date()}
+            before={endsAt == null ? undefined : new Date(endsAt)}
           />
         )}
       </CheckedField>

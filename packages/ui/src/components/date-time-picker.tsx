@@ -45,6 +45,8 @@ interface DateTimePickerProps {
   /** Offers the times behind `now`, as a log's filter needs, instead of those ahead of it. */
   past?: boolean;
   allowPermanent?: boolean;
+  /** What must be earlier than this is offered no later time. */
+  before?: Date | undefined;
   /** Shown while no time is picked and permanence is not offered, e.g. "Any time" in a filter. */
   placeholder?: string;
   className?: string;
@@ -60,6 +62,7 @@ export function DateTimePicker({
   now,
   past = false,
   allowPermanent = false,
+  before,
   placeholder,
   className,
   "aria-describedby": describedBy,
@@ -146,7 +149,7 @@ export function DateTimePicker({
       <div className="flex w-32 flex-col gap-0.5 border-border-subtle border-r p-2">
         {QUICK_PICKS.map((quick) => {
           const at = quick.at(now, past ? -1 : 1);
-          return (
+          return before !== undefined && at >= before ? null : (
             <QuickPick
               key={quick.key}
               active={draft?.getTime() === at.getTime()}
@@ -169,7 +172,10 @@ export function DateTimePicker({
           selected={draft ?? undefined}
           onSelect={(date) => pick(date === undefined ? null : withTime(date))}
           defaultMonth={draft ?? now}
-          disabled={past ? { after: now } : { before: now }}
+          disabled={[
+            past ? { after: now } : { before: now },
+            ...(before === undefined ? [] : [{ after: before }]),
+          ]}
           weekStartsOn={1}
           today={now}
           components={{
