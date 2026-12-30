@@ -9,7 +9,7 @@ too. It speaks JSON.
 ## Get in
 
 In the dashboard, an owner makes a client under **OAuth clients › Create client** and ticks what it may do. Copy the id and the
-secret. A script trades them for a token:
+secret. The client's page also names the address for tokens. A script trades them for one there:
 
 ```sh
 curl -u "$CLIENT_ID:$CLIENT_SECRET" https://play.example.com/oauth2/token \

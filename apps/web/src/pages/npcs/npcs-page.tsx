@@ -1,23 +1,31 @@
-import type { NpcView } from "@ogcloud/api-client";
+import type {
+  NpcSettings,
+  NpcView,
+  TransferActionView,
+} from "@ogcloud/api-client";
 import { useNpcList } from "@ogcloud/api-client/react";
-import { Button, columnsFor } from "@ogcloud/ui";
+import { Button, columnsFor, PageHeader } from "@ogcloud/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { TFunction } from "i18next";
 import { Bot, Plus } from "lucide-react";
 import { useMemo } from "react";
-import { useTranslation } from "react-i18next";
-import { DetailRow } from "../../details.tsx";
+import { Trans, useTranslation } from "react-i18next";
+import { groupColumn, placeColumn } from "../../columns.tsx";
+import { DetailRow, Mono } from "../../details.tsx";
+import { GroupLink, RECORD_LINK } from "../../links.tsx";
+import { ListPage } from "../../list-page.tsx";
+import { inFull } from "../../paged.ts";
 import { useCan } from "../../permissions.ts";
+import { placeOf } from "../../place.ts";
 import { placeholderNpc } from "../../placeholders.ts";
-import {
-  GroupRecordsPage,
-  useGroupRecords,
-} from "../groups/group-records-page.tsx";
-import { GroupLink } from "../groups/group-status.tsx";
+import { RecordList } from "../../record-list.tsx";
+import { GroupFilterBar, useGroupRecords } from "../groups/group-filter.tsx";
+import { useBackendGroupIds } from "../groups/group-ids.ts";
+import { LeadsTo } from "../groups/leads-to.tsx";
 import { useDeleteNpc } from "./npc-delete.tsx";
 import { NpcTitleChip } from "./npc-look.tsx";
+import { useNpcNames } from "./npc-name.ts";
 
-const COORDINATE_DIGITS = 1;
+const NONE: readonly NpcView[] = [];
 
 const columns = columnsFor<NpcView>();
 
@@ -27,115 +35,131 @@ export function NpcsPage() {
   const navigate = useNavigate();
   const canWrite = useCan("npcs:write");
   const { list, query } = useGroupRecords();
+  const groupIds = useBackendGroupIds();
   const npcs = useNpcList(query);
-  const remove = useDeleteNpc();
+  const { nameOf } = useNpcNames(npcs.data?.data ?? NONE);
+  const remove = useDeleteNpc(nameOf);
 
   const npcColumns = useMemo(
     () =>
       columns.columns([
-        columns.accessor("settings.title", {
+        columns.accessor(nameOf, {
+          id: "title",
           header: () => t("npcs.columns.title"),
           cell: (cell) => (
             <Link
               to="/npcs/$npcId"
               params={{ npcId: cell.row.original.id }}
-              aria-label={cell.getValue() === "" ? t("npcs.open") : undefined}
+              className={RECORD_LINK}
             >
-              <NpcTitleChip title={cell.getValue()} />
+              <NpcTitleChip
+                title={cell.row.original.settings.title}
+                name={cell.getValue()}
+              />
             </Link>
           ),
         }),
-        columns.accessor("settings.groupId", {
-          header: () => t("npcs.columns.group"),
-          cell: (cell) => <GroupLink id={cell.getValue()} />,
-        }),
-        columns.accessor("settings.location", {
-          header: () => t("npcs.columns.location"),
-          enableSorting: false,
-          cell: (cell) => (
-            <span className="font-mono text-mono text-text-2">
-              {placeOf(cell.getValue())}
-            </span>
-          ),
-        }),
-        columns.accessor((npc) => clicksOf(npc, t), {
-          id: "click",
-          header: () => t("npcs.columns.click"),
-          cell: (cell) => (
-            <span className="text-text-2">{cell.getValue()}</span>
-          ),
-        }),
+        groupColumn(columns, t("fields.group"), (npc) => npc.settings.groupId),
+        placeColumn(columns, t("fields.where"), (npc) => npc.settings.location),
+        columns.accessor(
+          ({ settings }) =>
+            settings.rightClick?.groupId ?? settings.leftClick?.groupId ?? "",
+          {
+            id: "click",
+            header: () => t("npcs.columns.click"),
+            cell: (cell) => (
+              <span className="text-text-2">
+                <Clicks settings={cell.row.original.settings} />
+              </span>
+            ),
+          },
+        ),
       ]),
-    [t],
+    [t, nameOf],
   );
 
+  const createButton = canWrite ? (
+    <Button
+      kind="primary"
+      icon={Plus}
+      onClick={() => void navigate({ to: "/npcs/new" })}
+    >
+      {t("npcs.create.title")}
+    </Button>
+  ) : undefined;
+
   return (
-    <>
-      <GroupRecordsPage
-        area="npcs"
-        icon={Bot}
-        actions={
-          canWrite ? (
-            <Button
-              kind="primary"
-              icon={Plus}
-              onClick={() => navigate({ to: "/npcs/new" })}
-            >
-              {t("npcs.create.title")}
-            </Button>
-          ) : undefined
-        }
-        list={list}
-        records={npcs}
+    <ListPage>
+      <PageHeader title={t("nav.npcs")} actions={createButton} />
+      <GroupFilterBar groupIds={groupIds} list={list} />
+      <RecordList
+        label={t("nav.npcs")}
+        list={inFull(npcs)}
         columns={npcColumns}
+        getRowId={({ id }) => id}
         placeholder={placeholderNpc}
-        onOpenPage={({ id }) =>
-          void navigate({ to: "/npcs/$npcId", params: { npcId: id } })
-        }
-        deleteItem={canWrite ? remove.itemFor : undefined}
-        drawerTitle={({ settings }) =>
-          t("npcs.detail.title", { group: settings.groupId })
-        }
-        facts={(npc) => (
-          <>
-            <DetailRow label={t("npcs.columns.title")}>
-              <NpcTitleChip title={npc.settings.title} />
-            </DetailRow>
-            <DetailRow label={t("npcs.columns.group")}>
-              <GroupLink id={npc.settings.groupId} />
-            </DetailRow>
-            <DetailRow label={t("npcs.columns.location")}>
-              <span className="font-mono text-mono">
-                {placeOf(npc.settings.location)}
-              </span>
-            </DetailRow>
-            <DetailRow label={t("npcs.columns.click")}>
-              {clicksOf(npc, t)}
-            </DetailRow>
-          </>
-        )}
+        empty={{
+          icon: Bot,
+          title: t("npcs.empty"),
+          description: t("npcs.emptyDescription"),
+          action: createButton,
+          narrowed: list.active
+            ? { title: t("npcs.noMatch"), clear: list.clear }
+            : undefined,
+        }}
+        page={({ id }) => ({ to: "/npcs/$npcId", params: { npcId: id } })}
+        remove={canWrite ? remove : undefined}
+        drawer={(npc) => ({
+          title: nameOf(npc),
+          facts: (
+            <>
+              <DetailRow label={t("npcs.columns.title")}>
+                <NpcTitleChip title={npc.settings.title} name={nameOf(npc)} />
+              </DetailRow>
+              <DetailRow label={t("fields.group")}>
+                <GroupLink id={npc.settings.groupId} />
+              </DetailRow>
+              <DetailRow label={t("fields.where")}>
+                <Mono>{placeOf(npc.settings.location)}</Mono>
+              </DetailRow>
+              <DetailRow label={t("npcs.columns.click")}>
+                <Clicks settings={npc.settings} />
+              </DetailRow>
+            </>
+          ),
+        })}
       />
-      {remove.dialog}
-    </>
+    </ListPage>
   );
 }
 
 /** What clicking an NPC does; each click by its name when the two differ. */
-function clicksOf({ settings }: NpcView, t: TFunction<"web">): string {
-  const right = settings.rightClick?.groupId;
-  const left = settings.leftClick?.groupId;
-  if (right === left) {
-    return right === undefined
-      ? t("npcs.form.nothing")
-      : t("npcs.form.moveTo", { group: right });
-  }
-  return [
-    ...(right === undefined ? [] : [t("npcs.clicks.right", { group: right })]),
-    ...(left === undefined ? [] : [t("npcs.clicks.left", { group: left })]),
-  ].join(", ");
-}
-
-/** Where an NPC stands: its world, then x, y and z to a tenth of a block. */
-function placeOf({ world, x, y, z }: NpcView["settings"]["location"]): string {
-  return `${world} ${[x, y, z].map((n) => n.toFixed(COORDINATE_DIGITS)).join(" ")}`;
+function Clicks({
+  settings: { rightClick, leftClick },
+}: {
+  settings: NpcSettings;
+}) {
+  const { t } = useTranslation("web");
+  if (rightClick == null && leftClick == null) return t("npcs.form.nothing");
+  const leads = (key: "both" | "left" | "right", to: TransferActionView) => (
+    <Trans
+      t={t}
+      i18nKey={`npcs.clicks.${key}`}
+      components={{
+        to: <LeadsTo groupId={to.groupId} strategy={to.routingStrategy} />,
+      }}
+    />
+  );
+  if (
+    rightClick != null &&
+    rightClick.groupId === leftClick?.groupId &&
+    (rightClick.routingStrategy ?? null) === (leftClick.routingStrategy ?? null)
+  )
+    return leads("both", rightClick);
+  return (
+    <span className="inline-flex flex-wrap items-baseline gap-x-4">
+      {rightClick == null ? null : <span>{leads("right", rightClick)}</span>}
+      {leftClick == null ? null : <span>{leads("left", leftClick)}</span>}
+    </span>
+  );
 }

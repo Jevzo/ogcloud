@@ -2,32 +2,29 @@ import type { ServerView, ServerViewState } from "@ogcloud/api-client";
 import { useServerList } from "@ogcloud/api-client/react";
 import {
   Button,
-  cn,
   columnsFor,
-  DataTable,
-  EmptyState,
   FilterBar,
   PageHeader,
   Segmented,
 } from "@ogcloud/ui";
-import { Link } from "@tanstack/react-router";
 import { Plus, Server, SquareTerminal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Ago } from "../../ago.tsx";
-import { RECORD_LINK } from "../../columns.tsx";
-import { loadFailure } from "../../errors.ts";
+import { agoColumn, groupColumn, playersColumn } from "../../columns.tsx";
+import { Unknown } from "../../details.tsx";
+import { ServerLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
-import { ListCard, ListPage, SearchFilter } from "../../list-page.tsx";
-import { Load } from "../../load.tsx";
+import { ListPage, SearchFilter } from "../../list-page.tsx";
+import { inFull } from "../../paged.ts";
 import { placeholderServer } from "../../placeholders.ts";
+import { RecordList } from "../../record-list.tsx";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
 import { ALL_GROUPS, GroupFilter } from "../groups/group-filter.tsx";
 import { useGroupIds } from "../groups/group-ids.ts";
 import { CommandDialog } from "./command-dialog.tsx";
 import { RequestServerDialog } from "./request-server-dialog.tsx";
 import { useServerActions } from "./server-actions.tsx";
-import { ServerDrawer } from "./server-drawer.tsx";
+import { useServerContent } from "./server-content.tsx";
 import { ServerStateBadge } from "./server-state.tsx";
 import { Tps } from "./server-vitals.tsx";
 
@@ -56,7 +53,7 @@ export function ServersPage() {
   const actions = useServerActions();
   const { filters, set, active, clear } = useListFilters(SERVER_FILTERS);
   const { phase, group } = filters;
-  const [opened, setOpened] = useState<ServerView | null>(null);
+  const serverContent = useServerContent();
   const [requesting, setRequesting] = useState(false);
   const [commanding, setCommanding] = useState(false);
 
@@ -67,39 +64,32 @@ export function ServersPage() {
     (server) =>
       (states.length === 0 || states.includes(server.state)) &&
       (group === ALL_GROUPS || server.groupId === group) &&
-      (query === "" || server.displayName.includes(query)),
+      // Logs name a server by its id.
+      (query === "" ||
+        server.displayName.includes(query) ||
+        server.id.includes(query)),
   );
 
   const serverColumns = useMemo(() => {
     return columns.columns([
       columns.accessor("displayName", {
-        header: () => t("servers.columns.server"),
+        header: () => t("fields.server"),
         cell: (cell) => (
-          <Link
-            to="/servers/$serverId"
-            params={{ serverId: cell.row.original.id }}
-            className={cn(RECORD_LINK, "font-mono")}
-          >
+          <ServerLink own id={cell.row.original.id}>
             {cell.getValue()}
-          </Link>
+          </ServerLink>
         ),
       }),
       columns.accessor("state", {
-        header: () => t("servers.columns.state"),
+        header: () => t("fields.state"),
         cell: (cell) => <ServerStateBadge state={cell.getValue()} />,
       }),
-      columns.accessor("groupId", {
-        header: () => t("servers.columns.group"),
-        meta: { text: "short" },
-        cell: (cell) => <span className="text-text-2">{cell.getValue()}</span>,
-      }),
-      columns.accessor("players", {
-        header: () => t("servers.columns.players"),
-        meta: { numeric: true },
-        cell: (cell) => (
-          <Load value={cell.getValue()} max={cell.row.original.maxPlayers} />
-        ),
-      }),
+      groupColumn(columns, t("fields.group"), (server) => server.groupId),
+      playersColumn(
+        columns,
+        t("fields.players"),
+        (server) => server.maxPlayers,
+      ),
       columns.accessor((server) => server.vitals?.tps ?? undefined, {
         id: "tps",
         header: () => t("servers.vitals.tps"),
@@ -115,17 +105,25 @@ export function ServersPage() {
           const game = cell.getValue();
           return (
             <span className="text-text-2">
-              {game == null ? "—" : t(`servers.game.${game}`)}
+              {game == null ? <Unknown /> : t(`servers.game.${game}`)}
             </span>
           );
         },
       }),
-      columns.accessor("startedAt", {
-        header: () => t("servers.columns.started"),
-        cell: (cell) => <Ago at={cell.getValue()} />,
-      }),
+      agoColumn(
+        columns,
+        "startedAt",
+        t("fields.started"),
+        (server) => server.startedAt,
+      ),
     ]);
   }, [t]);
+
+  const requestButton = actions.mayCommand ? (
+    <Button kind="primary" icon={Plus} onClick={() => setRequesting(true)}>
+      {t("servers.request.submit")}
+    </Button>
+  ) : undefined;
 
   return (
     <ListPage>
@@ -137,20 +135,14 @@ export function ServersPage() {
               <Button icon={SquareTerminal} onClick={() => setCommanding(true)}>
                 {t("servers.actions.command")}
               </Button>
-              <Button
-                kind="primary"
-                icon={Plus}
-                onClick={() => setRequesting(true)}
-              >
-                {t("servers.request.submit")}
-              </Button>
+              {requestButton}
             </>
           ) : undefined
         }
       />
       <FilterBar onClear={active ? clear : undefined}>
         <Segmented
-          label={t("servers.filters.phase")}
+          label={t("fields.state")}
           options={(Object.keys(PHASES) as Phase[]).map((value) => ({
             value,
             label: t(`servers.filters.${value}`),
@@ -169,44 +161,32 @@ export function ServersPage() {
           onChange={(next) => set("search", next)}
         />
       </FilterBar>
-      <ListCard>
-        <DataTable
-          label={t("nav.servers")}
-          data={shown}
-          failure={loadFailure(servers, t)}
-          columns={serverColumns}
-          getRowId={(server) => server.id}
-          placeholder={placeholderServer}
-          actions={actions.actionsFor}
-          onRowOpen={setOpened}
-          loading={servers.isPending}
-          fills
-          empty={
-            <EmptyState
-              icon={Server}
-              title={
-                all.length === 0
-                  ? t("servers.empty.none")
-                  : t("servers.empty.filtered")
-              }
-              description={
-                all.length === 0
-                  ? t("servers.empty.noneDescription")
-                  : t("servers.empty.filteredDescription")
-              }
-            />
-          }
-        />
-      </ListCard>
-      <ServerDrawer
-        server={
-          // The drawer follows the live list, and closes when its server is gone.
-          opened === null
-            ? null
-            : (all.find((server) => server.id === opened.id) ?? null)
-        }
-        onClose={() => setOpened(null)}
-        actions={actions}
+      <RecordList
+        label={t("nav.servers")}
+        list={inFull(servers, shown)}
+        columns={serverColumns}
+        getRowId={({ id }) => id}
+        placeholder={placeholderServer}
+        empty={{
+          icon: Server,
+          title: t("servers.empty.none"),
+          description: t("servers.empty.noneDescription"),
+          action: requestButton,
+          narrowed:
+            all.length > 0
+              ? {
+                  title: t("servers.empty.filtered"),
+                  description: t("servers.empty.filteredDescription"),
+                  clear,
+                }
+              : undefined,
+        }}
+        page={({ id }) => ({
+          to: "/servers/$serverId",
+          params: { serverId: id },
+        })}
+        actions={actions.actionsFor}
+        drawer={serverContent}
       />
       {actions.dialogs}
       <RequestServerDialog

@@ -12,8 +12,6 @@ import {
   Button,
   Card,
   columnsFor,
-  DataTable,
-  EmptyState,
   FilterBar,
   PageHeader,
   Segmented,
@@ -21,27 +19,27 @@ import {
 } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { Layers, Plus, Undo2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { DetailRow } from "../../details.tsx";
-import { loadFailure } from "../../errors.ts";
-import { useHeld } from "../../held.ts";
+import { DetailRow, Mono, Unknown } from "../../details.tsx";
 import { useListFilters } from "../../list-filters.ts";
-import { SearchFilter } from "../../list-page.tsx";
+import { ListPage, SearchFilter } from "../../list-page.tsx";
 import { Load, ServerCount } from "../../load.tsx";
+import { inFull } from "../../paged.ts";
 import { useCan } from "../../permissions.ts";
 import {
   placeholderGroup,
   placeholderGroupOverview,
 } from "../../placeholders.ts";
-import { RecordDrawer } from "../../record-drawer.tsx";
+import { RecordList } from "../../record-list.tsx";
 import { useGroupActions } from "./group-actions.tsx";
 import {
+  DefaultGroupBadge,
   GROUP_STATUSES,
-  GroupLink,
+  GroupName,
   type GroupStatus,
-  GroupStatusBadge,
+  GroupStatusBadges,
   statusOf,
 } from "./group-status.tsx";
 
@@ -53,7 +51,6 @@ interface GroupRow {
 }
 
 const columns = columnsFor<GroupRow>();
-const UNKNOWN = "—";
 const PLACEHOLDER_ROW: GroupRow = {
   view: placeholderGroup,
   live: placeholderGroupOverview,
@@ -82,7 +79,6 @@ export function GroupsPage() {
   const overview = useOverviewGet({ query: { enabled: canSeeLoad } });
   const deleted = useGroupDeleted();
   const actions = useGroupActions();
-  const [opened, setOpened] = useState<string | null>(null);
   const { filters, set, clear } = useListFilters(GROUP_FILTERS);
   const { type } = filters;
   // A role that may not see the live load has no control to take a state filter from the address off again.
@@ -112,26 +108,26 @@ export function GroupsPage() {
     () =>
       columns.columns([
         columns.accessor("view.id", {
-          header: () => t("groups.columns.group"),
+          header: () => t("fields.group"),
           meta: { text: "short" },
-          cell: (cell) => <GroupLink id={cell.getValue()} />,
+          cell: (cell) => <GroupName id={cell.getValue()} />,
         }),
         ...(canSeeLoad
           ? [
               columns.display({
                 id: "status",
-                header: () => t("groups.columns.state"),
+                header: () => t("fields.state"),
                 cell: (cell) => <Status live={cell.row.original.live} />,
               }),
             ]
           : []),
         columns.accessor("view.type", {
-          header: () => t("groups.columns.type"),
+          header: () => t("fields.type"),
           cell: (cell) => t(`groups.type.${cell.getValue()}`),
         }),
         columns.accessor((row) => row.view.runtime, {
           id: "runtime",
-          header: () => t("groups.columns.profile"),
+          header: () => t("fields.runtime"),
           cell: (cell) => (
             <span className="text-text-2">{cell.getValue()}</span>
           ),
@@ -140,13 +136,13 @@ export function GroupsPage() {
           ? [
               columns.accessor((row) => row.live?.running, {
                 id: "servers",
-                header: () => t("groups.columns.servers"),
+                header: () => t("fields.servers"),
                 meta: { numeric: true },
                 cell: (cell) => <Servers live={cell.row.original.live} />,
               }),
               columns.accessor((row) => row.live?.players, {
                 id: "players",
-                header: () => t("groups.columns.players"),
+                header: () => t("fields.players"),
                 meta: { numeric: true },
                 cell: (cell) => <Players live={cell.row.original.live} />,
               }),
@@ -158,10 +154,7 @@ export function GroupsPage() {
           meta: { numeric: true },
           cell: (cell) => (
             <span className="text-text-2">
-              {t("groups.range", {
-                min: cell.getValue().minOnline,
-                max: cell.getValue().maxInstances,
-              })}
+              <Size view={cell.row.original.view} />
             </span>
           ),
         }),
@@ -170,29 +163,26 @@ export function GroupsPage() {
   );
 
   const removed = deleted.data?.data ?? [];
+  const createButton = actions.canWrite ? (
+    <Button
+      kind="primary"
+      icon={Plus}
+      onClick={() => void navigate({ to: "/groups/new" })}
+    >
+      {t("groups.create.title")}
+    </Button>
+  ) : undefined;
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t("nav.groups")}
-        actions={
-          actions.canWrite ? (
-            <Button
-              kind="primary"
-              icon={Plus}
-              onClick={() => navigate({ to: "/groups/new" })}
-            >
-              {t("groups.create.title")}
-            </Button>
-          ) : undefined
-        }
-      />
+    <ListPage fills={removed.length === 0}>
+      <PageHeader title={t("nav.groups")} actions={createButton} />
       <FilterBar onClear={active ? clear : undefined}>
         {canSeeLoad ? (
           <Segmented
-            label={t("groups.filters.state")}
+            label={t("fields.state")}
             options={STATE_FILTERS.map((value) => ({
               value,
-              label: t(`groups.filters.states.${value}`),
+              label:
+                value === ANY ? t("fields.all") : t(`groups.status.${value}`),
             }))}
             value={state}
             onValueChange={(next) => set("state", next)}
@@ -200,9 +190,9 @@ export function GroupsPage() {
         ) : null}
         <Select
           className="w-40"
-          aria-label={t("groups.filters.type")}
+          aria-label={t("fields.type")}
           options={[
-            { value: ANY, label: t("groups.filters.allTypes") },
+            { value: ANY, label: t("fields.allTypes") },
             ...TYPES.map((value) => ({
               value,
               label: t(`groups.type.${value}`),
@@ -212,42 +202,69 @@ export function GroupsPage() {
           onValueChange={(next) => set("type", next)}
         />
         <SearchFilter
-          label={t("groups.filters.search")}
+          label={t("fields.byName")}
           value={filters.search}
           onChange={(next) => set("search", next)}
         />
       </FilterBar>
-      <Card flush>
-        <DataTable
-          label={t("nav.groups")}
-          data={shown}
-          failure={loadFailure(groups, t)}
-          columns={groupColumns}
-          getRowId={(row) => row.view.id}
-          placeholder={PLACEHOLDER_ROW}
-          actions={(row) => actions.actionsFor(row.live ?? stateOf(row.view))}
-          onRowOpen={(row) => setOpened(row.view.id)}
-          loading={groups.isPending || overview.isLoading}
-          empty={
-            rows.length === 0 ? (
-              <EmptyState
-                icon={Layers}
-                title={t("overview.groups.empty")}
-                description={t("overview.groups.emptyDescription")}
-              />
-            ) : (
-              <EmptyState
-                icon={Layers}
-                title={t("groups.filters.empty")}
-                description={t("groups.filters.emptyDescription")}
-              />
-            )
-          }
-        />
-      </Card>
-      <GroupDrawer
-        row={rows.find((row) => row.view.id === opened) ?? null}
-        onClose={() => setOpened(null)}
+      <RecordList
+        label={t("nav.groups")}
+        list={{
+          ...inFull(groups, shown),
+          pending: groups.isPending || overview.isLoading,
+        }}
+        columns={groupColumns}
+        getRowId={({ view }) => view.id}
+        placeholder={PLACEHOLDER_ROW}
+        empty={{
+          icon: Layers,
+          title: t("groups.empty"),
+          description: t("groups.emptyDescription"),
+          action: createButton,
+          narrowed:
+            rows.length > 0
+              ? {
+                  title: t("groups.filters.empty"),
+                  description: t("groups.filters.emptyDescription"),
+                  clear,
+                }
+              : undefined,
+        }}
+        page={({ view }) => actions.pageOf(view)}
+        actions={({ view, live }) => actions.actionsFor(live ?? stateOf(view))}
+        drawer={({ view, live }) => ({
+          title: view.id,
+          badges: (
+            <>
+              {live === undefined ? null : <Status live={live} />}
+              <DefaultGroupBadge id={view.id} />
+            </>
+          ),
+          facts: (
+            <>
+              <DetailRow label={t("fields.type")}>
+                {t(`groups.type.${view.type}`)}
+              </DetailRow>
+              <DetailRow label={t("fields.runtime")}>{view.runtime}</DetailRow>
+              {live === undefined ? null : (
+                <>
+                  <DetailRow label={t("fields.servers")}>
+                    <Servers live={live} />
+                  </DetailRow>
+                  <DetailRow label={t("fields.players")}>
+                    <Players live={live} />
+                  </DetailRow>
+                </>
+              )}
+              <DetailRow label={t("groups.columns.scaling")}>
+                <Size view={view} />
+              </DetailRow>
+              <DetailRow label={t("fields.memory")}>
+                <Mono>{view.settings.resources.memoryLimit}</Mono>
+              </DetailRow>
+            </>
+          ),
+        })}
       />
       {removed.length === 0 ? null : (
         <Card title={t("groups.deleted.title")}>
@@ -275,7 +292,7 @@ export function GroupsPage() {
                   <Button
                     size="sm"
                     icon={Undo2}
-                    onClick={() => actions.request("restore", group)}
+                    onClick={() => actions.restore(group.id)}
                   >
                     {t("groups.actions.restore")}
                   </Button>
@@ -286,7 +303,7 @@ export function GroupsPage() {
         </Card>
       )}
       {actions.dialogs}
-    </div>
+    </ListPage>
   );
 }
 
@@ -306,7 +323,7 @@ type Live = Pick<GroupRow, "live">;
 
 function Servers({ live }: Live) {
   return live === undefined ? (
-    UNKNOWN
+    <Unknown />
   ) : (
     <ServerCount running={live.running} pending={live.pending} />
   );
@@ -314,65 +331,20 @@ function Servers({ live }: Live) {
 
 function Players({ live }: Live) {
   return live === undefined ? (
-    UNKNOWN
+    <Unknown />
   ) : (
     <Load value={live.players} max={live.capacity} />
   );
 }
 
 function Status({ live }: Live) {
-  return live === undefined ? UNKNOWN : <GroupStatusBadge group={live} />;
+  return live === undefined ? <Unknown /> : <GroupStatusBadges group={live} />;
 }
 
-/** A group's key facts beside the list, and the way to its page (D-0231). */
-function GroupDrawer({
-  row: current,
-  onClose,
-}: {
-  row: GroupRow | null;
-  onClose: () => void;
-}) {
+/** How many servers a group may have: a static one has its one, always or when somebody requests it. */
+function Size({ view: { type, settings } }: { view: GroupView }) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
-  // The drawer slides out still showing what it showed.
-  const row = useHeld(current);
-  if (row === null) return null;
-  const { view, live } = row;
-  return (
-    <RecordDrawer
-      open={current !== null}
-      title={view.id}
-      badges={live === undefined ? undefined : <Status live={live} />}
-      onClose={onClose}
-      onOpenPage={() =>
-        void navigate({ to: "/groups/$groupId", params: { groupId: view.id } })
-      }
-    >
-      <DetailRow label={t("groups.columns.type")}>
-        {t(`groups.type.${view.type}`)}
-      </DetailRow>
-      <DetailRow label={t("groups.columns.profile")}>{view.runtime}</DetailRow>
-      {live === undefined ? null : (
-        <>
-          <DetailRow label={t("groups.columns.servers")}>
-            <Servers live={live} />
-          </DetailRow>
-          <DetailRow label={t("groups.columns.players")}>
-            <Players live={live} />
-          </DetailRow>
-        </>
-      )}
-      <DetailRow label={t("groups.columns.scaling")}>
-        {t("groups.range", {
-          min: view.settings.scaling.minOnline,
-          max: view.settings.scaling.maxInstances,
-        })}
-      </DetailRow>
-      <DetailRow label={t("groups.create.memory")}>
-        <span className="font-mono text-mono">
-          {view.settings.resources.memoryLimit}
-        </span>
-      </DetailRow>
-    </RecordDrawer>
-  );
+  const { minOnline: min, maxInstances: max } = settings.scaling;
+  if (type !== "STATIC") return t("groups.range", { min, max });
+  return t(min > 0 ? "groups.oneServer" : "groups.oneOnRequest");
 }

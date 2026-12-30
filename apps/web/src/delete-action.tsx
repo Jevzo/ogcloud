@@ -1,9 +1,10 @@
-import { ConfirmDialog, type MenuItem, useToast } from "@ogcloud/ui";
+import { ConfirmDialog, type MenuItem } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type NavigateOptions, useNavigate } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useConfirmFailure } from "./errors.ts";
+import { useTranslation } from "react-i18next";
+import { useSend } from "./errors.ts";
 import { usePendingAction } from "./pending-action.ts";
 import { invalidatePaths } from "./queries.ts";
 
@@ -19,40 +20,41 @@ export function useLeaveDeleted(
 }
 
 interface DeleteRecordOptions<T> {
+  /** The menu's entry and the dialog's button, such as "Delete role". */
   label: string;
-  title: string;
-  description: string;
-  /** What must be typed first, since deleting cannot be undone (D-0210). */
-  typedName: (record: T) => string;
-  /** The toast once it is gone. */
-  done: string;
+  /** What the record goes by: the question asks for it, it must be typed (D-0210), and the toast says that it is gone. */
+  name: (record: T) => string;
+  /** What goes with it. */
+  description: string | ((record: T) => ReactNode);
   remove: (record: T) => Promise<unknown>;
-  /** The list it was in, which is read again. */
-  listPath: string;
-  /** What else tells of it, read again too. */
-  mentionedUnder?: string;
-  onDeleted?: (() => void) | undefined;
+  /** The lists that show it, which are read again. */
+  listPaths: readonly string[];
+  /** On its own page: leaves it. */
+  onDeleted?: ((record: T) => void) | undefined;
 }
 
-/** Deletes one of a list's records, from its row or from its own page: a typed confirmation, then a toast. */
-export function useDeleteRecord<T>({
-  label,
-  title,
-  description,
-  typedName,
-  done,
-  remove,
-  listPath,
-  mentionedUnder = listPath,
-  onDeleted,
-}: DeleteRecordOptions<T>): {
+export interface Deletion<T> {
   itemFor: (record: T) => MenuItem;
   dialog: ReactNode;
-} {
-  const toast = useToast();
-  const keepOpen = useConfirmFailure();
+}
+
+/** Deletes a record for good, from its row or from its own page: a typed confirmation, then a toast. */
+export function useDeleteRecord<T>({
+  label,
+  name,
+  description,
+  remove,
+  listPaths,
+  onDeleted,
+}: DeleteRecordOptions<T>): Deletion<T> {
+  const { t } = useTranslation("web");
   const client = useQueryClient();
   const pending = usePendingAction<"delete", T>();
+  const send = useSend(remove, {
+    record: name,
+    done: (_, record) => t("delete.done", { name: name(record) }),
+    onDone: (_, record) => onDeleted?.(record),
+  });
   const { target } = pending;
   return {
     itemFor: (record) => ({
@@ -66,49 +68,17 @@ export function useDeleteRecord<T>({
         <ConfirmDialog
           open={pending.isOpen("delete")}
           onOpenChange={pending.onOpenChange}
-          title={title}
-          description={description}
+          title={t("delete.title", { name: name(target) })}
+          description={
+            typeof description === "string" ? description : description(target)
+          }
           confirmLabel={label}
-          typedName={typedName(target)}
+          typedName={name(target)}
           onConfirm={() =>
-            remove(target)
-              .then(() => {
-                toast({ message: done });
-                onDeleted?.();
-              }, keepOpen)
-              // Last and not waited for, so its page is left before a read says that it is gone.
-              .finally(
-                () => void invalidatePaths(client, [listPath, mentionedUnder]),
-              )
+            // Last and not waited for, so its page is left before a read says that it is gone.
+            send(target).finally(() => void invalidatePaths(client, listPaths))
           }
         />
       ),
   };
-}
-
-interface DeleteActionOptions
-  extends Omit<
-    DeleteRecordOptions<null>,
-    "typedName" | "remove" | "onDeleted"
-  > {
-  typedName: string;
-  remove: () => Promise<unknown>;
-  /** Where the page goes once its subject is gone. */
-  list: Page;
-}
-
-/** A detail page's delete, behind its ⋯ menu: as a record's, then the way back to the list. */
-export function useDeleteAction({
-  typedName,
-  remove,
-  list,
-  ...texts
-}: DeleteActionOptions): { item: MenuItem; dialog: ReactNode } {
-  const { itemFor, dialog } = useDeleteRecord<null>({
-    ...texts,
-    typedName: () => typedName,
-    remove,
-    onDeleted: useLeaveDeleted(list),
-  });
-  return { item: itemFor(null), dialog };
 }

@@ -11,8 +11,6 @@ import {
 import { Badge } from "@ogcloud/ui";
 import {
   CaseUpper,
-  CircleCheck,
-  CircleDashed,
   Link2,
   type LucideIcon,
   Repeat,
@@ -22,6 +20,8 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeleteRecord } from "../../delete-action.tsx";
 import { useFormat } from "../../format.ts";
+import { OnOffBadge } from "../../on-off-badge.tsx";
+import { MINUTE_SECONDS } from "../../timing.ts";
 
 export type ChatRuleKind = ChatRuleSettingsKind;
 export const RULE_KINDS = Object.values(ChatRuleSettingsKind);
@@ -32,7 +32,6 @@ const KIND_ICON: Record<ChatRuleKind, LucideIcon> = {
   REPEATS: Repeat,
   CAPITALS: CaseUpper,
 };
-const MINUTE_SECONDS = 60;
 
 export function RuleKindBadge({ kind }: { kind: ChatRuleKind }) {
   const { t } = useTranslation("web");
@@ -45,14 +44,10 @@ export function RuleKindBadge({ kind }: { kind: ChatRuleKind }) {
 
 export function RuleStateBadge({ enabled }: { enabled: boolean }) {
   const { t } = useTranslation("web");
-  return enabled ? (
-    <Badge tone="success" icon={CircleCheck}>
-      {t("chatRules.state.on")}
-    </Badge>
-  ) : (
-    <Badge tone="neutral" icon={CircleDashed}>
-      {t("chatRules.state.off")}
-    </Badge>
+  return (
+    <OnOffBadge on={enabled}>
+      {t(enabled ? "chatRules.state.on" : "chatRules.state.off")}
+    </OnOffBadge>
   );
 }
 
@@ -114,12 +109,10 @@ export function useDeleteChatRule(onDeleted?: () => void) {
   const remove = useChatRuleDelete();
   return useDeleteRecord<ChatRuleView>({
     label: t("chatRules.delete.action"),
-    title: t("chatRules.delete.title"),
     description: t("chatRules.delete.description"),
-    done: t("chatRules.delete.done"),
-    typedName: ({ settings }) => settings.name,
+    name: ({ settings }) => settings.name,
     remove: ({ id }) => remove.mutateAsync({ id }),
-    listPath: getChatRuleListQueryKey()[0],
+    listPaths: [getChatRuleListQueryKey()[0]],
     onDeleted,
   });
 }

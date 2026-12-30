@@ -1,16 +1,27 @@
 import { Check, ChevronDown } from "lucide-react";
 import { Select as Primitive } from "radix-ui";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
 import { useNonce } from "../nonce.ts";
-import { controlFrame } from "./input.tsx";
-import { popoverSurface } from "./popover.tsx";
+import { controlTrigger } from "./input.tsx";
+import { optionRow, popoverSurface } from "./popover.tsx";
 
+/** One choice of a select or a combobox. */
 export interface SelectOption<T extends string> {
   value: T;
   label: string;
   /** Muted text after the label, e.g. a group's type. */
   hint?: ReactNode;
+}
+
+/** What a list of options says where it has none. */
+export function ListNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="max-w-64 px-2 py-3 text-center text-small text-text-3">
+      {children}
+    </p>
+  );
 }
 
 interface SelectProps<T extends string> {
@@ -19,6 +30,8 @@ interface SelectProps<T extends string> {
   value: T | undefined;
   onValueChange: (value: T) => void;
   placeholder?: string | undefined;
+  /** Why there is nothing to choose, such as a list still loading. */
+  empty?: ReactNode;
   disabled?: boolean;
   className?: string;
   "aria-describedby"?: string | undefined;
@@ -33,9 +46,11 @@ export function Select<T extends string>({
   value,
   onValueChange,
   placeholder,
+  empty,
   className,
   ...trigger
 }: SelectProps<T>) {
+  const { t } = useTranslation("ui");
   // Radix hides the viewport's scrollbar with a <style> of its own, which the CSP admits by nonce (D-0219).
   const nonce = useNonce();
   return (
@@ -48,8 +63,8 @@ export function Select<T extends string>({
         data-skeleton=""
         {...trigger}
         className={cn(
-          controlFrame,
-          "flex h-control w-full cursor-pointer items-center gap-2 px-2.5 text-left outline-none focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-45 data-placeholder:text-text-3 data-[state=open]:border-accent data-[state=open]:ring-3 data-[state=open]:ring-accent/30",
+          controlTrigger,
+          "data-placeholder:text-text-3",
           className,
         )}
       >
@@ -70,11 +85,17 @@ export function Select<T extends string>({
           )}
         >
           <Primitive.Viewport nonce={nonce}>
+            {options.length === 0 ? (
+              <ListNote>{empty ?? t("list.empty")}</ListNote>
+            ) : null}
             {options.map((option) => (
               <Primitive.Item
                 key={option.value}
                 value={option.value}
-                className="flex h-row cursor-pointer select-none items-center gap-2 rounded-[calc(var(--radius-popover)-8px)] px-2 outline-none data-highlighted:bg-surface-3 data-[state=checked]:font-label data-[state=checked]:text-accent"
+                className={cn(
+                  optionRow,
+                  "data-[state=checked]:font-label data-[state=checked]:text-accent",
+                )}
               >
                 <Primitive.ItemText>{option.label}</Primitive.ItemText>
                 <span className="flex-1 text-right text-meta text-text-3">

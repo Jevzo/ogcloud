@@ -70,6 +70,7 @@ class ApiPermissionTest {
                 ApiPermission.PUNISHMENTS_CUSTOM,
                 ApiPermission.PUNISHMENTS_LIFT,
                 ApiPermission.GROUPS_READ,
+                ApiPermission.PERMISSIONS_READ,
                 ApiPermission.LOGS_READ,
             )
     }

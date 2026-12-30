@@ -7,11 +7,13 @@ import { columnsFor, DataTable, EmptyState } from "@ogcloud/ui";
 import { TrendingUp } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { agoColumn } from "../../columns.tsx";
+import { agoColumn, groupColumn } from "../../columns.tsx";
+import { Unknown } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useListFilters } from "../../list-filters.ts";
 import { ListCard } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
+import { useCan } from "../../permissions.ts";
 import { placeholderScaling } from "../../placeholders.ts";
 import {
   ALL_GROUPS,
@@ -19,7 +21,7 @@ import {
   GroupFilterBar,
 } from "../groups/group-filter.tsx";
 import { useGroupIds } from "../groups/group-ids.ts";
-import { GroupLink } from "../groups/group-status.tsx";
+import { ServerMention } from "../servers/server-mention.tsx";
 
 const columns = columnsFor<ScalingLogView>();
 
@@ -28,6 +30,7 @@ export function ScalingTab() {
   const { t } = useTranslation("web");
   const fetchScaling = useLogScalingHook();
   const groupIds = useGroupIds();
+  const canReadServers = useCan("servers:read");
   const list = useListFilters(GROUP_ONLY);
   const { active } = list;
   const { group } = list.filters;
@@ -42,33 +45,35 @@ export function ScalingTab() {
         agoColumn(
           columns,
           "occurredAt",
-          t("activity.audit.when"),
+          t("fields.when"),
           (entry) => entry.occurredAt,
         ),
-        columns.accessor(
-          (entry) =>
-            t(`overview.scaling.actions.${entry.action}`, {
-              group: entry.groupId,
-            }),
-          {
-            id: "decision",
-            header: () => t("activity.scaling.decision"),
-          },
-        ),
+        columns.accessor("action", {
+          header: () => t("activity.scaling.decision"),
+          cell: (cell) => t(`activity.scaling.actions.${cell.getValue()}`),
+        }),
+        ...(canReadServers
+          ? [
+              columns.accessor("serverId", {
+                header: () => t("fields.server"),
+                cell: (cell) => {
+                  const id = cell.getValue();
+                  return id == null ? <Unknown /> : <ServerMention id={id} />;
+                },
+              }),
+            ]
+          : []),
+        groupColumn(columns, t("fields.group"), (entry) => entry.groupId),
         columns.accessor("reason", {
           header: () => t("activity.scaling.reason"),
           cell: (cell) => (
             <span className="text-text-2">
-              {t(`overview.scaling.reasons.${cell.getValue()}`)}
+              {t(`activity.scaling.reasons.${cell.getValue()}`)}
             </span>
           ),
         }),
-        columns.accessor("groupId", {
-          header: () => t("groups.columns.group"),
-          cell: (cell) => <GroupLink id={cell.getValue()} />,
-        }),
       ]),
-    [t],
+    [t, canReadServers],
   );
 
   return (
@@ -89,7 +94,7 @@ export function ScalingTab() {
             <EmptyState
               icon={TrendingUp}
               title={t(
-                active ? "activity.scaling.noMatch" : "overview.scaling.empty",
+                active ? "activity.scaling.noMatch" : "activity.scaling.empty",
               )}
               description={t("activity.scaling.emptyDescription")}
             />

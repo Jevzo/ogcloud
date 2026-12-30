@@ -23,17 +23,24 @@ import {
   UserRoundSearch,
   VenetianMask,
 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { ActorName } from "../../actor.tsx";
 import { Ago } from "../../ago.tsx";
 import { useActionName } from "../../audit-action.ts";
+import { AuditTarget } from "../../audit-target.tsx";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
-import { editorColumns } from "../../editing.tsx";
+import { Mono } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
+import { IconDisc } from "../../icon-disc.tsx";
+import { ItemRow } from "../../item-row.tsx";
+import { PlayerLink, UserLink } from "../../links.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
+import { PageColumns } from "../../page-columns.tsx";
 import { isOwner, useCan } from "../../permissions.ts";
 import { placeholderPlayer } from "../../placeholders.ts";
+import { OnlineBadge } from "../players/online-badge.tsx";
 import { useEveryUser } from "../users/every-user.ts";
 import { type PrivacySubject, usePrivacyActions } from "./privacy-actions.tsx";
 
@@ -45,13 +52,13 @@ const ERASURE = /\/erasure$/;
 
 type Privacy = ReturnType<typeof usePrivacyActions>;
 type Kind = PrivacySubject["kind"];
-type Match = PrivacySubject & { detail: string; lastSeenAt?: string };
+type Match = PrivacySubject & { detail: ReactNode; lastSeenAt?: string };
 
 const PLACEHOLDER_MATCH: Match = {
   kind: "player",
   id: placeholderPlayer.uuid,
   name: placeholderPlayer.name,
-  detail: placeholderPlayer.uuid,
+  detail: <Mono>{placeholderPlayer.uuid}</Mono>,
 };
 
 /**
@@ -65,13 +72,10 @@ export function PrivacyPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("nav.privacy")} />
-      <div className={editorColumns}>
-        <div className="flex min-w-0 flex-col gap-6">
-          <FindCard privacy={privacy} />
-          {canReadLogs ? <RecentCard /> : null}
-        </div>
-        <EffectsCard />
-      </div>
+      <PageColumns aside={<EffectsCard />}>
+        <FindCard privacy={privacy} />
+        {canReadLogs ? <RecentCard /> : null}
+      </PageColumns>
       {privacy.dialogs}
     </div>
   );
@@ -98,7 +102,8 @@ function FindCard({ privacy }: { privacy: Privacy }) {
             kind: "player",
             id: player.uuid,
             name: player.name,
-            detail: player.uuid,
+            online: player.session != null,
+            detail: <Mono>{player.uuid}</Mono>,
             lastSeenAt: player.lastSeenAt,
           }))
         : (users.data ?? [])
@@ -125,7 +130,7 @@ function FindCard({ privacy }: { privacy: Privacy }) {
   const search = kind === "player" ? players : users;
   const failure = needle === "" ? undefined : loadFailure(search, t);
   const label =
-    kind === "player" ? t("privacy.findPlayer") : t("privacy.findUser");
+    kind === "player" ? t("fields.playerName") : t("privacy.findUser");
 
   return (
     <Card
@@ -192,38 +197,45 @@ function FindCard({ privacy }: { privacy: Privacy }) {
 function MatchRow({ match, privacy }: { match: Match; privacy: Privacy }) {
   const { t } = useTranslation("web");
   return (
-    <li className="flex items-center gap-3 border-border-subtle border-t py-2.5 first:border-t-0">
-      <span
-        aria-hidden="true"
-        className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-3 text-text-2"
-      >
-        <UserRound size={16} strokeWidth={1.75} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span data-skeleton="" className="self-start font-label">
-          {match.name}
-        </span>
-        <span
-          data-skeleton=""
-          className="max-w-full self-start truncate font-mono text-meta text-text-3"
-        >
+    <ItemRow
+      icon={UserRound}
+      title={
+        <>
+          {match.kind === "player" ? (
+            <PlayerLink own uuid={match.id}>
+              {match.name}
+            </PlayerLink>
+          ) : (
+            <UserLink own id={match.id}>
+              {match.name}
+            </UserLink>
+          )}
+          {match.online === true ? <OnlineBadge online /> : null}
+        </>
+      }
+      detail={
+        <span className="flex flex-col">
           {match.detail}
+          {match.online === true ? (
+            privacy.canErase ? (
+              t("privacy.onlineStays")
+            ) : null
+          ) : match.lastSeenAt === undefined ? null : (
+            <span>
+              <Trans
+                t={t}
+                i18nKey="privacy.lastSeen"
+                components={{ ago: <Ago at={match.lastSeenAt} className="" /> }}
+              />
+            </span>
+          )}
         </span>
-      </span>
-      {match.lastSeenAt === undefined ? null : (
-        <span className="shrink-0 text-meta text-text-3">
-          <Trans
-            t={t}
-            i18nKey="privacy.lastSeen"
-            components={{ ago: <Ago at={match.lastSeenAt} className="" /> }}
-          />
-        </span>
-      )}
+      }
+    >
       {privacy.canExport ? (
         <Button
           size="sm"
           icon={Download}
-          loading={privacy.exporting(match)}
           onClick={() => privacy.exportData(match)}
         >
           {t("privacy.export")}
@@ -235,7 +247,7 @@ function MatchRow({ match, privacy }: { match: Match; privacy: Privacy }) {
           {t("privacy.erase")}
         </Button>
       ) : null}
-    </li>
+    </ItemRow>
   );
 }
 
@@ -248,7 +260,12 @@ function RecentCard() {
     <EventsCard
       title={t("privacy.recent.title")}
       empty={t("privacy.recent.empty")}
-      all={<ActivityLink section="audit" />}
+      all={
+        <ActivityLink
+          section="audit"
+          narrowed={{ targetType: PRIVACY_TARGET }}
+        />
+      }
       loading={audit.isPending}
       failure={loadFailure(audit, t)}
     >
@@ -267,12 +284,19 @@ function RecentItem({ entry }: { entry: AuditEntryView }) {
   return (
     <EventItem
       icon={erased ? Eraser : Download}
-      tint={erased ? "bg-danger-soft text-danger" : "bg-info-soft text-info"}
+      tone={erased ? "danger" : "info"}
       title={nameOf(entry.action)}
-      detail={t("privacy.recent.detail", {
-        target: entry.targetId ?? "",
-        actor: entry.actor,
-      })}
+      detail={
+        <Trans
+          t={t}
+          // Whoever was erased has no name left to say.
+          i18nKey={erased ? "changes.by" : "privacy.recent.detail"}
+          components={{
+            target: <AuditTarget entry={entry} />,
+            actor: <ActorName actor={entry.actor} />,
+          }}
+        />
+      }
       at={entry.occurredAt}
     />
   );
@@ -295,14 +319,9 @@ function EffectsCard() {
   return (
     <Card title={t("privacy.effects.title")}>
       <ul className="flex flex-col gap-4">
-        {EFFECTS.map(({ key, icon: Icon }) => (
+        {EFFECTS.map(({ key, icon }) => (
           <li key={key} className="flex gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-3 text-text-2"
-            >
-              <Icon size={16} strokeWidth={1.75} />
-            </span>
+            <IconDisc icon={icon} />
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="font-label">
                 {t(`privacy.effects.${key}.title`)}

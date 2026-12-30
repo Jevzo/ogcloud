@@ -285,6 +285,8 @@ export const motion = {
   countUpMs: 500,
   /** One turn of a busy button's spinner. */
   spinMs: 900,
+  /** The live dot dims and comes back while the connection is made. */
+  pulseMs: 2000,
 } as const;
 
 /** The guidelines' effects, each with one job; at most two kinds in one view (D-0231). */
@@ -316,8 +318,6 @@ export const containers = {
   colourPicker: 284,
   /** The narrowest the side panel beside a settings form gets; it takes a third of the width (D-0235). */
   asideMin: 280,
-  /** The narrower column of a detail page or the overview. */
-  sideMin: 320,
   /** A record's drawer beside its list. */
   drawer: 480,
   /** A dialog, one that holds a list to pick from, and one that shows a picture as large as the smallest layout has room for. */
@@ -332,6 +332,8 @@ export const containers = {
   numberField: 160,
   /** The widest a toast grows before its message wraps. */
   toast: 400,
+  /** From here on a table's free text takes a share of the width, not all of it that is left. */
+  tableWide: 1200,
 } as const;
 
 export const layout = {

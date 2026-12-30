@@ -133,9 +133,11 @@ class InMemoryPlayerStore : PlayerStore {
         namePrefix: String?,
         after: UUID?,
         limit: Int,
+        rank: String?,
     ) = players.values
         .filter { namePrefix == null || it.name.startsWith(namePrefix, ignoreCase = true) }
         .filter { after == null || it.uuid > after }
+        .filter { rank == null || it.rank.groupId == rank }
         .sortedBy { it.uuid }
         .take(limit)
 

@@ -10,6 +10,7 @@ import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
 import { Bot } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { CommandsCard } from "../../commands-card.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
 import { RecordEditor, useRecordForm } from "../../editing.tsx";
@@ -22,6 +23,7 @@ import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { useDeleteNpc } from "./npc-delete.tsx";
 import { NpcFields } from "./npc-fields.tsx";
 import { NpcLook } from "./npc-look.tsx";
+import { useNpcNames } from "./npc-name.ts";
 
 const SettingsForm = settingsSchema<NpcSettings>(NpcUpdateBody);
 
@@ -29,26 +31,35 @@ const SettingsForm = settingsSchema<NpcSettings>(NpcUpdateBody);
 export function NpcPage() {
   const { npcId } = useParams({ from: "/app/npcs/$npcId" });
   const npc = useNpcGet(npcId);
+  const view = npc.data?.data;
+  const { nameOf, pending } = useNpcNames(view === undefined ? [] : [view]);
   return (
     <DetailPage
       area="npcs"
       icon={Bot}
       query={npc}
-      subject={npc.data?.data}
+      subject={view}
       placeholder={placeholderNpc}
       idOf={({ id }) => id}
+      waits={pending}
     >
-      {(view) => <NpcEditor view={view} />}
+      {(shown) => <NpcEditor view={shown} nameOf={nameOf} />}
     </DetailPage>
   );
 }
 
-function NpcEditor({ view }: { view: NpcView }) {
+function NpcEditor({
+  view,
+  nameOf,
+}: {
+  view: NpcView;
+  nameOf: (npc: NpcView) => string;
+}) {
   const { t } = useTranslation("web");
   const canWrite = useCan("npcs:write");
   const groupIds = useBackendGroupIds();
   const update = useNpcUpdate();
-  const remove = useDeleteNpc(useLeaveDeleted("/npcs"));
+  const remove = useDeleteNpc(nameOf, useLeaveDeleted("/npcs"));
   const { form, ...edits } = useRecordForm({
     view,
     schema: SettingsForm,
@@ -63,7 +74,7 @@ function NpcEditor({ view }: { view: NpcView }) {
 
   return (
     <RecordEditor
-      title={t("npcs.detail.title", { group: view.settings.groupId })}
+      title={nameOf(view)}
       record={view}
       remove={remove}
       {...edits}
@@ -79,6 +90,15 @@ function NpcEditor({ view }: { view: NpcView }) {
       }
     >
       <NpcFields form={form} fields="settings" groupIds={groupIds} />
+      {canWrite ? (
+        <CommandsCard
+          hint={t("npcs.commands.hint")}
+          commands={(["teleport", "movehere"] as const).map((command) => ({
+            label: t(`npcs.commands.${command}`),
+            command: `npc ${command} ${view.id}`,
+          }))}
+        />
+      ) : null}
     </RecordEditor>
   );
 }

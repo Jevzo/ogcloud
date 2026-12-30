@@ -30,6 +30,8 @@ servers running.
 - **Memory and CPU request** are set aside for each server, whether it uses them or not. A server only starts where there is room for
   both. Without a CPU limit it may also take whatever is free.
 - **Players per server** is the most players on one server.
+- **Start its servers now** is on. To upload a [template](/dashboard/templates/) first, switch it off: the group then waits in
+  maintenance, and its servers start once you end that.
 
 For a modpack, choose Fabric or NeoForge as the runtime. A [Modpack](/dashboard/templates/#modpacks) card appears then.
 
@@ -50,13 +52,13 @@ A static group has one switch instead, **Keep it running**.
 ## Change a group
 
 Scaling and the drain timeout count at once. Everything a server starts with reaches it at its next start: software, memory, CPU,
-players per server, JVM flags and image. To bring it to those that run:
+players per server, JVM flags and image. The message after saving says so. To bring it to those that run:
 
-1. **Start maintenance** on the group's page. For the default group or your proxies this disconnects everybody, so pick a quiet
-   hour.
-2. **Restart**, the button that appears beside it. Each new server starts before an old one stops, so there has to be room for one
-   more. In a static group, the one server stops first. More servers at a time are quicker but need more room.
-3. Wait until Activity › Jobs shows it as done, then **End maintenance**.
+1. **Restart**, in that message or under **⋯** on the group's page. A restart needs maintenance, so it starts that first, and the
+   dialog says what it does to your players. For the default group or your proxies it disconnects everybody, so choose a quiet hour.
+2. Each new server starts before an old one stops, so there has to be room for one more. In a static group, the one server stops
+   first. More servers at a time are quicker but need more room.
+3. The group's page shows how far it is. Once it is done, **End maintenance**.
 
 A volume can grow later, where your cluster's storage allows it, but never shrink. On a single server with k3s nothing enforces its
 size: a world can fill the disk.
@@ -79,13 +81,13 @@ Its servers keep running, and OgCloud neither starts nor stops any until you end
 ## When a group is paused
 
 Five servers in a row that fail before they run pause the group, so that a broken template does not start for ever. A full or
-missing machine does not count. Its page says that it is paused. [Find out why](/run/troubleshooting/#servers), then press
-**Resume starts**.
+missing machine does not count. Overview and the group's page then say why the last one failed, and when. The group's page says it from the
+first failure on. [Find the cause](/run/troubleshooting/#servers), then press **Resume starts**.
 
 ## Delete a group
 
-Its servers stop, and it leaves the network. For 7 days it stays under **Recently deleted**, from where **Restore** brings it back
-with its templates and world. After that they are gone. The default group cannot be deleted: make another one the default first,
+Its servers stop at once, and their players go to the default group. Deleting a proxy group disconnects everybody connected through it.
+For 7 days the group stays under **Recently deleted**, from where **Restore** brings it back with its templates and world. After that they are gone. The default group cannot be deleted: make another one the default first,
 under Network.
 
 ## Single servers
@@ -103,7 +105,8 @@ carries a warning. A server's page also shows how long a tick takes and how much
 | **Push template** | Its files become a [version of the template](/dashboard/templates/#change-a-template-in-game) |
 
 **Request server** starts one more, even beyond **Most servers** and while the group is in maintenance. Outside maintenance it stops
-again if it stays empty and few players are on. A static group has only its one server.
+again if it stays empty and few players are on. For a [paused](#when-a-group-is-paused) group it waits until somebody resumes that, 5 minutes
+at most. A static group has only its one server.
 
 ### When a server stops
 

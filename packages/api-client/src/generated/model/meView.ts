@@ -10,6 +10,7 @@ export interface MeView {
   username: string;
   email: string;
   roleId: string;
+  roleName: string;
   permissions: string[];
   minecraftLinkMissing: boolean;
   /** @nullable */

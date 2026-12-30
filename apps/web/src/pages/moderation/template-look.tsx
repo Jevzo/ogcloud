@@ -8,11 +8,11 @@ import {
   useModerationSettingGet,
   usePunishmentTemplateDelete,
 } from "@ogcloud/api-client/react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type Client, ClientSwitch } from "../../client-switch.tsx";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { useDeleteRecord } from "../../delete-action.tsx";
+import { NO_VALUE } from "../../format.ts";
+import { Look } from "../../look-card.tsx";
 import { useLengthText } from "./punishment-look.tsx";
 import { NETWORK_TEXT, PunishmentText } from "./punishment-text.tsx";
 
@@ -27,7 +27,7 @@ export function useStepsText(): (
       lengthText(durationSeconds),
     );
     const last = lengths.at(-1);
-    if (last === undefined) return "—";
+    if (last === undefined) return NO_VALUE;
     if (lengths.length === 1) return last;
     const list = new Intl.ListFormat(i18n.language, {
       type: "unit",
@@ -48,19 +48,19 @@ export function TemplateText({
 }) {
   const settings = useModerationSettingGet();
   const reason = useDebounced(name.trim(), TYPING_PAUSE_MS);
-  const [client, setClient] = useState<Client>("modern");
   const text =
     message ?? settings.data?.data.settings[NETWORK_TEXT[kind]] ?? "";
   return (
-    <div className="flex flex-col gap-3">
-      <ClientSwitch value={client} onValueChange={setClient} />
-      <PunishmentText
-        kind={kind}
-        text={text}
-        client={client}
-        {...(reason === "" ? {} : { values: { reason } })}
-      />
-    </div>
+    <Look>
+      {(client) => (
+        <PunishmentText
+          kind={kind}
+          text={text}
+          client={client}
+          {...(reason === "" ? {} : { values: { reason } })}
+        />
+      )}
+    </Look>
   );
 }
 
@@ -70,13 +70,13 @@ export function useDeleteTemplate(onDeleted?: () => void) {
   const remove = usePunishmentTemplateDelete();
   return useDeleteRecord<PunishmentTemplateView>({
     label: t("moderation.templates.delete.action"),
-    title: t("moderation.templates.delete.title"),
     description: t("moderation.templates.delete.description"),
-    done: t("moderation.templates.delete.done"),
-    typedName: ({ settings }) => settings.name,
+    name: ({ settings }) => settings.name,
     remove: ({ id }) => remove.mutateAsync({ id }),
-    listPath: getPunishmentTemplateListQueryKey()[0],
-    mentionedUnder: getChatRuleListQueryKey()[0],
+    listPaths: [
+      getPunishmentTemplateListQueryKey()[0],
+      getChatRuleListQueryKey()[0],
+    ],
     onDeleted,
   });
 }

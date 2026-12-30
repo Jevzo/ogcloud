@@ -10,12 +10,11 @@ import {
   DateTimePicker,
   type MenuItem,
   useOnOpen,
-  useToast,
 } from "@ogcloud/ui";
 import { CalendarMinus, Undo2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useConfirmFailure, useFailureToast } from "../../errors.ts";
+import { useSend } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
 import { usePendingAction } from "../../pending-action.ts";
 import type { LastingKind } from "./punishment-look.tsx";
@@ -24,8 +23,6 @@ import { usePunishmentRights } from "./punishment-rights.ts";
 
 type Action = "lift" | "shorten";
 type Lasting = PunishmentView & { kind: LastingKind };
-/** Stands in menus as well as on buttons, which need its icon. */
-type PunishmentAction = MenuItem & Required<Pick<MenuItem, "icon">>;
 
 function lasts(punishment: PunishmentView): punishment is Lasting {
   return punishment.kind !== "KICK";
@@ -34,7 +31,7 @@ function lasts(punishment: PunishmentView): punishment is Lasting {
 /** Ending a mute or ban, at once or earlier than it would, for those who may (D-0364). */
 export function usePunishmentActions(): {
   /** What can be done about it now: nothing once it is over, nor about a kick. */
-  itemsFor: (punishment: PunishmentView) => PunishmentAction[];
+  itemsFor: (punishment: PunishmentView) => MenuItem[];
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
@@ -48,11 +45,13 @@ export function usePunishmentActions(): {
             {
               label: t("punishments.shorten.action"),
               icon: CalendarMinus,
+              inline: true,
               onSelect: () => pending.open("shorten", punishment),
             },
             {
               label: t(`punishments.lift.action.${punishment.kind}`),
               icon: Undo2,
+              inline: true,
               onSelect: () => pending.open("lift", punishment),
             },
           ]
@@ -87,13 +86,15 @@ const nameOf = ({ playerName, number }: PunishmentView) =>
 
 function LiftDialog({ open, onOpenChange, punishment }: DialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const keepOpen = useConfirmFailure();
   const lift = usePunishmentLift({
     mutation: { onSettled: useRereadPunishments() },
   });
   const { kind, playerUuid } = punishment;
   const name = nameOf(punishment);
+  const send = useSend(lift.mutateAsync, {
+    record: () => name,
+    done: t(`punishments.lift.done.${kind}`, { name }),
+  });
   return (
     <ConfirmDialog
       open={open}
@@ -101,33 +102,30 @@ function LiftDialog({ open, onOpenChange, punishment }: DialogProps) {
       title={t(`punishments.lift.title.${kind}`, { name })}
       description={t(`punishments.lift.description.${kind}`)}
       confirmLabel={t(`punishments.lift.action.${kind}`)}
-      onConfirm={() =>
-        lift
-          .mutateAsync({ uuid: playerUuid, data: { kind } })
-          .then(
-            () =>
-              toast({ message: t(`punishments.lift.done.${kind}`, { name }) }),
-            keepOpen,
-          )
-      }
+      onConfirm={() => send({ uuid: playerUuid, data: { kind } })}
     />
   );
 }
 
 function ShortenDialog({ open, onOpenChange, punishment }: DialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const format = useFormat();
   const shorten = usePunishmentShorten({
     mutation: { onSettled: useRereadPunishments() },
+  });
+  const send = useSend(shorten.mutateAsync, {
+    record: () => nameOf(punishment),
+    done: ({ data }) =>
+      t("punishments.shorten.done", {
+        at: data.endsAt == null ? "" : format.dateTime(new Date(data.endsAt)),
+      }),
   });
   const [end, setEnd] = useState<Date | null>(null);
   useOnOpen(open, () => setEnd(null));
   const { endsAt } = punishment;
   const problem =
     end === null
-      ? t("forms.choose")
+      ? t("actions.choose")
       : endsAt != null && end >= new Date(endsAt)
         ? t("punishments.shorten.longer")
         : undefined;
@@ -147,24 +145,10 @@ function ShortenDialog({ open, onOpenChange, punishment }: DialogProps) {
       }
       submitLabel={t("punishments.shorten.action")}
       problems={{ end: problem }}
-      busy={shorten.isPending}
       onSubmit={() =>
         end === null
           ? undefined
-          : shorten.mutate(
-              { id: punishment.id, data: { endsAt: end.toISOString() } },
-              {
-                onSuccess: () => {
-                  toast({
-                    message: t("punishments.shorten.done", {
-                      at: format.dateTime(end),
-                    }),
-                  });
-                  onOpenChange(false);
-                },
-                onError: failed,
-              },
-            )
+          : send({ id: punishment.id, data: { endsAt: end.toISOString() } })
       }
     >
       <CheckedField
@@ -178,6 +162,7 @@ function ShortenDialog({ open, onOpenChange, punishment }: DialogProps) {
             value={end}
             onChange={setEnd}
             now={new Date()}
+            before={endsAt == null ? undefined : new Date(endsAt)}
           />
         )}
       </CheckedField>

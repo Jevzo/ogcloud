@@ -20,14 +20,7 @@ export const CASE_OUTCOMES = Object.values(CloseCaseRequestOutcome);
 /** Whether somebody still has to take a case, somebody does, or what came of it. */
 type Standing = Exclude<CaseViewState, "CLOSED"> | CaseOutcome;
 
-const TINT = {
-  neutral: "bg-surface-3 text-text-2",
-  warning: "bg-warning-soft text-warning",
-  info: "bg-info-soft text-info",
-  success: "bg-success-soft text-success",
-} satisfies Partial<Record<Tone, string>>;
-
-const LOOK: Record<Standing, { tone: keyof typeof TINT; icon: LucideIcon }> = {
+const LOOK: Record<Standing, { tone: Tone; icon: LucideIcon }> = {
   OPEN: { tone: "warning", icon: CircleDot },
   TAKEN: { tone: "info", icon: UserRoundCheck },
   PUNISHED: { tone: "neutral", icon: Gavel },
@@ -44,13 +37,9 @@ export function standingOf({
     : state;
 }
 
-/** A case's icon on its tint, for a list of events. */
-export function caseEventLook(view: CaseView): {
-  icon: LucideIcon;
-  tint: string;
-} {
-  const { icon, tone } = LOOK[standingOf(view)];
-  return { icon, tint: TINT[tone] };
+/** A case's icon in its tone, for a badge or a list of events. */
+export function caseLook(view: CaseView): { icon: LucideIcon; tone: Tone } {
+  return LOOK[standingOf(view)];
 }
 
 /** Whether a player reported them, a plugin did, or the chat filter punished them. */

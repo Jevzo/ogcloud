@@ -11,7 +11,6 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useLoading } from "../components/loading.tsx";
-import { cn } from "../lib/cn.ts";
 import { useWidth } from "../lib/use-width.ts";
 import { RevealClip } from "./reveal.tsx";
 
@@ -38,6 +37,8 @@ const GRID_LINES = 4;
 // Time labels need about this much room each, so narrow charts get fewer.
 const X_TICK_SPACING = 120;
 const MIN_X_TICKS = 2;
+// Half a time label's room: a tick nearer to the chart's edge than this goes without one, or the label would leave it.
+const X_LABEL_REACH = 30;
 const DIMMED = 0.35;
 // Samples further apart than this many usual steps have a hole between them, which no line may cross.
 const GAP_STEPS = 5;
@@ -170,6 +171,10 @@ const Plot = memo(function Plot({
       ))}
       {x
         .ticks(Math.max(MIN_X_TICKS, Math.floor(width / X_TICK_SPACING)))
+        .filter(
+          (tick) =>
+            x(tick) >= X_LABEL_REACH && x(tick) <= width - X_LABEL_REACH,
+        )
         .map((tick) => (
           <text
             key={tick.getTime()}
@@ -298,7 +303,6 @@ interface TimeSeriesChartProps {
   height: number;
   formatValue: (value: number) => string;
   formatTime: (at: Date) => string;
-  className?: string;
 }
 
 /** Values over time: a filled area for one series, lines for up to five, with a crosshair; screen readers get a table. */
@@ -309,7 +313,6 @@ export function TimeSeriesChart({
   height,
   formatValue,
   formatTime,
-  className,
 }: TimeSeriesChartProps) {
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
@@ -347,7 +350,7 @@ export function TimeSeriesChart({
   const hoverTime = hover === null ? undefined : times[hover];
 
   return (
-    <figure className={cn("relative m-0", className)}>
+    <figure className="relative m-0">
       {series.length > 1 ? (
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-meta text-text-2">
           {series.map((s, index) => (

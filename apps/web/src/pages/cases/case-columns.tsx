@@ -3,7 +3,9 @@ import { columnsFor } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { agoColumn, RECORD_LINK } from "../../columns.tsx";
+import { agoColumn } from "../../columns.tsx";
+import { Unknown } from "../../details.tsx";
+import { PlayerLink, RECORD_LINK } from "../../links.tsx";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
 import { CaseBadge, caseName } from "./case-look.tsx";
 
@@ -17,7 +19,7 @@ export function useCaseColumns() {
     () =>
       columns.columns([
         columns.accessor("number", {
-          header: () => t("cases.columns.case"),
+          header: () => t("fields.case"),
           cell: ({ row: { original } }) => (
             <Link
               to="/cases/$caseId"
@@ -29,7 +31,12 @@ export function useCaseColumns() {
           ),
         }),
         columns.accessor("playerName", {
-          header: () => t("cases.columns.player"),
+          header: () => t("fields.player"),
+          cell: ({ row: { original } }) => (
+            <PlayerLink uuid={original.playerUuid}>
+              {original.playerName}
+            </PlayerLink>
+          ),
         }),
         columns.accessor((row) => row.reasons.join(", "), {
           id: "reasons",
@@ -41,13 +48,13 @@ export function useCaseColumns() {
           meta: { numeric: true },
         }),
         columns.accessor("state", {
-          header: () => t("cases.columns.state"),
+          header: () => t("fields.state"),
           cell: ({ row: { original } }) => <CaseBadge view={original} />,
         }),
         columns.accessor(
           ({ holder, closedBy }) => {
             const moderator = closedBy ?? holder;
-            return moderator == null ? "—" : moderatorName(moderator);
+            return moderator == null ? <Unknown /> : moderatorName(moderator);
           },
           {
             id: "moderator",

@@ -1,5 +1,5 @@
 import type { RuntimeProfileView } from "@ogcloud/api-client";
-import { ActionDialog, useOnOpen } from "@ogcloud/ui";
+import { ActionDialog, type Press, useOnOpen } from "@ogcloud/ui";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PackChoice } from "./pack-import.ts";
@@ -12,10 +12,11 @@ interface ImportDialogProps {
   submitLabel: string;
   /** What happens to the pack, where the page behind does not say so. */
   effect?: ReactNode;
-  onPick: (pack: PackChoice) => void;
+  /** What it answers keeps the dialog open until then. */
+  onPick: (pack: PackChoice) => ReturnType<Press>;
 }
 
-/** Picks a modpack for a group. It closes at once: the import goes on in the group's templates. */
+/** Picks a modpack for a group; the import itself goes on in the group's templates. */
 export function ImportDialog({
   open,
   onOpenChange,
@@ -39,12 +40,7 @@ export function ImportDialog({
         pack: pack === undefined ? t("templates.import.pickPack") : undefined,
       }}
       disabled={loading}
-      busy={false}
-      onSubmit={() => {
-        if (pack === undefined) return;
-        onPick(pack);
-        onOpenChange(false);
-      }}
+      onSubmit={() => (pack === undefined ? undefined : onPick(pack))}
     >
       {effect}
       <PackPicker

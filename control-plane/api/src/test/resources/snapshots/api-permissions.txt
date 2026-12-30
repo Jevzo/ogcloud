@@ -63,7 +63,7 @@ GET /api/v1/punishments/{id} moderation:read
 GET /api/v1/roles roles:read
 GET /api/v1/roles/permissions roles:read
 GET /api/v1/runtime network:read
-GET /api/v1/search overview:read
+GET /api/v1/search any-caller
 GET /api/v1/servers servers:read
 GET /api/v1/servers/{id} servers:read
 GET /api/v1/setup anonymous

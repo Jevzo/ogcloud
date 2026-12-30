@@ -2,7 +2,7 @@ import type { ServerVitalsView } from "@ogcloud/api-client";
 import { KpiTile } from "@ogcloud/ui";
 import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { DetailRow } from "../../details.tsx";
+import { DetailRow, Unknown } from "../../details.tsx";
 import { useFormat } from "../../format.ts";
 
 /** The game runs 20 ticks a second; below this players feel it. */
@@ -12,7 +12,7 @@ const LAGGING_BELOW = 18;
 export function Tps({ tps }: { tps: number | null | undefined }) {
   const { t } = useTranslation("web");
   const format = useFormat();
-  if (tps == null) return <span className="text-text-2">—</span>;
+  if (tps == null) return <Unknown />;
   if (tps >= LAGGING_BELOW) return format.tenths(tps);
   return (
     <span className="inline-flex items-center gap-1 text-warning">
@@ -44,7 +44,7 @@ export function VitalsTiles({ vitals }: { vitals: ServerVitalsView }) {
         />
       )}
       <KpiTile
-        label={t("servers.vitals.memory")}
+        label={t("fields.memory")}
         value={vitals.memoryUsedBytes}
         format={format.memory}
         caption={t("servers.vitals.heap", {
@@ -67,7 +67,7 @@ export function VitalsRows({ vitals }: { vitals: ServerVitalsView }) {
           <Tps tps={vitals.tps} />
         </DetailRow>
       )}
-      <DetailRow label={t("servers.vitals.memory")}>
+      <DetailRow label={t("fields.memory")}>
         {format.memory(vitals.memoryUsedBytes)}{" "}
         <span className="text-meta text-text-3">
           {t("servers.vitals.heap", {

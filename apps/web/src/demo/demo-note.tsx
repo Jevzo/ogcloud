@@ -1,4 +1,4 @@
-import { Badge } from "@ogcloud/ui";
+import { Badge, linkLook } from "@ogcloud/ui";
 import { FlaskConical } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { INSTALL_GUIDE } from "./links.ts";
@@ -12,10 +12,7 @@ export function DemoNote() {
         {t("demo.badge")}
       </Badge>
       {t("demo.note")}
-      <a
-        href={INSTALL_GUIDE}
-        className="rounded-small font-label text-accent underline-offset-2 hover:underline"
-      >
+      <a href={INSTALL_GUIDE} className={linkLook}>
         {t("demo.install")}
       </a>
     </p>

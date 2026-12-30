@@ -4,9 +4,9 @@ import { Plus, X } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { useFieldContext, useFieldError } from "../../form.tsx";
+import { DAY_SECONDS } from "../../timing.ts";
 import { isLength, LengthInput } from "./length-input.tsx";
 
-const DAY_SECONDS = 86_400;
 // The API's own bound (`PunishmentTemplate.MAX_STEPS`).
 const MOST_STEPS = 20;
 
@@ -53,6 +53,7 @@ export function StepsField() {
               {steps.length === 1 ? null : (
                 <Button
                   kind="ghost"
+                  className="in-data-readonly:hidden"
                   icon={X}
                   iconOnly
                   onClick={() =>
@@ -72,7 +73,7 @@ export function StepsField() {
       {steps.length >= MOST_STEPS ? null : (
         <Button
           icon={Plus}
-          className="self-start"
+          className="self-start in-data-readonly:hidden"
           onClick={() =>
             field.handleChange([...steps, steps.at(-1) ?? FIRST_STEP])
           }

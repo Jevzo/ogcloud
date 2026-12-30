@@ -1,4 +1,12 @@
-import { Button, FieldProblem, Input } from "@ogcloud/ui";
+import { permissionNodes } from "@ogcloud/i18n";
+import {
+  Button,
+  CheckedFields,
+  Combobox,
+  FieldProblem,
+  Input,
+  useCheck,
+} from "@ogcloud/ui";
 import { Plus, X } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,21 +16,42 @@ const NODE = /^(\*|[^\s*]+(\.\*)?)$/;
 
 type Nodes = Readonly<Record<string, string>>;
 
+/** What OgCloud's own nodes allow; other plugins' are known to nobody here. */
+const KNOWN = new Map<string, string>(
+  permissionNodes.map(({ value, doc }) => [value, doc]),
+);
+const known = (node: string) => KNOWN.get(node.trim().toLowerCase());
+
+const EVERYTHING = "*";
+/** What the add row suggests: everything at once comes last, since Enter takes the first. */
+const SUGGESTIONS = permissionNodes
+  .toSorted(
+    (a, b) => Number(a.value === EVERYTHING) - Number(b.value === EVERYTHING),
+  )
+  .map(({ value, doc }) => ({
+    value: value as string,
+    label: value,
+    detail: doc,
+  }));
+
 /** The first of [nodes] that the API would refuse. */
 export function invalidNode(nodes: Nodes): string | undefined {
   return Object.keys(nodes).find((node) => !NODE.test(node));
 }
 
+/** The entry of a node that is there already, however it was typed: capitals make no other node (D-0326). */
+const entryOf = (granted: Nodes, node: string) =>
+  Object.entries(granted).find(
+    ([candidate]) => candidate.toLowerCase() === node.trim().toLowerCase(),
+  );
+
 /**
- * [granted] with what the add row holds. Capitals make no other node (D-0326), and a node that is there keeps its note
- * unless a new one was typed.
+ * [granted] with what the add row holds; a node that is there keeps its note unless a new one was typed.
  */
 function withTyped(granted: Nodes, node: string, note: string): Nodes {
   const typed = node.trim();
   if (typed === "") return granted;
-  const [key, noted] = Object.entries(granted).find(
-    ([candidate]) => candidate.toLowerCase() === typed.toLowerCase(),
-  ) ?? [typed, ""];
+  const [key, noted] = entryOf(granted, typed) ?? [typed, ""];
   return { ...granted, [key]: note.trim() || noted };
 }
 
@@ -41,7 +70,7 @@ interface PermissionsEditorProps {
 }
 
 /**
- * The nodes a permission group grants, each with a note on why; added and removed in place. What stands in the add row
+ * The nodes a rank grants, each with a note on why; added and removed in place. What stands in the add row
  * is part of the value at once, so whoever saves without pressing Add has added it too.
  */
 export function PermissionsEditor({
@@ -61,8 +90,6 @@ export function PermissionsEditor({
   const entries = Object.entries(granted).sort(([a], [b]) =>
     a.localeCompare(b),
   );
-  const typed = node.trim();
-  const valid = NODE.test(typed);
   const invalid = invalidNode(value);
 
   const change = (next: Partial<Omit<AddRow, "written">>) => {
@@ -71,14 +98,35 @@ export function PermissionsEditor({
     setRow({ ...changed, written });
     onChange(written);
   };
-  const add = () => {
-    if (valid) setRow(undefined);
-  };
+  const check = useCheck(
+    {
+      node:
+        invalid !== undefined
+          ? t("permissions.nodes.invalid", { node: invalid })
+          : node.trim() === ""
+            ? t("permissions.nodes.missing")
+            : undefined,
+    },
+    () => {
+      setRow(undefined);
+      // On to the next one.
+      check.fields.current
+        ?.querySelector<HTMLElement>("[role=combobox]")
+        ?.focus();
+    },
+  );
+  // A node brings its note along, or what it is known to allow, unless one was typed.
+  const noteOf = (of: string) => entryOf(granted, of)?.[1] ?? known(of) ?? "";
+  const choose = (next: string) =>
+    change({
+      node: next,
+      note: note.trim() === "" || note === noteOf(node) ? noteOf(next) : note,
+    });
   // Enter adds too; the editor sits inside the page's form, so it must not submit it.
   const onEnter = (event: KeyboardEvent) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    add();
+    check.submit();
   };
   const remove = (key: string) =>
     change({
@@ -89,9 +137,15 @@ export function PermissionsEditor({
   const describe = (key: string, text: string) =>
     change({ granted: { ...granted, [key]: text } });
 
+  // A node that cannot be is marked at once, a missing one only when it was to be added.
+  const problem =
+    invalid === undefined
+      ? check.marked.node
+      : t("permissions.nodes.invalid", { node: invalid });
+
   // One grid for the granted rows and the add row, so their columns line up whatever the Add button's width.
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] items-center gap-x-2 gap-y-2">
+    <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2">
       {entries.length === 0 ? (
         <p className="col-span-full text-small text-text-3">
           {t("permissions.nodes.none")}
@@ -109,21 +163,22 @@ export function PermissionsEditor({
               </span>
               <Input
                 aria-label={t("permissions.nodes.noteFor", { node: key })}
-                placeholder={t("permissions.nodes.note")}
+                placeholder={known(key) ?? t("permissions.nodes.note")}
                 value={text}
                 disabled={disabled}
                 onChange={(event) => describe(key, event.target.value)}
               />
-              <Button
-                kind="ghost"
-                icon={X}
-                iconOnly
-                disabled={disabled}
-                onClick={() => remove(key)}
-                className="justify-self-end"
-              >
-                {t("permissions.nodes.remove", { node: key })}
-              </Button>
+              {disabled ? null : (
+                <Button
+                  kind="ghost"
+                  icon={X}
+                  iconOnly
+                  onClick={() => remove(key)}
+                  className="justify-self-end"
+                >
+                  {t("permissions.nodes.remove", { node: key })}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -135,30 +190,37 @@ export function PermissionsEditor({
           <span className="col-span-2 font-label">
             {t("permissions.nodes.note")}
           </span>
-          <Input
-            mono
-            aria-label={t("permissions.nodes.node")}
-            placeholder="lobby.fly"
-            value={node}
-            aria-invalid={typed === "" || valid ? undefined : true}
-            onChange={(event) => change({ node: event.target.value })}
-            onKeyDown={onEnter}
-          />
-          <Input
-            aria-label={t("permissions.nodes.note")}
-            placeholder={t("permissions.nodes.note")}
-            value={note}
-            onChange={(event) => change({ note: event.target.value })}
-            onKeyDown={onEnter}
-          />
-          <Button icon={Plus} onClick={add} disabled={!valid}>
-            {t("permissions.nodes.add")}
-          </Button>
-          {invalid === undefined ? null : (
+          <CheckedFields check={check}>
+            <Combobox
+              mono
+              allowOther
+              aria-label={t("permissions.nodes.node")}
+              aria-invalid={problem === undefined ? undefined : true}
+              placeholder={t("permissions.nodes.choose")}
+              // Those it has stay in the list, or a search for one would offer another in its place.
+              options={SUGGESTIONS.map((suggestion) => ({
+                ...suggestion,
+                hint:
+                  entryOf(granted, suggestion.value) &&
+                  t("permissions.nodes.granted"),
+              }))}
+              value={node}
+              onValueChange={choose}
+            />
+            <Input
+              aria-label={t("permissions.nodes.note")}
+              placeholder={t("permissions.nodes.note")}
+              value={note}
+              onChange={(event) => change({ note: event.target.value })}
+              onKeyDown={onEnter}
+            />
+            <Button icon={Plus} onClick={check.submit}>
+              {t("permissions.nodes.add")}
+            </Button>
+          </CheckedFields>
+          {problem === undefined ? null : (
             <div className="col-span-full">
-              <FieldProblem>
-                {t("permissions.nodes.invalid", { node: invalid })}
-              </FieldProblem>
+              <FieldProblem>{problem}</FieldProblem>
             </div>
           )}
           <p className="col-span-full text-small text-text-3">

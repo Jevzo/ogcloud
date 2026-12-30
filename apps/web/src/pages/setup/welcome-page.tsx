@@ -10,15 +10,24 @@ import {
   useNetworkGet,
   useRuntimeList,
 } from "@ogcloud/api-client/react";
-import { Button, Checkbox, Loading, Note, useToast } from "@ogcloud/ui";
+import {
+  Button,
+  Checkbox,
+  CheckedForm,
+  FieldProblem,
+  Loading,
+  Note,
+  useCheck,
+  useToast,
+} from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
-import { CircleCheck, ExternalLink, Layers } from "lucide-react";
-import { useState } from "react";
+import { CircleCheck, Layers } from "lucide-react";
+import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { loadFailure, useFailureToast } from "../../errors.ts";
-import { MINECRAFT_EULA_URL } from "../../links.ts";
+import { loadFailure, useFailureToast, useSend } from "../../errors.ts";
+import { EulaLink } from "../../links.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { isOwner } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
@@ -58,11 +67,25 @@ export function WelcomePage() {
 
 function EulaStep({ onNext }: { onNext: () => void }) {
   const { t } = useTranslation("web");
-  const failed = useFailureToast();
   const queries = useQueryClient();
   const network = useNetworkGet();
   const [agreed, setAgreed] = useState(false);
   const accept = useNetworkAcceptEula();
+  const send = useSend(() => accept.mutateAsync(), {
+    onDone: () => {
+      void invalidatePaths(queries, [
+        getNetworkGetQueryKey()[0],
+        getOverviewGetQueryKey()[0],
+      ]);
+      onNext();
+    },
+  });
+  const check = useCheck(
+    { agreed: agreed ? undefined : t("setup.eula.missing") },
+    () => void send(undefined),
+  );
+  const missing = check.marked.agreed;
+  const problemId = useId();
   const acceptedAt = network.data?.data.eulaAcceptedAt ?? null;
   const failure =
     network.data === undefined ? loadFailure(network, t) : undefined;
@@ -73,63 +96,47 @@ function EulaStep({ onNext }: { onNext: () => void }) {
         title={t("setup.eula.title")}
         description={t("setup.eula.description")}
       />
-      <a
-        href={MINECRAFT_EULA_URL}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex w-fit items-center gap-1.5 font-label text-accent hover:underline"
-      >
-        {t("setup.eula.read")}
-        <ExternalLink aria-hidden="true" size={14} />
-      </a>
+      <EulaLink />
       {/* Until the settings arrive the step cannot tell whether the EULA is accepted (D-0228). */}
       {failure !== undefined ? (
         <LoadFailed failure={failure} />
       ) : (
         <Loading when={network.isPending}>
           {acceptedAt === null ? (
-            <Checkbox
-              label={t("setup.eula.agree")}
-              description={t("setup.eula.agreeHint")}
-              checked={agreed}
-              onCheckedChange={(checked) => setAgreed(checked === true)}
-            />
-          ) : (
-            <Note tone="success" icon={CircleCheck}>
-              <Trans
-                t={t}
-                i18nKey="setup.eula.accepted"
-                components={{ ago: <Ago at={acceptedAt} className="" /> }}
+            <CheckedForm check={check} className="flex flex-col gap-4">
+              <Checkbox
+                label={t("setup.eula.agree")}
+                description={t("setup.eula.agreeHint")}
+                checked={agreed}
+                onCheckedChange={(checked) => setAgreed(checked === true)}
+                aria-invalid={missing === undefined ? undefined : true}
+                aria-describedby={missing === undefined ? undefined : problemId}
               />
-            </Note>
+              {missing === undefined ? null : (
+                <FieldProblem id={problemId}>{missing}</FieldProblem>
+              )}
+              <StepActions>
+                <Button type="submit" kind="primary" loading={accept.isPending}>
+                  {t("setup.eula.accept")}
+                </Button>
+              </StepActions>
+            </CheckedForm>
+          ) : (
+            <>
+              <Note tone="success" icon={CircleCheck}>
+                <Trans
+                  t={t}
+                  i18nKey="setup.eula.accepted"
+                  components={{ ago: <Ago at={acceptedAt} className="" /> }}
+                />
+              </Note>
+              <StepActions>
+                <Button kind="primary" onClick={onNext}>
+                  {t("actions.continue")}
+                </Button>
+              </StepActions>
+            </>
           )}
-          <StepActions>
-            {acceptedAt === null ? (
-              <Button
-                kind="primary"
-                disabled={!agreed}
-                loading={accept.isPending}
-                onClick={() =>
-                  accept.mutate(undefined, {
-                    onSuccess: () => {
-                      void invalidatePaths(queries, [
-                        getNetworkGetQueryKey()[0],
-                        getOverviewGetQueryKey()[0],
-                      ]);
-                      onNext();
-                    },
-                    onError: failed,
-                  })
-                }
-              >
-                {t("setup.eula.accept")}
-              </Button>
-            ) : (
-              <Button kind="primary" onClick={onNext}>
-                {t("setup.next")}
-              </Button>
-            )}
-          </StepActions>
         </Loading>
       )}
     </>
@@ -152,8 +159,10 @@ function GroupsStep() {
   );
   const [creating, setCreating] = useState(false);
   const profiles = runtime.data?.data ?? [];
-  const profileOf = (type: GroupViewType) =>
-    newGroupSettings(type, profiles).profileId;
+  const runtimeOf = (type: GroupViewType) => {
+    const { profileId } = newGroupSettings(type, profiles);
+    return profiles.find(({ id }) => id === profileId)?.name;
+  };
   const finish = () => {
     toast({ message: t("setup.groups.ready") });
     void navigate({ to: "/" });
@@ -214,7 +223,7 @@ function GroupsStep() {
                 <Checkbox
                   className="flex-1"
                   label={t(`setup.groups.${starter.id}`, {
-                    profile: profileOf(starter.type),
+                    runtime: runtimeOf(starter.type),
                   })}
                   description={
                     existing.has(starter.id)

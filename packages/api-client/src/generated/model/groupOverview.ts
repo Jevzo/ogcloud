@@ -5,12 +5,14 @@
  * OpenAPI spec version: v1
  */
 import type { GroupOverviewType } from './groupOverviewType.ts';
+import type { StartFailureView } from './startFailureView.ts';
 
 export interface GroupOverview {
   id: string;
   type: GroupOverviewType;
   maintenance: boolean;
   crashLoopPaused: boolean;
+  lastFailure?: StartFailureView | null;
   saveFailed: boolean;
   running: number;
   pending: number;

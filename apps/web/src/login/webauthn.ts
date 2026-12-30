@@ -58,7 +58,7 @@ const REFUSALS: Readonly<Record<number, PasskeyProblem>> = {
   [HttpStatus.TOO_MANY_REQUESTS]: "limited",
 };
 
-export class PasskeyError extends Error {
+class PasskeyError extends Error {
   readonly problem: PasskeyProblem;
 
   constructor(

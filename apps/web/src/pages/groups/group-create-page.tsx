@@ -6,7 +6,7 @@ import {
   useRuntimeList,
 } from "@ogcloud/api-client/react";
 import { GroupCreateBody } from "@ogcloud/api-client/zod";
-import { Card, Field, Note, Segmented, useToast } from "@ogcloud/ui";
+import { Card, Note, Switch, useToast } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -17,11 +17,10 @@ import { CreatePage } from "../../editing.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { countChanges, useAppForm } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
-import { useGoneSignal } from "../../leave-guard.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
-import { UploadGuard } from "../../upload-guard.tsx";
+import { UploadGuard, useUploads } from "../../upload.tsx";
 import { CapacitySummary } from "./capacity-summary.tsx";
 import { newGroupSettings, settingsForType } from "./group-defaults.ts";
 import { withGroupRules } from "./group-rules.ts";
@@ -60,16 +59,13 @@ export function GroupCreatePage() {
   });
 
   const canImport = useCan("templates:write");
-  const importPack = usePackImport();
+  const uploads = useUploads();
+  const importPack = usePackImport(uploads.send);
   // A pack fits the runtime it was picked for; another runtime drops it.
   const [picked, setPicked] = useState<{
     profileId: string;
     pack: PackChoice;
   }>();
-  const [sent, setSent] = useState<number>();
-  const goneSignal = useGoneSignal();
-  // A ref, since the page moves on by itself as soon as the upload ends.
-  const uploading = useRef(false);
   const created = useRef(false);
   const packFor = (profileId: string) =>
     picked?.profileId === profileId ? picked.pack : undefined;
@@ -89,44 +85,47 @@ export function GroupCreatePage() {
     },
     onSubmit: async ({ value }) => {
       const pack = packFor(value.settings.profileId);
+      // No server may start before the pack is in: a STATIC one would push its empty world over it (D-0123).
+      const maintenance = value.settings.maintenance || pack !== undefined;
       try {
-        // No server may start before the pack is in: a STATIC one would push its empty world over it (D-0123).
-        const settings =
-          pack === undefined
-            ? value.settings
-            : { ...value.settings, maintenance: true };
-        await create.mutateAsync({ data: { ...value, settings } });
+        await create.mutateAsync({
+          data: { ...value, settings: { ...value.settings, maintenance } },
+        });
       } catch (error) {
         failed(error);
         return;
       }
       created.current = true;
-      toast({ message: t("groups.create.done", { id: value.id }) });
+      toast({
+        message: t(
+          maintenance ? "groups.create.doneWaiting" : "groups.create.done",
+          { id: value.id },
+        ),
+      });
       if (pack !== undefined) {
-        const gone = goneSignal();
-        uploading.current = pack.from === "file";
-        await importPack(value.id, pack, setSent, gone).catch(
+        // The group exists either way, and its templates offer the import again.
+        const started = await importPack(value.id, pack).catch(
           (error: unknown) => {
-            if (gone?.aborted !== true) failed(error);
-            // The group exists either way, and its templates offer the import again.
-            else
-              toast({
-                message: t("groups.create.pack.notSent", {
-                  pack: packName(pack),
-                  id: value.id,
-                }),
-                tone: "warning",
-              });
+            failed(error);
+            return null;
           },
         );
-        uploading.current = false;
-        if (gone?.aborted === true) return;
-        setSent(undefined);
+        if (started === undefined) {
+          toast({
+            message: t("groups.create.pack.notSent", {
+              pack: packName(pack),
+              id: value.id,
+            }),
+            tone: "warning",
+          });
+          // Only leaving the page stops it here, and whoever left is where they wanted to be.
+          return;
+        }
       }
       void navigate({
         to: "/groups/$groupId",
         params: { groupId: value.id },
-        search: pack === undefined ? {} : { section: "templates" },
+        search: maintenance ? { section: "templates" } : {},
       });
     },
   });
@@ -158,9 +157,11 @@ export function GroupCreatePage() {
       filled={filled}
       submitting={submitting}
       submitLabel={
-        sent === undefined
+        uploads.running === null
           ? t("groups.create.submit")
-          : t("templates.uploading", { percent: format.percent(sent) })
+          : t("groups.create.pack.uploading", {
+              percent: format.percent(uploads.running.share),
+            })
       }
       onCancel={() => void navigate({ to: "/groups" })}
       aside={
@@ -171,7 +172,7 @@ export function GroupCreatePage() {
         </form.Subscribe>
       }
     >
-      <UploadGuard when={() => uploading.current} />
+      <UploadGuard uploads={uploads} />
       {canReadRuntimes ? null : (
         <Note tone="warning" icon={TriangleAlert}>
           {t("groups.create.noRuntimes")}
@@ -186,42 +187,56 @@ export function GroupCreatePage() {
             {(field) => (
               <field.TextField
                 mono
-                label={t("groups.form.id")}
+                label={t("fields.name")}
                 hint={t("groups.form.idHint")}
                 placeholder="bedwars"
               />
             )}
           </form.AppField>
-          <form.Field name="type">
+          <form.AppField name="type">
             {(field) => (
-              <Field
-                label={t("groups.form.type")}
+              <field.SegmentedField
+                label={t("fields.type")}
                 hint={t(`groups.form.typeHint.${field.state.value}`)}
-              >
-                {() => (
-                  <Segmented
-                    label={t("groups.form.type")}
-                    options={TYPES.map((type) => ({
-                      value: type,
-                      label: t(`groups.type.${type}`),
-                    }))}
-                    value={field.state.value}
-                    onValueChange={(type) => {
-                      form.setFieldValue("settings", (settings) =>
-                        settingsForType(
-                          settings,
-                          field.state.value,
-                          type,
-                          profiles,
-                        ),
-                      );
-                      field.handleChange(type);
-                    }}
+                options={TYPES.map((type) => ({
+                  value: type,
+                  label: t(`groups.type.${type}`),
+                }))}
+                onChange={(type) => {
+                  form.setFieldValue("settings", (settings) =>
+                    settingsForType(
+                      settings,
+                      field.state.value,
+                      type,
+                      profiles,
+                    ),
+                  );
+                  field.handleChange(type);
+                }}
+              />
+            )}
+          </form.AppField>
+          <form.Subscribe
+            selector={(state) => packFor(state.values.settings.profileId)}
+          >
+            {(pack) => (
+              <form.Field name="settings.maintenance">
+                {(field) => (
+                  <Switch
+                    label={t("groups.create.startNow")}
+                    description={t(
+                      pack === undefined
+                        ? "groups.create.startNowHint"
+                        : "groups.create.startNowPack",
+                    )}
+                    disabled={pack !== undefined}
+                    checked={pack === undefined && !field.state.value}
+                    onCheckedChange={(start) => field.handleChange(!start)}
                   />
                 )}
-              </Field>
+              </form.Field>
             )}
-          </form.Field>
+          </form.Subscribe>
         </div>
       </Card>
       <form.Subscribe selector={(state) => state.values.type}>

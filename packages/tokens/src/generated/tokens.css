@@ -68,7 +68,6 @@
   --container-setup: 800px;
   --container-colour-picker: 284px;
   --container-aside-min: 280px;
-  --container-side-min: 320px;
   --container-drawer: 480px;
   --container-dialog: 480px;
   --container-dialog-wide: 672px;
@@ -77,6 +76,7 @@
   --container-palette: 576px;
   --container-number-field: 160px;
   --container-toast: 400px;
+  --container-table-wide: 1200px;
 }
 
 @theme inline {

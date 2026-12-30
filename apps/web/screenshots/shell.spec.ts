@@ -57,7 +57,13 @@ const PAGES = [
   "/account",
 ] as const;
 
-async function open(page: Page, path: string, theme: string) {
+/** Once in a test: with the clock set, a second page stays at the start of its entrance, so nothing of it shows. */
+async function open(
+  page: Page,
+  path: string,
+  theme: string,
+  landmark: "navigation" | "main" = "navigation",
+) {
   await page.addInitScript(
     (chosen) =>
       localStorage.setItem(
@@ -68,7 +74,7 @@ async function open(page: Page, path: string, theme: string) {
   );
   await page.clock.setFixedTime(MOCK_NOW);
   await page.goto(path);
-  await page.getByRole("navigation").first().waitFor();
+  await page.getByRole(landmark).first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(SETTLED_MS);
 }
@@ -115,12 +121,25 @@ for (const theme of THEMES) {
     }
   }
 
+  for (const [name, path] of [
+    ["unknown", "/nonsense"],
+    ["not-allowed", "/users?as=helper"],
+    ["no-access", "/?as=nobody"],
+    ["link-required", "/?as=unlinked"],
+  ] as const) {
+    test(`${name}, ${theme}`, async ({ page }) => {
+      await page.setViewportSize(VIEWPORTS[0]);
+      await open(page, path, theme, "main");
+      await page.screenshot({ path: `${OUT}${name}-${theme}.png` });
+    });
+  }
+
   test(`shell overlays, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/", theme);
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("dialog").waitFor();
-    await page.keyboard.type("ser");
+    await page.keyboard.type("lob");
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}palette-${theme}.png` });
     await page.keyboard.press("Escape");
@@ -189,7 +208,7 @@ for (const theme of THEMES) {
   test(`work on cases, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/cases", theme);
-    await page.getByRole("cell", { name: "B4rt" }).click();
+    await page.getByRole("cell", { name: "Griefing" }).click();
     await page.getByRole("dialog").waitFor();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}case-drawer-${theme}.png` });
@@ -211,6 +230,10 @@ for (const theme of THEMES) {
     await picture.click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}case-file-${theme}.png` });
+    await page.keyboard.press("ArrowLeft");
+    await page.getByRole("button", { name: /in full size/ }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-file-full-${theme}.png` });
   });
 
   test(`closing a case, ${theme}`, async ({ page }) => {
@@ -277,6 +300,33 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}templates-${theme}.png` });
   });
 
+  test(`restarts, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/network", theme);
+    await page.getByRole("button", { name: "More actions" }).first().click();
+    await page.getByRole("menuitem", { name: "Restart network" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}network-restart-${theme}.png` });
+  });
+
+  // For the README and the website.
+  test(`a network without trouble, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/?calm", theme);
+    await page.screenshot({ path: `${OUT}overview-calm-${theme}.png` });
+  });
+
+  test(`a missing EULA, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/?eulaPending&problems", theme);
+    await page.screenshot({ path: `${OUT}overview-trouble-${theme}.png` });
+    await page.getByRole("button", { name: "Request server" }).first().click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}request-server-${theme}.png` });
+  });
+
   test(`modpack import, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/groups/modded?section=templates", theme);
@@ -296,7 +346,7 @@ for (const theme of THEMES) {
     await dialog.getByRole("button", { name: "Import", exact: true }).click();
     await page
       .getByRole("note")
-      .filter({ hasText: "Modpack imported" })
+      .filter({ hasText: "Modpack import is done" })
       .waitFor();
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
@@ -331,9 +381,7 @@ for (const theme of THEMES) {
 
   test(`administration flows, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
-    await open(page, "/account", theme);
-    await page.getByRole("tab", { name: "Security" }).click();
-    await page.waitForTimeout(400);
+    await open(page, "/account?section=security", theme);
     await page.screenshot({ path: `${OUT}account-security-${theme}.png` });
     await page.getByRole("button", { name: "Remove" }).first().click();
     await page.getByRole("dialog").waitFor();
@@ -341,7 +389,25 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}account-remove-totp-${theme}.png` });
   });
 
-  test(`privacy search and new client, ${theme}`, async ({ page }) => {
+  test(`who has a rank, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/players?view=everyone&rank=vip", theme);
+    await page.screenshot({ path: `${OUT}players-by-rank-${theme}.png` });
+    await page.getByText("ends in").first().click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}player-drawer-${theme}.png` });
+  });
+
+  test(`what a rank allows, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/permissions/vip", theme);
+    await page.getByRole("combobox", { name: "Permission node" }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}rank-permissions-${theme}.png` });
+  });
+
+  test(`privacy search, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/privacy", theme);
     await page.getByRole("searchbox", { name: "Player name" }).fill("ki");
@@ -351,7 +417,11 @@ for (const theme of THEMES) {
     await page.getByRole("searchbox", { name: "Username or email" }).fill("j");
     await page.waitForTimeout(700);
     await page.screenshot({ path: `${OUT}privacy-users-${theme}.png` });
-    await page.goto("/clients");
+  });
+
+  test(`a new client, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/clients", theme);
     await page.getByRole("button", { name: "Create client" }).click();
     await page.getByRole("dialog").waitFor();
     await page.waitForTimeout(400);
@@ -361,7 +431,7 @@ for (const theme of THEMES) {
   test(`a new user, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/users", theme);
-    await page.getByRole("button", { name: "Add user" }).click();
+    await page.getByRole("button", { name: "Create user" }).click();
     await page.getByRole("button", { name: "Generate" }).click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}users-create-${theme}.png` });
@@ -401,11 +471,22 @@ for (const theme of THEMES) {
   test(`activity, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/activity", theme);
-    await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}activity-${theme}.png` });
+    await page.getByRole("cell", { name: "Group changed" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}activity-change-${theme}.png` });
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "Scaling" }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}activity-scaling-${theme}.png` });
     await page.getByRole("tab", { name: "Jobs" }).click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}jobs-${theme}.png` });
+    await page.getByRole("cell", { name: /Runtime rollout/ }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}job-drawer-${theme}.png` });
   });
 
   test(`everyone on a server, ${theme}`, async ({ page }) => {
@@ -465,9 +546,14 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}maintenance-default-${theme}.png` });
   });
 
-  test(`a typed confirmation, ${theme}`, async ({ page }) => {
+  test(`stopping and killing a server, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, `/servers/${SERVER}`, theme);
+    await page.getByRole("button", { name: "Stop" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}stop-dialog-${theme}.png` });
+    await page.keyboard.press("Escape");
     // The header's menu comes first; the players listed below carry their own.
     await page.getByRole("button", { name: "More actions" }).first().click();
     await page.getByRole("menuitem", { name: "Kill" }).click();

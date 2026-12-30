@@ -1,7 +1,7 @@
-import { Button, EmptyState, Loading } from "@ogcloud/ui";
+import { Button, EmptyState, Loading, linkLook } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { type LucideIcon, RotateCw } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { messageOf } from "./errors.ts";
 import { HttpStatus, statusOf } from "./http.ts";
@@ -29,7 +29,7 @@ interface SubjectQuery {
 }
 
 /** Whether a page has no subject to show: it never loaded, or is gone since. */
-export function isUnavailable({
+function isUnavailable({
   data,
   error,
 }: Omit<SubjectQuery, "refetch">): boolean {
@@ -48,7 +48,7 @@ interface DetailFallbackProps {
 }
 
 /** Why a detail page's subject is missing, with the way back, or failed to load, with another try too. */
-export function DetailFallback({
+function DetailFallback({
   area,
   icon,
   query,
@@ -59,7 +59,7 @@ export function DetailFallback({
   const back = (
     <Link
       {...(area === "chatRules" ? CHAT_RULE_LIST : { to: `/${area}` })}
-      className="font-label text-accent"
+      className={linkLook}
     >
       {t(`${area}.detail.back`)}
     </Link>
@@ -78,7 +78,7 @@ export function DetailFallback({
         ) : (
           <span className="inline-flex items-center gap-4">
             <Button icon={RotateCw} onClick={() => void query.refetch()}>
-              {t("errors.retry")}
+              {t("actions.retry")}
             </Button>
             {back}
           </span>
@@ -88,38 +88,62 @@ export function DetailFallback({
   );
 }
 
-interface DetailPageProps<T> extends Omit<DetailFallbackProps, "missing"> {
+interface WhenLoadedProps<T> {
   /** What the query found, itself or in the list it read. */
   subject: T | undefined;
   placeholder: T;
-  idOf: (subject: T) => string;
-  children: (subject: T) => ReactNode;
+  /** Tells one record from the next; left out for what there is only one of. */
+  idOf?: (subject: T) => string;
+  children: (subject: T, loading: boolean) => ReactNode;
 }
 
-/** A page that edits one thing: skeletons while it loads, then its editor, or why there is nothing to edit. */
+/** Shows something once it is loaded, and its skeleton from the placeholder until then (D-0228). */
+export function WhenLoaded<T>({
+  subject,
+  placeholder,
+  idOf = () => "",
+  children,
+}: WhenLoadedProps<T>) {
+  const loading = subject === undefined;
+  return (
+    <Loading when={loading}>
+      {/* A new key when the data arrives, so a form starts from it rather than from the placeholder. */}
+      <Fragment key={loading ? "loading" : `loaded:${idOf(subject)}`}>
+        {children(subject ?? placeholder, loading)}
+      </Fragment>
+    </Loading>
+  );
+}
+
+interface DetailPageProps<T>
+  extends Omit<DetailFallbackProps, "missing">,
+    WhenLoadedProps<T> {
+  idOf: (subject: T) => string;
+  /**
+   * What decides whether a note stands above the page is still on its way, so nothing moves down once it is known. It
+   * holds back only a record that was not shown yet: a page on screen may hold edits.
+   */
+  waits?: boolean;
+}
+
+/** The page of one record: its skeleton while it loads, then the record, or why there is none and the way back. */
 export function DetailPage<T>({
   area,
   icon,
   query,
   subject,
-  placeholder,
-  idOf,
-  children,
+  waits = false,
+  ...loaded
 }: DetailPageProps<T>) {
+  const id = subject === undefined ? undefined : loaded.idOf(subject);
+  const shownId = useRef<string>(undefined);
+  if (!waits) shownId.current = id;
+  const holdsBack = id !== shownId.current;
   const missing = subject === undefined && query.data !== undefined;
   if (missing || isUnavailable(query)) {
     return (
       <DetailFallback area={area} icon={icon} query={query} missing={missing} />
     );
   }
-  return (
-    <Loading when={subject === undefined}>
-      {/* A new key when the data arrives, so the form starts from it rather than from the placeholder. */}
-      <Fragment
-        key={subject === undefined ? "loading" : `loaded:${idOf(subject)}`}
-      >
-        {children(subject ?? placeholder)}
-      </Fragment>
-    </Loading>
-  );
+  return <WhenLoaded {...loaded} subject={holdsBack ? undefined : subject} />;
 }

@@ -11,13 +11,13 @@ import {
   Segmented,
   Select,
   useOnOpen,
-  useToast,
 } from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { loadFailure, useFailureToast } from "../../errors.ts";
+import { loadFailure, useSend } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
 import { LoadFailed } from "../../load-failed.tsx";
+import { DAY_SECONDS, SECOND_MS } from "../../timing.ts";
 import { isLength, LengthInput } from "./length-input.tsx";
 import {
   lengthOf,
@@ -37,8 +37,6 @@ interface Own {
   length: number | null;
 }
 
-const DAY_SECONDS = 86_400;
-const SECOND_MS = 1_000;
 const NOTHING: Own = { kind: undefined, reason: "", length: DAY_SECONDS };
 
 /** What pressing the button would do. */
@@ -52,7 +50,7 @@ interface PunishDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   player: { uuid: string; name: string; online: boolean };
-  /** Once it is given and the dialog is on its way out. */
+  /** Once it is given, as the dialog closes. */
   onPunished?: () => void;
 }
 
@@ -64,8 +62,6 @@ export function PunishDialog({
   onPunished,
 }: PunishDialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const format = useFormat();
   const lengthText = useLengthText();
   const reread = useRereadPunishments();
@@ -103,7 +99,7 @@ export function PunishDialog({
   const sentence = mode === "template" ? byTemplate(chosen) : byHand(kind, own);
   const templateProblem =
     chosen === undefined
-      ? t("forms.choose")
+      ? t("actions.choose")
       : chosen.running
         ? t("punishments.punish.stillRuns", {
             template: chosen.name,
@@ -121,20 +117,11 @@ export function PunishDialog({
       until: format.dateTime(new Date(Date.now() + (length ?? 0) * SECOND_MS)),
     });
 
-  const submit = () => {
-    if (sentence === undefined) return;
-    punish.mutate(
-      { uuid: player.uuid, data: sentence.request },
-      {
-        onSuccess: ({ data: given }) => {
-          toast({ message: inWords("done", given.kind, lengthOf(given)) });
-          onOpenChange(false);
-          onPunished?.();
-        },
-        onError: failed,
-      },
-    );
-  };
+  const send = useSend(punish.mutateAsync, {
+    record: () => player.name,
+    done: ({ data: given }) => inWords("done", given.kind, lengthOf(given)),
+    onDone: () => onPunished?.(),
+  });
 
   return (
     <ActionDialog
@@ -150,7 +137,7 @@ export function PunishDialog({
         mode === "template"
           ? { template: templateProblem }
           : {
-              kind: kind === undefined ? t("forms.choose") : undefined,
+              kind: kind === undefined ? t("actions.choose") : undefined,
               reason:
                 own.reason.trim() === "" ? t("forms.required") : undefined,
               length:
@@ -159,10 +146,13 @@ export function PunishDialog({
                   : t("punishments.length.missing"),
             }
       }
-      disabled={mode === "template" && templates.length === 0}
-      busy={punish.isPending}
+      disabled={mode === "template" && (none || failure !== undefined)}
       kind="danger"
-      onSubmit={submit}
+      onSubmit={() =>
+        sentence === undefined
+          ? undefined
+          : send({ uuid: player.uuid, data: sentence.request })
+      }
     >
       {rights.custom ? (
         <Segmented
@@ -183,14 +173,14 @@ export function PunishDialog({
         ) : (
           <CheckedField
             name="template"
-            label={t("punishments.punish.reason")}
+            label={t("fields.reason")}
             error={chosen?.running ? templateProblem : undefined}
           >
             {(control) => (
               <Select
                 {...control}
                 placeholder={t("punishments.punish.pick")}
-                disabled={choices.isPending}
+                empty={t("punishments.punish.loading")}
                 options={templates.map((choice) => ({
                   value: choice.templateId,
                   label: choice.name,
@@ -208,11 +198,11 @@ export function PunishDialog({
         )
       ) : (
         <>
-          <CheckedField name="kind" label={t("punishments.punish.kind")}>
+          <CheckedField name="kind" label={t("fields.type")}>
             {(control) => (
               <Segmented
                 {...control}
-                label={t("punishments.punish.kind")}
+                label={t("fields.type")}
                 options={kinds.map((value) => ({
                   value,
                   label: t(`punishments.kind.${value}`),
@@ -224,7 +214,7 @@ export function PunishDialog({
           </CheckedField>
           <CheckedField
             name="reason"
-            label={t("punishments.punish.reason")}
+            label={t("fields.reason")}
             hint={t("punishments.punish.reasonHint")}
           >
             {(control) => (
@@ -239,11 +229,11 @@ export function PunishDialog({
             )}
           </CheckedField>
           {kind === "KICK" ? null : (
-            <CheckedField name="length" label={t("punishments.columns.length")}>
+            <CheckedField name="length" label={t("fields.length")}>
               {(control) => (
                 <LengthInput
                   {...control}
-                  label={t("punishments.columns.length")}
+                  label={t("fields.length")}
                   value={own.length}
                   onChange={(length) => setOwn({ ...own, length })}
                 />

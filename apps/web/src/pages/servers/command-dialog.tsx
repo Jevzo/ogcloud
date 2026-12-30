@@ -7,15 +7,14 @@ import {
   Segmented,
   TypedName,
   useOnOpen,
-  useToast,
 } from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFailureToast } from "../../errors.ts";
+import { useSend } from "../../errors.ts";
 import { GroupSelectField } from "../groups/group-select-field.tsx";
 
 /** Who a console command goes to: a fixed server, or a choice the dialog offers. */
-export type CommandTarget =
+type CommandTarget =
   | { kind: "server"; id: string; name: string }
   | { kind: "choose"; groupIds: readonly string[] };
 
@@ -37,8 +36,6 @@ export function CommandDialog({
   target,
 }: CommandDialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const [scope, setScope] = useState<Scope>();
   const [group, setGroup] = useState<string>();
   const [command, setCommand] = useState("");
@@ -49,32 +46,23 @@ export function CommandDialog({
     setCommand("");
     setTyped("");
   });
-  const run = useCommandRun();
   const choosing = target.kind === "choose";
   const everywhere = choosing && scope === "ALL";
   const network = t("network.typed");
+  const run = useSend(useCommandRun().mutateAsync, {
+    record: ({ data: { id } }) =>
+      target.kind === "server" ? target.name : (id ?? network),
+    done: t("servers.command.sent"),
+  });
 
-  const submit = () => {
-    const receiver =
-      target.kind === "server"
-        ? { target: "SERVER" as const, id: target.id }
-        : scope === "GROUP" && group !== undefined
-          ? { target: "GROUP" as const, id: group }
-          : scope === "ALL"
-            ? { target: "ALL" as const, id: null }
-            : undefined;
-    if (receiver === undefined) return;
-    run.mutate(
-      { data: { ...receiver, command: command.trim() } },
-      {
-        onSuccess: () => {
-          toast({ message: t("servers.command.sent") });
-          onOpenChange(false);
-        },
-        onError: failed,
-      },
-    );
-  };
+  const receiver =
+    target.kind === "server"
+      ? { target: "SERVER" as const, id: target.id }
+      : scope === "GROUP" && group !== undefined
+        ? { target: "GROUP" as const, id: group }
+        : scope === "ALL"
+          ? { target: "ALL" as const, id: null }
+          : undefined;
 
   return (
     <ActionDialog
@@ -87,7 +75,11 @@ export function CommandDialog({
       }
       description={t("servers.command.description")}
       submitLabel={t("servers.command.submit")}
-      onSubmit={submit}
+      onSubmit={() =>
+        receiver === undefined
+          ? undefined
+          : run({ data: { ...receiver, command: command.trim() } })
+      }
       problems={{
         scope:
           choosing && scope === undefined
@@ -95,12 +87,11 @@ export function CommandDialog({
             : undefined,
         group:
           choosing && scope === "GROUP" && group === undefined
-            ? t("forms.choose")
+            ? t("actions.choose")
             : undefined,
         command: command.trim() === "" ? t("forms.required") : undefined,
       }}
       disabled={everywhere && typed !== network}
-      busy={run.isPending}
       kind={everywhere ? "danger" : "primary"}
     >
       {choosing ? (
@@ -122,7 +113,7 @@ export function CommandDialog({
           {scope === "GROUP" ? (
             <GroupSelectField
               name="group"
-              label={t("servers.request.group")}
+              label={t("fields.group")}
               groupIds={target.groupIds}
               value={group}
               onValueChange={setGroup}

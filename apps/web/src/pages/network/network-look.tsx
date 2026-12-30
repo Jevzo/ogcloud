@@ -1,8 +1,4 @@
-import type {
-  NetworkSettingsFields,
-  TextPreview,
-  TextSpanView,
-} from "@ogcloud/api-client";
+import type { NetworkSettingsFields, TextSpanView } from "@ogcloud/api-client";
 import {
   type GameSpan,
   minecraftColours,
@@ -13,9 +9,9 @@ import {
 } from "@ogcloud/ui";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type Client, ClientSwitch } from "../../client-switch.tsx";
 import { useFormat } from "../../format.ts";
-import { useTextPreview } from "../../texts.ts";
+import { Look } from "../../look-card.tsx";
+import { spansOf, useTextPreview } from "../../texts.ts";
 import { iconSource } from "./server-icon.ts";
 
 type State = "open" | "maintenance";
@@ -56,7 +52,6 @@ interface NetworkLookProps {
 export function NetworkLook({ settings, online, focus }: NetworkLookProps) {
   const { t } = useTranslation("web");
   const format = useFormat();
-  const [client, setClient] = useState<Client>("modern");
   const [state, setState] = useState<State>(
     settings.maintenance ? "maintenance" : "open",
   );
@@ -68,23 +63,20 @@ export function NetworkLook({ settings, online, focus }: NetworkLookProps) {
   const maintenance = state === "maintenance";
   const unfocused = (surface: "serverList" | "tablist") =>
     focus !== null && (surface === "tablist") !== (focus === "tablist");
-  const pick = (preview: { data?: TextPreview | undefined }) =>
-    preview.data?.rendering?.[client] ?? [];
-  const motd = pick(
-    useTextPreview(
-      maintenance ? "MAINTENANCE_MOTD" : "MOTD",
-      maintenance ? settings.maintenanceMotd : settings.motd,
-    ),
+  const motd = useTextPreview(
+    maintenance ? "MAINTENANCE_MOTD" : "MOTD",
+    maintenance ? settings.maintenanceMotd : settings.motd,
   );
-  const version = pick(
-    useTextPreview("MAINTENANCE_VERSION_NAME", settings.maintenanceVersionName),
+  const version = useTextPreview(
+    "MAINTENANCE_VERSION_NAME",
+    settings.maintenanceVersionName,
   );
-  const header = pick(useTextPreview("TABLIST_HEADER", settings.tablistHeader));
-  const footer = pick(useTextPreview("TABLIST_FOOTER", settings.tablistFooter));
+  const header = useTextPreview("TABLIST_HEADER", settings.tablistHeader);
+  const footer = useTextPreview("TABLIST_FOOTER", settings.tablistFooter);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
+    <Look
+      switches={
         <Segmented
           label={t("network.look.state")}
           options={[
@@ -94,31 +86,39 @@ export function NetworkLook({ settings, online, focus }: NetworkLookProps) {
           value={state}
           onValueChange={setState}
         />
-        <ClientSwitch value={client} onValueChange={setClient} />
-      </div>
-      <PreviewFrame
-        label={t("network.look.serverList")}
-        dimmed={unfocused("serverList")}
-      >
-        <ServerListPreview
-          icon={iconSource(settings.serverIcon)}
-          name={t("network.look.serverName")}
-          motd={lines(motd)}
-          players={
-            maintenance
-              ? plain(version)
-              : `${online === undefined ? "?" : format.number(online)}/${format.number(settings.maxPlayers)}`
-          }
-        />
-      </PreviewFrame>
-      {settings.tablistEnabled ? (
-        <PreviewFrame
-          label={t("permissions.look.tablist")}
-          dimmed={unfocused("tablist")}
-        >
-          <TablistPreview header={header} entries={ENTRIES} footer={footer} />
-        </PreviewFrame>
-      ) : null}
-    </div>
+      }
+    >
+      {(client) => (
+        <>
+          <PreviewFrame
+            label={t("network.look.serverList")}
+            dimmed={unfocused("serverList")}
+          >
+            <ServerListPreview
+              icon={iconSource(settings.serverIcon)}
+              name={t("network.look.serverName")}
+              motd={lines(spansOf(motd, client))}
+              players={
+                maintenance
+                  ? plain(spansOf(version, client))
+                  : `${online === undefined ? "?" : format.number(online)}/${format.number(settings.maxPlayers)}`
+              }
+            />
+          </PreviewFrame>
+          {settings.tablistEnabled ? (
+            <PreviewFrame
+              label={t("fields.tablist")}
+              dimmed={unfocused("tablist")}
+            >
+              <TablistPreview
+                header={spansOf(header, client)}
+                entries={ENTRIES}
+                footer={spansOf(footer, client)}
+              />
+            </PreviewFrame>
+          ) : null}
+        </>
+      )}
+    </Look>
   );
 }

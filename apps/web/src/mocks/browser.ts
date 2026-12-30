@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import type {
+  MeView,
   SignInRulesView,
   TextPreviewRequest,
   TryChatRuleRequest,
@@ -45,6 +46,7 @@ import {
   getRoleListMockHandler,
   getRolePermissionsMockHandler,
   getRuntimeListMockHandler,
+  getSearchFindMockHandler,
   getSecondAccountListMockHandler,
   getServerGetMockHandler,
   getServerListMockHandler,
@@ -64,6 +66,7 @@ import { attemptOf } from "./chat-filter.ts";
 import {
   ALL_PERMISSIONS,
   auditEntries,
+  calmGroups,
   deletedGroups,
   groupById,
   groups,
@@ -107,6 +110,7 @@ import {
   secondAccountsOf,
 } from "./moderation.ts";
 import { modrinthHandlers } from "./modrinth.ts";
+import { searchIn } from "./search.ts";
 import { previewOf } from "./text.ts";
 
 // The generated mocks draw from faker; one seed keeps every screenshot run identical.
@@ -114,6 +118,23 @@ const SEED = 20261111;
 
 // Kept for the page's lifetime, so switching a sign-in rule shows on the next read.
 let signInRules: SignInRulesView = { requireMinecraftLink: false };
+
+/** `?as=` shows the dashboard as others get to see it, a built-in role by its id, for what a role may not do. */
+const SEEN_AS: Record<string, Partial<MeView>> = {
+  ...Object.fromEntries(
+    roles.map(({ id, name, permissions }) => [
+      id,
+      { roleId: id, roleName: name, permissions },
+    ]),
+  ),
+  helper: {
+    roleId: "helper",
+    roleName: "Helper",
+    permissions: ["servers:read", "players:read"],
+  },
+  nobody: { roleId: "nobody", roleName: "Nobody", permissions: [] },
+  unlinked: { permissions: [], minecraftLinkMissing: true },
+};
 
 /** As much of a list as a request asks for. */
 function firstPage<T>(
@@ -132,14 +153,23 @@ function firstPage<T>(
 export async function startMocks(): Promise<void> {
   faker.seed(SEED);
   const worker = setupWorker(
-    getMeGetMockHandler(me),
-    // `?problems` shows a platform in trouble, for the Activity page's screenshots.
-    getOverviewGetMockHandler(() =>
-      new URLSearchParams(window.location.search).has("problems")
-        ? { ...overview, problems }
-        : overview,
+    getMeGetMockHandler(() => ({
+      ...me,
+      ...SEEN_AS[new URLSearchParams(window.location.search).get("as") ?? ""],
+    })),
+    // `?problems` shows a platform in trouble and `?calm` one where everything runs, for the screenshots.
+    getOverviewGetMockHandler(() => {
+      const search = new URLSearchParams(window.location.search);
+      return {
+        ...overview,
+        ...(search.has("problems") && { problems }),
+        ...(search.has("eulaPending") && { eulaAccepted: false }),
+        ...(search.has("calm") && { groups: calmGroups }),
+      };
+    }),
+    getOverviewHistoryMockHandler(({ request }) =>
+      loadHistory(new URL(request.url).searchParams.get("groupId")),
     ),
-    getOverviewHistoryMockHandler(loadHistory),
     getServerListMockHandler([...servers]),
     getGroupListMockHandler(groups),
     getGroupDeletedMockHandler(deletedGroups),
@@ -150,7 +180,7 @@ export async function startMocks(): Promise<void> {
     ),
     getImportModrinthMockHandler(importedPack),
     ...modrinthHandlers,
-    // `?eulaPending` shows a network whose owner has not accepted the EULA yet, for the setup's screenshots.
+    // `?eulaPending` shows a network whose owner has not accepted the EULA yet.
     getNetworkGetMockHandler(() =>
       new URLSearchParams(window.location.search).has("eulaPending")
         ? { ...networkSettings, eulaAcceptedAt: null }
@@ -159,7 +189,17 @@ export async function startMocks(): Promise<void> {
     getSetupStatusMockHandler({ pending: true }),
     getNpcListMockHandler(npcs),
     getPortalListMockHandler(portals),
-    getLogAuditMockHandler({ items: auditEntries, nextCursor: null }),
+    getLogAuditMockHandler(({ request }) => {
+      const asked = new URL(request.url).searchParams;
+      return {
+        items: auditEntries.filter((entry) =>
+          (["actor", "action", "targetType", "targetId"] as const).every(
+            (field) => !asked.get(field) || entry[field] === asked.get(field),
+          ),
+        ),
+        nextCursor: null,
+      };
+    }),
     getLogScalingMockHandler({
       items: overview.recentScaling,
       nextCursor: null,
@@ -169,16 +209,25 @@ export async function startMocks(): Promise<void> {
     getPortalGetMockHandler(({ params }) => portalById(String(params.id))),
     getPlayerOnlineMockHandler({ items: onlinePlayers, nextCursor: null }),
     getPlayerKnownMockHandler(({ request }) => {
-      // Players are found by the start of their name, as the API does.
-      const name =
-        new URL(request.url).searchParams.get("name")?.toLowerCase() ?? "";
+      // Players are found by the start of their name and by their rank, as the API does.
+      const { searchParams } = new URL(request.url);
+      const name = searchParams.get("name")?.toLowerCase() ?? "";
+      const rank = searchParams.get("permissionGroupId");
       return {
-        items: knownPlayers.filter((player) =>
-          player.name.toLowerCase().startsWith(name),
+        items: knownPlayers.filter(
+          (player) =>
+            player.name.toLowerCase().startsWith(name) &&
+            (rank === null || player.permissionGroupId === rank),
         ),
         nextCursor: null,
       };
     }),
+    getSearchFindMockHandler(({ request }) =>
+      searchIn(
+        { groups, servers, players: knownPlayers },
+        new URL(request.url).searchParams.get("q") ?? "",
+      ),
+    ),
     getRoleListMockHandler(roles),
     getRolePermissionsMockHandler(ALL_PERMISSIONS),
     getUserListMockHandler({ items: users, nextCursor: null }),

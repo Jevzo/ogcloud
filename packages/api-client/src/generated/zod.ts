@@ -1754,6 +1754,8 @@ export const PunishmentListResponse = zod.unknown()
 
 
 /**
+ * Goes in a later release. List a player's punishments instead.
+ * @deprecated
  * @summary Get a punishment
  */
 export const PunishmentGetParams = zod.object({
@@ -1843,6 +1845,7 @@ export const PunishmentChoicesResponse = zod.unknown()
  */
 export const PlayerKnownQueryParams = zod.object({
   "name": zod.string().optional(),
+  "permissionGroupId": zod.string().optional().describe('Only those who hold this rank.'),
   "cursor": zod.string().optional(),
   "limit": zod.int().optional()
 })

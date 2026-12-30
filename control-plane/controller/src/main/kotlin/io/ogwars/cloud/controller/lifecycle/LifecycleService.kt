@@ -277,7 +277,7 @@ class LifecycleService(
             )
         }
         if (end == PodEnd.FAILED && before.state in FAILED_START_STATES && !before.isRestored) {
-            breaker.recordFailure(before.groupId, before.id)
+            breaker.recordFailure(before.groupId, before.id, reason)
         }
     }
 

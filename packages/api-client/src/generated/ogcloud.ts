@@ -4610,6 +4610,8 @@ export const getPunishmentGetUrl = (id: string,) => {
 }
 
 /**
+ * Goes in a later release. List a player's punishments instead.
+ * @deprecated
  * @summary Get a punishment
  */
 export const punishmentGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<punishmentGetResponse> => {

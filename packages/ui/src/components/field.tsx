@@ -1,6 +1,5 @@
 import { CircleAlert } from "lucide-react";
 import { type ReactNode, useId } from "react";
-import { cn } from "../lib/cn.ts";
 
 /** The ids a control needs to name its label, help and error. */
 export interface FieldControl {
@@ -13,7 +12,6 @@ interface FieldProps {
   label: ReactNode;
   hint?: ReactNode;
   error?: ReactNode | undefined;
-  className?: string;
   children: (control: FieldControl) => ReactNode;
 }
 
@@ -38,16 +36,18 @@ export function FieldProblem({
 }
 
 /** A label, the control, then its error and its help text, which says how to put it right; wired for screen readers. */
-export function Field({ label, hint, error, className, children }: FieldProps) {
+export function Field({ label, hint, error, children }: FieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
+  // An error that only repeats the help stands in its place.
+  const help = hint === error ? undefined : hint;
   const describedBy = [
     error === undefined ? [] : errorId,
-    hint === undefined ? [] : hintId,
+    help === undefined ? [] : hintId,
   ].flat();
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="font-label text-body">
         {label}
       </label>
@@ -60,9 +60,9 @@ export function Field({ label, hint, error, className, children }: FieldProps) {
       {error === undefined ? null : (
         <FieldProblem id={errorId}>{error}</FieldProblem>
       )}
-      {hint === undefined ? null : (
+      {help === undefined ? null : (
         <span id={hintId} className="text-small text-text-3">
-          {hint}
+          {help}
         </span>
       )}
     </div>

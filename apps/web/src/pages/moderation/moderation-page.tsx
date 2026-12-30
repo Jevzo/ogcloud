@@ -1,24 +1,26 @@
 import { Button, PageHeader, Tabs } from "@ogcloud/ui";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { EditorPage } from "../../editing.tsx";
+import { sectionIn } from "../../list-filters.ts";
+import { ListPage } from "../../list-page.tsx";
 import { useCan } from "../../permissions.ts";
 import { ChatRulesTab } from "./chat-rules-tab.tsx";
 import { TemplatesTab } from "./templates-tab.tsx";
 import { TextsTab } from "./texts-tab.tsx";
 
 const FIRST_SECTION = "templates";
-const LINKED_SECTIONS = ["rules", "texts"] as const;
-type LinkedSection = (typeof LINKED_SECTIONS)[number];
-type Section = typeof FIRST_SECTION | LinkedSection;
 
 /** The page's search: which tab is open, where it is not the first. */
-export function moderationSearch(search: Record<string, unknown>): {
-  section?: LinkedSection;
-} {
-  const section = LINKED_SECTIONS.find((name) => name === search.section);
-  return section === undefined ? {} : { section };
+export const moderationSearch = (search: Record<string, unknown>) =>
+  sectionIn(["rules", "texts"], search);
+
+/** What the tabs that list what moderators work by take from their page. */
+export interface SettingsTabProps {
+  canConfigure: boolean;
+  /** The page's button, which an empty list repeats as its first step. */
+  createButton: ReactNode;
 }
 
 /** What each tab creates, on a page of its own. */
@@ -39,23 +41,22 @@ export function ModerationPage() {
     from: "/app/moderation",
   });
   const creates = canConfigure && tab !== "texts" ? CREATES[tab] : undefined;
+  const createButton =
+    creates === undefined ? undefined : (
+      <Button
+        kind="primary"
+        icon={Plus}
+        onClick={() => void navigate({ to: creates.to })}
+      >
+        {t(creates.label)}
+      </Button>
+    );
+  const [textsChanged, setTextsChanged] = useState(false);
+  const settingsTab: SettingsTabProps = { canConfigure, createButton };
   return (
-    <EditorPage>
-      <PageHeader
-        title={t("nav.moderation")}
-        actions={
-          creates === undefined ? undefined : (
-            <Button
-              kind="primary"
-              icon={Plus}
-              onClick={() => void navigate({ to: creates.to })}
-            >
-              {t(creates.label)}
-            </Button>
-          )
-        }
-      />
-      <Tabs<Section>
+    <ListPage fills={tab !== "texts"}>
+      <PageHeader title={t("nav.moderation")} actions={createButton} />
+      <Tabs
         label={t("nav.moderation")}
         value={tab}
         onValueChange={(next) =>
@@ -69,21 +70,22 @@ export function ModerationPage() {
           {
             value: "templates",
             label: t("moderation.tabs.templates"),
-            content: <TemplatesTab />,
+            content: <TemplatesTab {...settingsTab} />,
           },
           {
             value: "rules",
             label: t("moderation.tabs.rules"),
-            content: <ChatRulesTab />,
+            content: <ChatRulesTab {...settingsTab} />,
           },
           {
             value: "texts",
             label: t("moderation.tabs.texts"),
-            content: <TextsTab />,
+            content: <TextsTab onChanged={setTextsChanged} />,
+            changed: textsChanged,
             keepMounted: true,
           },
         ]}
       />
-    </EditorPage>
+    </ListPage>
   );
 }

@@ -6,23 +6,25 @@ import {
   usePortalUpdate,
 } from "@ogcloud/api-client/react";
 import { PortalUpdateBody } from "@ogcloud/api-client/zod";
-import { Card, CopyField } from "@ogcloud/ui";
+import { Card } from "@ogcloud/ui";
 import { useParams } from "@tanstack/react-router";
 import { DoorOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { CommandsCard } from "../../commands-card.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { DetailRow, Details } from "../../details.tsx";
+import { DetailRow, Details, Mono } from "../../details.tsx";
 import { RecordEditor, useRecordForm } from "../../editing.tsx";
 import { settingsSchema } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
+import { GroupLink } from "../../links.tsx";
 import { useCan } from "../../permissions.ts";
+import { placeOf } from "../../place.ts";
 import { placeholderPortal } from "../../placeholders.ts";
-import { useBackendGroupIds } from "../groups/group-ids.ts";
-import { GroupLink } from "../groups/group-status.tsx";
+import { useBackendGroupIds, useGroupChoice } from "../groups/group-ids.ts";
 import { StrategySelect } from "../network/strategy-select.tsx";
 import { useDeletePortal } from "./portal-delete.tsx";
-import { blocksOf, PortalPreview, placeOf } from "./portal-look.tsx";
+import { blocksOf, PortalPreview } from "./portal-look.tsx";
 
 const SettingsForm = settingsSchema<PortalSettings>(PortalUpdateBody);
 
@@ -47,7 +49,7 @@ export function PortalPage() {
 function PortalEditor({ view }: { view: PortalView }) {
   const { t } = useTranslation("web");
   const canWrite = useCan("portals:write");
-  const groupIds = useBackendGroupIds();
+  const groups = useGroupChoice(useBackendGroupIds());
   const update = usePortalUpdate();
   const remove = useDeletePortal(useLeaveDeleted("/portals"));
   const { form, ...edits } = useRecordForm({
@@ -80,7 +82,7 @@ function PortalEditor({ view }: { view: PortalView }) {
             {(field) => (
               <field.TextField
                 mono
-                label={t("portals.form.name")}
+                label={t("fields.name")}
                 hint={t("portals.form.nameHint")}
               />
             )}
@@ -89,9 +91,9 @@ function PortalEditor({ view }: { view: PortalView }) {
             <form.AppField name="settings.targetGroupId">
               {(field) => (
                 <field.SelectField
-                  label={t("portals.form.target")}
+                  label={t("fields.leadsTo")}
                   hint={t("portals.form.targetHint")}
-                  options={groupIds.map((id) => ({ value: id, label: id }))}
+                  {...groups}
                 />
               )}
             </form.AppField>
@@ -106,7 +108,15 @@ function PortalEditor({ view }: { view: PortalView }) {
           </div>
         </div>
       </Card>
-      {canWrite ? <InGameCard name={name} /> : null}
+      {canWrite ? (
+        <CommandsCard
+          hint={t("portals.commands.hint")}
+          commands={(["teleport", "edit"] as const).map((command) => ({
+            label: t(`portals.commands.${command}`),
+            command: `portal ${command} ${name}`,
+          }))}
+        />
+      ) : null}
     </RecordEditor>
   );
 }
@@ -121,43 +131,20 @@ function ShapeCard({ view: { place, groupId } }: { view: PortalView }) {
           {t(`portals.shape.kind.${place.kind}`)}
         </p>
         <Details>
-          <DetailRow label={t("portals.shape.sizeLabel")}>
+          <DetailRow label={t("fields.size")}>
             {t("portals.shape.size", {
               width: place.rows[0]?.length ?? 0,
               height: place.rows.length,
               blocks: t("portals.shape.blocks", { count: blocksOf(place) }),
             })}
           </DetailRow>
-          <DetailRow label={t("portals.columns.location")}>
-            <span className="font-mono text-mono">{placeOf(place)}</span>
+          <DetailRow label={t("fields.where")}>
+            <Mono>{placeOf(place)}</Mono>
           </DetailRow>
-          <DetailRow label={t("portals.columns.group")}>
+          <DetailRow label={t("portals.shape.group")}>
             <GroupLink id={groupId} />
           </DetailRow>
         </Details>
-      </div>
-    </Card>
-  );
-}
-
-/** What only somebody who stands before the portal can do, as the commands to copy. */
-function InGameCard({ name }: { name: string }) {
-  const { t } = useTranslation("web");
-  return (
-    <Card title={t("portals.game.title")}>
-      <div className="flex flex-col gap-3">
-        <p className="text-small text-text-3">{t("portals.game.hint")}</p>
-        <div className="flex flex-col gap-3">
-          {(["teleport", "edit"] as const).map((command) => (
-            <div key={command} className="flex flex-col gap-1.5">
-              <span className="font-label">{t(`portals.game.${command}`)}</span>
-              <CopyField
-                value={`/ogcloud portal ${command} ${name}`}
-                label={t(`portals.game.${command}`)}
-              />
-            </div>
-          ))}
-        </div>
       </div>
     </Card>
   );

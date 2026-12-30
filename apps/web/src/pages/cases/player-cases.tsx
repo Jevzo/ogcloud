@@ -1,12 +1,13 @@
 import type { CaseView } from "@ogcloud/api-client";
 import { useCaseList } from "@ogcloud/api-client/react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { loadFailure } from "../../errors.ts";
 import { ALL_LINK, EventItem, EventsCard } from "../../event-item.tsx";
+import { MENTION_LINK } from "../../links.tsx";
 import { useCan } from "../../permissions.ts";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
-import { caseEventLook, caseName, standingOf } from "./case-look.tsx";
+import { caseLook, caseName, standingOf } from "./case-look.tsx";
 
 const SHOWN = 6;
 
@@ -21,7 +22,6 @@ export function PlayerCases({
   enabled: boolean;
 }) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
   const canRead = useCan("moderation:read");
   const moderatorName = useModeratorName();
   const cases = useCaseList(
@@ -52,13 +52,16 @@ export function PlayerCases({
       {(cases.data?.data.items ?? []).map((view) => (
         <EventItem
           key={view.id}
-          {...caseEventLook(view)}
-          title={`${caseName(view)} ${view.reasons.join(", ")}`}
+          {...caseLook(view)}
+          title={
+            <Link
+              to="/cases/$caseId"
+              params={{ caseId: view.id }}
+              className={MENTION_LINK}
+            >{`${caseName(view)} ${view.reasons.join(", ")}`}</Link>
+          }
           detail={detailOf(view)}
           at={view.openedAt}
-          onOpen={() =>
-            void navigate({ to: "/cases/$caseId", params: { caseId: view.id } })
-          }
         />
       ))}
     </EventsCard>

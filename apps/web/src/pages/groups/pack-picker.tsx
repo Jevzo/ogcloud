@@ -9,7 +9,7 @@ import {
   Select,
   Value,
 } from "@ogcloud/ui";
-import { FileArchive, Package } from "lucide-react";
+import { FileArchive } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
@@ -23,6 +23,7 @@ import {
   useModrinthReleases,
 } from "../../modrinth.ts";
 import { isPackFile, PACK_FILES, type PackChoice } from "./pack-import.ts";
+import { ChosenPack, PackLines } from "./pack-lines.tsx";
 
 type Source = PackChoice["from"];
 
@@ -102,8 +103,7 @@ function ModrinthPicker({
   if (pack !== undefined)
     return (
       <>
-        <div className="flex items-center gap-3 rounded-control border border-border bg-surface-2 py-2 pr-2 pl-3">
-          <PackLines pack={pack} />
+        <ChosenPack title={pack.title} description={pack.description}>
           <Button
             size="sm"
             onClick={() => {
@@ -113,7 +113,7 @@ function ModrinthPicker({
           >
             {t("templates.import.change")}
           </Button>
-        </div>
+        </ChosenPack>
         <ReleaseField
           pack={pack}
           profile={profile}
@@ -162,7 +162,10 @@ function ModrinthPicker({
                   onClick={() => setPack(match)}
                   className="flex w-full cursor-pointer items-center gap-3 rounded-control px-2 py-2 text-left hover:bg-surface-2"
                 >
-                  <PackLines pack={match} />
+                  <PackLines
+                    title={match.title}
+                    description={match.description}
+                  />
                   <Value className="shrink-0 text-meta text-text-3 tabular-nums">
                     {t("templates.import.downloads", {
                       count: match.downloads,
@@ -175,25 +178,6 @@ function ModrinthPicker({
           </ul>
         </Loading>
       )}
-    </>
-  );
-}
-
-function PackLines({ pack }: { pack: ModrinthPack }) {
-  return (
-    <>
-      <Package
-        aria-hidden="true"
-        size={16}
-        strokeWidth={1.75}
-        className="shrink-0 text-text-3"
-      />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <Value className="truncate font-label">{pack.title}</Value>
-        <Value className="truncate text-meta text-text-3">
-          {pack.description}
-        </Value>
-      </span>
     </>
   );
 }

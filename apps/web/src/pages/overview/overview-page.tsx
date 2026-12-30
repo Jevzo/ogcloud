@@ -1,40 +1,28 @@
 import { useOverviewGet, useOverviewHistory } from "@ogcloud/api-client/react";
-import {
-  Button,
-  ConfirmDialog,
-  Loading,
-  Note,
-  PageHeader,
-  useToast,
-} from "@ogcloud/ui";
-import { Link } from "@tanstack/react-router";
-import { Construction, FileWarning, Play, Plus } from "lucide-react";
+import { Button, Loading, PageHeader } from "@ogcloud/ui";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  loadFailure,
-  useConfirmFailure,
-  useFailureToast,
-} from "../../errors.ts";
+import { loadFailure } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
-import { useCan, useCanOpen } from "../../permissions.ts";
+import { useCan } from "../../permissions.ts";
 import { placeholderOverview } from "../../placeholders.ts";
+import { usePageItem } from "../../record-drawer.tsx";
 import { HISTORY_REFRESH_MS } from "../../timing.ts";
 import { useGroupActions } from "../groups/group-actions.tsx";
 import { useGroupIds } from "../groups/group-ids.ts";
 import { MaintenanceBadge } from "../network/maintenance-badge.tsx";
-import { useNetworkMaintenance } from "../network/network-actions.ts";
+import { MaintenanceButton } from "../network/maintenance-button.tsx";
 import { RequestServerDialog } from "../servers/request-server-dialog.tsx";
 import { GroupsCard } from "./groups-card.tsx";
 import { KpiRow } from "./kpi-row.tsx";
-import { PausedCard } from "./paused-card.tsx";
+import { OverviewNotes } from "./overview-notes.tsx";
 import { PlayersCard } from "./players-card.tsx";
 import { ScalingCard } from "./scaling-card.tsx";
 
 // Thirds, like the KPI row above, so their edges line up. Each column stacks its own cards, so a card keeps its
 // content's height instead of its neighbour's (D-0231).
 const GRID = "grid grid-cols-3 items-start gap-6";
-const COLUMN = "flex min-w-0 flex-col gap-6";
 
 /** The network at a glance (D-0104): players, servers, groups and the autoscaler's latest decisions. */
 export function OverviewPage() {
@@ -44,8 +32,8 @@ export function OverviewPage() {
     query: { refetchInterval: HISTORY_REFRESH_MS },
   });
   const groupActions = useGroupActions();
+  const pageItem = usePageItem();
   const groupIds = useGroupIds();
-  const canOpenNetwork = useCanOpen("/network");
 
   const failure = loadFailure(overview, t);
   if (overview.data === undefined && failure !== undefined) {
@@ -77,38 +65,26 @@ export function OverviewPage() {
             />
           }
         />
-        {data.eulaAccepted ? null : (
-          <Note
-            tone="warning"
-            icon={FileWarning}
-            action={
-              canOpenNetwork ? (
-                <Link
-                  to="/network"
-                  className="font-label text-small underline-offset-2 hover:underline"
-                >
-                  {t("overview.eulaAction")}
-                </Link>
-              ) : undefined
-            }
-          >
-            {t("overview.eula")}
-          </Note>
-        )}
+        <OverviewNotes
+          data={data}
+          onResume={(group) => groupActions.request("resume", group)}
+        />
         <KpiRow data={data} history={history.data?.data.points ?? []} />
         <div className={GRID}>
-          <div className={`${COLUMN} col-span-2`}>
+          <div className="col-span-2 flex min-w-0 flex-col gap-6">
             <PlayersCard history={history} />
             <GroupsCard
               groups={data.groups}
-              actionsFor={groupActions.actionsFor}
+              menuOf={(group) => {
+                const page = groupActions.pageOf(group);
+                return [
+                  page === undefined ? [] : [pageItem(page)],
+                  ...groupActions.actionsFor(group),
+                ];
+              }}
             />
           </div>
-          <div className={COLUMN}>
-            <PausedCard
-              paused={data.groups.filter((group) => group.crashLoopPaused)}
-              onResume={(group) => groupActions.request("resume", group)}
-            />
+          <div className="min-w-0">
             <ScalingCard entries={data.recentScaling} />
           </div>
         </div>
@@ -130,63 +106,20 @@ function OverviewActions({
   groupIds: readonly string[];
 }) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
-  const keepOpen = useConfirmFailure();
   const canMaintain = useCan("network:write");
   const canRequest = useCan("servers:command");
-  const setMaintenance = useNetworkMaintenance();
-  const [confirming, setConfirming] = useState(false);
   const [requesting, setRequesting] = useState(false);
-
-  const endMaintenance = () =>
-    setMaintenance.mutate(false, {
-      onSuccess: () => toast({ message: t("overview.maintenanceEnded") }),
-      onError: failed,
-    });
 
   return (
     <>
       {canMaintain && maintenance !== undefined ? (
-        maintenance ? (
-          <Button
-            icon={Play}
-            data-skeleton=""
-            onClick={endMaintenance}
-            loading={setMaintenance.isPending}
-          >
-            {t("overview.endMaintenance")}
-          </Button>
-        ) : (
-          <Button
-            icon={Construction}
-            data-skeleton=""
-            onClick={() => setConfirming(true)}
-          >
-            {t("overview.startMaintenance")}
-          </Button>
-        )
+        <MaintenanceButton maintenance={maintenance} />
       ) : null}
       {canRequest ? (
         <Button kind="primary" icon={Plus} onClick={() => setRequesting(true)}>
           {t("servers.request.submit")}
         </Button>
       ) : null}
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t("overview.maintenanceTitle")}
-        description={t("overview.maintenanceDescription")}
-        confirmLabel={t("overview.startMaintenance")}
-        onConfirm={() =>
-          setMaintenance
-            .mutateAsync(true)
-            .then(
-              () => toast({ message: t("overview.maintenanceStarted") }),
-              keepOpen,
-            )
-        }
-      />
       <RequestServerDialog
         open={requesting}
         onOpenChange={setRequesting}

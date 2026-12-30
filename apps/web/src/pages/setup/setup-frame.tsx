@@ -4,13 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 /** A fresh install's setup, in the order it happens: before signing in, then as the new owner. */
-export const SETUP_STEPS = [
-  "token",
-  "owner",
-  "signIn",
-  "eula",
-  "groups",
-] as const;
+const SETUP_STEPS = ["token", "owner", "signIn", "eula", "groups"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 /** The setup's frame: where it stands on the left, the current step on the right. */

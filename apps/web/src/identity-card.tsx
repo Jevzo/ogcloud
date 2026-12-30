@@ -27,18 +27,12 @@ export function IdentityCard({
   return (
     <Card title={t("identity.title")}>
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1.5">
-          <span className="font-label">{label}</span>
-          <CopyField value={id} label={label} />
-          {hint === undefined ? null : (
-            <span className="text-small text-text-3">{hint}</span>
-          )}
-        </div>
+        <CopyField value={id} label={label} hint={hint} />
         {createdAt === undefined && children === undefined ? null : (
           <Details>
             {children}
             {createdAt === undefined ? null : (
-              <DetailRow label={t("identity.created")}>
+              <DetailRow label={t("fields.created")}>
                 <Ago at={createdAt} className="" />
               </DetailRow>
             )}

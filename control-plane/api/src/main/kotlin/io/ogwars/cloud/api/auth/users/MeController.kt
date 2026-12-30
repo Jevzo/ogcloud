@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/v1/me")
 class MeController(
     private val users: UserManagement,
+    private val views: UserViews,
     private val permissions: UserPermissions,
     private val totp: TotpService,
     private val passkeys: PasskeyManagement,
@@ -48,10 +49,11 @@ class MeController(
             user.username,
             user.email,
             user.roleId,
+            views.roleName(user),
             permissions.of(user).map { it.scope }.sorted(),
             permissions.lacksLink(user),
             user.linkedPlayerUuid,
-            links.linkedNames(listOf(user)).values.firstOrNull(),
+            views.linkedPlayerName(user),
             totp.isEnrolled(user.id),
         )
     }

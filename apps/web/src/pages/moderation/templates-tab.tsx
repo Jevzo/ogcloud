@@ -1,15 +1,17 @@
 import type { PunishmentTemplateView } from "@ogcloud/api-client";
 import { usePunishmentTemplateList } from "@ogcloud/api-client/react";
 import { columnsFor } from "@ogcloud/ui";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { ScrollText } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { RECORD_LINK } from "../../columns.tsx";
 import { DetailRow } from "../../details.tsx";
+import { RECORD_LINK } from "../../links.tsx";
+import { inFull } from "../../paged.ts";
 import { placeholderPunishmentTemplate } from "../../placeholders.ts";
+import { RecordList } from "../../record-list.tsx";
+import type { SettingsTabProps } from "./moderation-page.tsx";
 import { PunishmentKindBadge } from "./punishment-look.tsx";
-import { RecordsTab } from "./records-tab.tsx";
 import {
   TemplateText,
   useDeleteTemplate,
@@ -19,23 +21,17 @@ import {
 const columns = columnsFor<PunishmentTemplateView>();
 
 /** What moderators choose from: for what, how, and how long each time. */
-export function TemplatesTab() {
+export function TemplatesTab({ createButton, canConfigure }: SettingsTabProps) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
   const templates = usePunishmentTemplateList();
   const stepsText = useStepsText();
   const remove = useDeleteTemplate();
-  const open = (id: string) =>
-    void navigate({
-      to: "/moderation/templates/$templateId",
-      params: { templateId: id },
-    });
 
   const templateColumns = useMemo(
     () =>
       columns.columns([
         columns.accessor("settings.name", {
-          header: () => t("moderation.templates.name"),
+          header: () => t("fields.reason"),
           cell: ({ row: { original } }) => (
             <Link
               to="/moderation/templates/$templateId"
@@ -47,12 +43,12 @@ export function TemplatesTab() {
           ),
         }),
         columns.accessor("settings.kind", {
-          header: () => t("punishments.columns.kind"),
+          header: () => t("fields.type"),
           cell: (cell) => <PunishmentKindBadge kind={cell.getValue()} />,
         }),
         columns.accessor((row) => stepsText(row.settings), {
           id: "steps",
-          header: () => t("moderation.templates.steps"),
+          header: () => t("fields.length"),
           meta: { text: "rest" },
           enableSorting: false,
         }),
@@ -74,24 +70,33 @@ export function TemplatesTab() {
   );
 
   return (
-    <RecordsTab
+    <RecordList
       label={t("moderation.tabs.templates")}
-      icon={ScrollText}
-      records={templates}
+      list={inFull(templates)}
       columns={templateColumns}
+      getRowId={({ id }) => id}
       placeholder={placeholderPunishmentTemplate}
-      empty={t("moderation.templates.empty")}
-      emptyDescription={t("moderation.templates.emptyDescription")}
-      remove={remove}
-      onOpenPage={open}
-      badges={({ settings }) => <PunishmentKindBadge kind={settings.kind} />}
-      picture={({ settings }) => <TemplateText settings={settings} />}
-    >
-      {({ settings }) => (
-        <DetailRow label={t("moderation.templates.steps")}>
-          {stepsText(settings)}
-        </DetailRow>
-      )}
-    </RecordsTab>
+      empty={{
+        icon: ScrollText,
+        title: t("moderation.templates.empty"),
+        description: t("moderation.templates.emptyDescription"),
+        action: createButton,
+      }}
+      page={({ id }) => ({
+        to: "/moderation/templates/$templateId",
+        params: { templateId: id },
+      })}
+      remove={canConfigure ? remove : undefined}
+      drawer={({ settings }) => ({
+        title: settings.name,
+        badges: <PunishmentKindBadge kind={settings.kind} />,
+        picture: <TemplateText settings={settings} />,
+        facts: (
+          <DetailRow label={t("fields.length")}>
+            {stepsText(settings)}
+          </DetailRow>
+        ),
+      })}
+    />
   );
 }

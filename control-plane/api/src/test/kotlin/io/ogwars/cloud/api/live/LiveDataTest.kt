@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.live
 import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.apitest.KafkaProbe
 import io.ogwars.cloud.apitest.OAuthHttp
+import io.ogwars.cloud.apitest.TestPlayers
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.contracts.events.v1.ServerCommand
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
@@ -17,9 +18,11 @@ import io.ogwars.cloud.domain.server.server
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.CrashFailureStore
 import io.ogwars.cloud.domain.store.GroupStore
+import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.SessionStore
+import io.ogwars.cloud.domain.store.StartFailure
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.BuiltInRole
@@ -47,6 +50,7 @@ class LiveDataTest(
     @Autowired private val sessions: SessionStore,
     @Autowired private val players: PlayerStore,
     @Autowired private val failures: CrashFailureStore,
+    @Autowired private val permissionGroups: PermissionGroupStore,
     @Autowired private val jdbc: JdbcClient,
     @Value("\${ogcloud.kafka.bootstrap-servers}") kafka: String,
 ) {
@@ -173,6 +177,20 @@ class LiveDataTest(
     }
 
     @Test
+    fun `known players are listed by the rank they hold`() {
+        val testPlayers = TestPlayers(players, permissionGroups, sessions)
+        val rank = testPlayers.rank()
+        val holders = List(3) { testPlayers.create(rank).uuid.toString() }.sorted()
+        testPlayers.create()
+
+        val first = known("permissionGroupId=$rank&limit=2")
+        val second = known("permissionGroupId=$rank&limit=2&cursor=${first["nextCursor"]}")
+
+        uuids(first) + uuids(second) shouldContainExactly holders
+        uuids(known("permissionGroupId=$rank&name=nobody")) shouldBe emptyList()
+    }
+
+    @Test
     fun `transfers need an online player and exactly one destination`() {
         val player = UUID.randomUUID()
         online(player, "Mover${player.toString().take(6)}")
@@ -245,15 +263,16 @@ class LiveDataTest(
     }
 
     @Test
-    fun `search shows only the sections the caller may read`() {
-        val overviewOnly = testUsers.token(testUsers.create(), listOf(ApiPermission.OVERVIEW_READ))
+    fun `everybody may search, but finds only what they may read`() {
+        val templatesOnly = testUsers.token(testUsers.create(), listOf(ApiPermission.TEMPLATES_READ))
 
         val full = oauth.json(oauth.call("GET", "$SEARCH?q=${groupId.take(SEARCH_LENGTH)}", admin))
-        val narrow = oauth.json(oauth.call("GET", "$SEARCH?q=${groupId.take(SEARCH_LENGTH)}", overviewOnly))
+        val narrow = oauth.json(oauth.call("GET", "$SEARCH?q=${groupId.take(SEARCH_LENGTH)}", templatesOnly))
 
         full["groups"] as List<*> shouldContain groupId
         narrow["groups"] shouldBe null
         narrow["players"] shouldBe null
+        narrow["servers"] shouldBe null
         oauth.call("GET", "$SEARCH?q=x", admin).statusCode() shouldBe BAD_REQUEST
     }
 
@@ -282,13 +301,16 @@ class LiveDataTest(
 
     @Test
     fun `a paused group is resumed`() {
-        failures.record(GroupId(groupId), UUID.randomUUID(), Instant.now(), Duration.ofMinutes(10))
+        val failure = StartFailure(T0, "server exited with 137 (OOMKilled)")
+        failures.record(GroupId(groupId), UUID.randomUUID(), failure, Duration.ofMinutes(10))
         failures.pause(GroupId(groupId))
+        lastFailure() shouldBe mapOf("at" to T0.toString(), "reason" to failure.reason)
 
         oauth.call("POST", "$GROUPS/$groupId/crash-loop/resume", admin).statusCode() shouldBe NO_CONTENT
 
         failures.isPaused(GroupId(groupId)) shouldBe false
         failures.failures(GroupId(groupId)) shouldBe emptyList()
+        lastFailure() shouldBe null
     }
 
     @Test
@@ -298,6 +320,15 @@ class LiveDataTest(
         oauth.call("GET", SERVERS, viewer).statusCode() shouldBe OK
         oauth.call("POST", SERVERS, viewer, mapOf("groupId" to groupId)).statusCode() shouldBe FORBIDDEN
         oauth.call("POST", COMMANDS, viewer, command("ALL", null, "stop")).statusCode() shouldBe FORBIDDEN
+    }
+
+    private fun known(query: String) = oauth.json(oauth.call("GET", "$PLAYERS/known?$query", admin))
+
+    private fun uuids(page: Map<*, *>) = (page["items"] as List<*>).map { (it as Map<*, *>)["uuid"] }
+
+    private fun lastFailure(): Any? {
+        val groups = oauth.json(oauth.call("GET", "/api/v1/overview", admin))["groups"] as List<*>
+        return groups.map { it as Map<*, *> }.single { it["id"] == groupId }["lastFailure"]
     }
 
     private fun online(

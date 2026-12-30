@@ -5,39 +5,45 @@ import {
   usePermissionGroupList,
 } from "@ogcloud/api-client/react";
 import { PermissionGroupCreateBody } from "@ogcloud/api-client/zod";
-import {
-  Badge,
-  Button,
-  Card,
-  cn,
-  columnsFor,
-  DataTable,
-  EmptyState,
-  PageHeader,
-} from "@ogcloud/ui";
+import { Button, cn, columnsFor, PageHeader } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpRight, Plus, Shield, Star } from "lucide-react";
+import { Plus, Shield } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { monoColumn, RECORD_LINK } from "../../columns.tsx";
-import { loadFailure } from "../../errors.ts";
+import { monoColumn } from "../../columns.tsx";
+import { DetailRow, Mono } from "../../details.tsx";
+import { useFormat } from "../../format.ts";
+import { RECORD_LINK } from "../../links.tsx";
+import { ListPage } from "../../list-page.tsx";
 import { NameIdDialog } from "../../name-id-dialog.tsx";
+import { inFull } from "../../paged.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderPermissionGroup } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
-import { PermissionGroupDrawer } from "./permission-group-drawer.tsx";
-import { RankChip } from "./rank-look.tsx";
+import { RecordList } from "../../record-list.tsx";
+import {
+  DefaultBadge,
+  RankChip,
+  useDeletePermissionGroup,
+} from "./rank-look.tsx";
+import { byWeight } from "./ranks.ts";
 
 const columns = columnsFor<PermissionGroupView>();
 
-/** Every permission group, heaviest first, with how its players look in game. */
+/** Every rank, heaviest first, with how its players look in game. */
 export function PermissionGroupsPage() {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
-  const [opened, setOpened] = useState<PermissionGroupView | null>(null);
+  const format = useFormat();
+  const openGroup = (id: string) =>
+    void navigate({
+      to: "/permissions/$permissionGroupId",
+      params: { permissionGroupId: id },
+    });
   const canWrite = useCan("permissions:write");
   const groups = usePermissionGroupList();
+  const remove = useDeletePermissionGroup();
   const queries = useQueryClient();
   const [creating, setCreating] = useState(false);
   const create = usePermissionGroupCreate({
@@ -46,15 +52,13 @@ export function PermissionGroupsPage() {
         invalidatePaths(queries, [getPermissionGroupListQueryKey()[0]]),
     },
   });
-  const rows = [...(groups.data?.data ?? [])].sort(
-    (a, b) => b.settings.weight - a.settings.weight,
-  );
+  const rows = (groups.data?.data ?? []).toSorted(byWeight);
 
   const groupColumns = useMemo(
     () =>
       columns.columns([
         columns.accessor("settings.name", {
-          header: () => t("permissions.columns.name"),
+          header: () => t("fields.rank"),
           meta: { text: "short" },
           cell: (cell) => (
             <span className="flex items-center gap-2">
@@ -66,19 +70,12 @@ export function PermissionGroupsPage() {
                 {cell.getValue()}
               </Link>
               {cell.row.original.settings.defaultGroup ? (
-                <Badge tone="highlight" icon={Star}>
-                  {t("permissions.default")}
-                </Badge>
+                <DefaultBadge />
               ) : null}
             </span>
           ),
         }),
-        monoColumn(
-          columns,
-          "id",
-          t("permissions.columns.id"),
-          (group) => group.id,
-        ),
+        monoColumn(columns, "id", t("fields.id"), (group) => group.id),
         columns.display({
           id: "look",
           header: () => t("permissions.columns.look"),
@@ -87,101 +84,95 @@ export function PermissionGroupsPage() {
           ),
         }),
         columns.accessor("settings.weight", {
-          header: () => t("permissions.columns.weight"),
+          header: () => t("fields.weight"),
           meta: { numeric: true },
+          cell: (cell) => format.number(cell.getValue()),
         }),
         columns.accessor(
           (group) => Object.keys(group.settings.permissions).length,
           {
             id: "nodes",
-            header: () => t("permissions.columns.nodes"),
+            header: () => t("fields.permissions"),
             meta: { numeric: true },
           },
         ),
       ]),
-    [t],
+    [t, format],
   );
 
+  const createButton = canWrite ? (
+    <Button kind="primary" icon={Plus} onClick={() => setCreating(true)}>
+      {t("permissions.create.title")}
+    </Button>
+  ) : undefined;
+
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t("nav.permissions")}
-        actions={
-          canWrite ? (
-            <Button
-              kind="primary"
-              icon={Plus}
-              onClick={() => setCreating(true)}
-            >
-              {t("permissions.create.title")}
-            </Button>
-          ) : undefined
-        }
+    <ListPage>
+      <PageHeader title={t("nav.permissions")} actions={createButton} />
+      <RecordList
+        label={t("nav.permissions")}
+        list={inFull(groups, rows)}
+        columns={groupColumns}
+        getRowId={({ id }) => id}
+        placeholder={placeholderPermissionGroup}
+        empty={{
+          icon: Shield,
+          title: t("permissions.empty"),
+          description: t("permissions.emptyDescription"),
+          action: createButton,
+        }}
+        page={({ id }) => ({
+          to: "/permissions/$permissionGroupId",
+          params: { permissionGroupId: id },
+        })}
+        remove={canWrite ? remove : undefined}
+        mayRemove={({ settings }) => !settings.defaultGroup}
+        drawer={({ id, settings }) => ({
+          title: settings.name,
+          badges: settings.defaultGroup ? <DefaultBadge /> : null,
+          facts: (
+            <>
+              <DetailRow label={t("fields.id")}>
+                <Mono>{id}</Mono>
+              </DetailRow>
+              <DetailRow label={t("permissions.columns.look")}>
+                <RankChip display={settings.display} />
+              </DetailRow>
+              <DetailRow label={t("fields.weight")}>
+                {format.number(settings.weight)}
+              </DetailRow>
+              <DetailRow label={t("fields.permissions")}>
+                {Object.keys(settings.permissions).length}
+              </DetailRow>
+            </>
+          ),
+        })}
       />
-      <Card flush>
-        <DataTable
-          label={t("nav.permissions")}
-          data={rows}
-          failure={loadFailure(groups, t)}
-          columns={groupColumns}
-          getRowId={(group) => group.id}
-          placeholder={placeholderPermissionGroup}
-          actions={(group) => ({
-            menu: [
-              [
-                {
-                  label: t("permissions.open"),
-                  icon: ArrowUpRight,
-                  onSelect: () =>
-                    navigate({
-                      to: "/permissions/$permissionGroupId",
-                      params: { permissionGroupId: group.id },
-                    }),
-                },
-              ],
-            ],
-          })}
-          onRowOpen={setOpened}
-          loading={groups.isPending}
-          empty={
-            <EmptyState
-              icon={Shield}
-              title={t("permissions.empty")}
-              description={t("permissions.emptyDescription")}
-            />
-          }
-        />
-      </Card>
-      <PermissionGroupDrawer group={opened} onClose={() => setOpened(null)} />
       <NameIdDialog
         open={creating}
         onOpenChange={setCreating}
         title={t("permissions.create.title")}
         description={t("permissions.create.description")}
         submitLabel={t("permissions.create.submit")}
-        name={{ label: t("permissions.form.name"), placeholder: "VIP" }}
+        name={{ label: t("fields.name"), placeholder: "VIP" }}
         id={{
-          label: t("permissions.form.id"),
+          label: t("fields.id"),
           hint: t("permissions.form.idHint"),
           placeholder: "vip",
           schema: PermissionGroupCreateBody.shape.id,
+          taken: (groups.data?.data ?? []).map(({ id }) => id),
         }}
         create={(id, name) =>
           create.mutateAsync({ data: { id, settings: blankGroup(name) } })
         }
-        done={(name) => t("permissions.create.done", { name })}
-        onCreated={(id) =>
-          void navigate({
-            to: "/permissions/$permissionGroupId",
-            params: { permissionGroupId: id },
-          })
-        }
+        done={(name) => t("editing.created", { name })}
+        onCreated={openGroup}
       />
-    </div>
+    </ListPage>
   );
 }
 
-/** A new permission group starts plain: no permissions, the player's name as it is. */
+/** A new rank starts plain: no permissions, the player's name as it is. */
 const blankGroup = (name: string) => ({
   name,
   weight: 0,

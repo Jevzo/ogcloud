@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { CALLBACK_PATH, SETUP_PATH } from "./auth.ts";
 import { filtersIn } from "./list-filters.ts";
-import { AccountPage } from "./pages/account/account-page.tsx";
+import { AccountPage, accountSearch } from "./pages/account/account-page.tsx";
 import {
   ActivityPage,
   activitySearch,
@@ -34,7 +34,6 @@ import {
 import { TemplateCreatePage } from "./pages/moderation/template-create-page.tsx";
 import { TemplatePage } from "./pages/moderation/template-page.tsx";
 import { NetworkPage } from "./pages/network/network-page.tsx";
-import { NotFound } from "./pages/not-found.tsx";
 import { NpcCreatePage } from "./pages/npcs/npc-create-page.tsx";
 import { NpcPage } from "./pages/npcs/npc-page.tsx";
 import { NpcsPage } from "./pages/npcs/npcs-page.tsx";
@@ -52,13 +51,11 @@ import { SERVER_FILTERS, ServersPage } from "./pages/servers/servers-page.tsx";
 import { SetupPage, WELCOME_PATH } from "./pages/setup/setup-page.tsx";
 import { WelcomePage } from "./pages/setup/welcome-page.tsx";
 import { UserPage } from "./pages/users/user-page.tsx";
-import { UsersPage } from "./pages/users/users-page.tsx";
+import { USER_FILTERS, UsersPage } from "./pages/users/users-page.tsx";
 import { AppShell } from "./shell/app-shell.tsx";
+import { Broken, NotFound } from "./shell/no-page.tsx";
 
-const root = createRootRoute({
-  component: Outlet,
-  notFoundComponent: NotFound,
-});
+const root = createRootRoute({ component: Outlet });
 
 const callback = createRoute({
   getParentRoute: () => root,
@@ -211,6 +208,7 @@ const rule = createRoute({
 const users = createRoute({
   getParentRoute: () => app,
   path: "/users",
+  validateSearch: (search) => filtersIn(USER_FILTERS, search),
   component: UsersPage,
 });
 const user = createRoute({
@@ -246,7 +244,14 @@ const privacy = createRoute({
 const account = createRoute({
   getParentRoute: () => app,
   path: "/account",
+  validateSearch: accountSearch,
   component: AccountPage,
+});
+// Every other address, so whoever is signed in keeps the sidebar.
+const unknown = createRoute({
+  getParentRoute: () => app,
+  path: "$",
+  component: NotFound,
 });
 
 const setup = createRoute({
@@ -298,12 +303,13 @@ const routeTree = root.addChildren([
     client,
     privacy,
     account,
+    unknown,
   ]),
 ]);
 
 export const router = createRouter({
   routeTree,
-  defaultNotFoundComponent: NotFound,
+  defaultErrorComponent: Broken,
 });
 
 declare module "@tanstack/react-router" {

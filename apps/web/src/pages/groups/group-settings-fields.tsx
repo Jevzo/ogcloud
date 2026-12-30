@@ -15,6 +15,8 @@ const PERCENT = 100;
 interface GroupSettingsFieldsProps {
   type: GroupViewType;
   profiles: readonly RuntimeProfileView[];
+  /** The saved group's runtime, by its name also for a role that may not list them. */
+  runs?: { id: string; name: string };
   /** What the chosen runtime calls for, below its card, such as a new group's modpack. */
   afterRuntime?: ReactNode;
 }
@@ -27,11 +29,20 @@ export const GroupSettingsFields = withFieldGroup({
     group,
     type,
     profiles,
+    runs,
     afterRuntime,
   }) {
     const { t } = useTranslation("web");
     const role = type === "PROXY" ? "PROXY" : "BACKEND";
-    const offered = profiles.filter((profile) => profile.role === role);
+    const offered = profiles
+      .filter((profile) => profile.role === role)
+      .map((profile) => ({
+        value: profile.id,
+        label: profile.name,
+        hint: t("groups.form.profileJava", { java: profile.javaVersion }),
+      }));
+    const listed =
+      runs === undefined || offered.some(({ value }) => value === runs.id);
     // The catalog's minimum limit for the chosen profile (D-0177, D-0271); the API refuses less.
     const memoryLimitHint = (profile: RuntimeProfileView | undefined) => {
       const minimum = profile?.minimumMemoryBytes;
@@ -56,16 +67,14 @@ export const GroupSettingsFields = withFieldGroup({
           >
             {(field) => (
               <field.SelectField
-                label={t("groups.form.profile")}
+                label={t("fields.runtime")}
                 hint={t("groups.form.profileHint")}
                 placeholder={t("groups.form.pickProfile")}
-                options={offered.map((profile) => ({
-                  value: profile.id,
-                  label: profile.name,
-                  hint: t("groups.form.profileJava", {
-                    java: profile.javaVersion,
-                  }),
-                }))}
+                options={
+                  listed
+                    ? offered
+                    : [{ value: runs.id, label: runs.name }, ...offered]
+                }
               />
             )}
           </group.AppField>

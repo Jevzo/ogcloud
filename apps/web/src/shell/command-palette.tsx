@@ -1,6 +1,6 @@
 import type { SearchResult } from "@ogcloud/api-client";
 import { useSearchFind } from "@ogcloud/api-client/react";
-import { useReturnFocus } from "@ogcloud/ui";
+import { overlayLook, useReturnFocus } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Layers, Search, Server, UserRound } from "lucide-react";
@@ -9,17 +9,16 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TYPING_PAUSE_MS, useDebounced } from "../debounce.ts";
 import { messageOf } from "../errors.ts";
-import { ALL_NAV, allowed, type NavItem } from "../navigation.ts";
-import { focusPage } from "./page-focus.ts";
+import { ALL_NAV, allowed, type NavItem, type NavPath } from "../navigation.ts";
 import { readRecent, remember, type Target, targetKey } from "./recent.ts";
 
 const SEARCH_FROM_CHARACTERS = 2;
 
-// What each kind of search result needs before ⌘K offers it (D-0092).
-const READ_PERMISSION: Record<Exclude<Target["kind"], "page">, string> = {
-  group: "groups:read",
-  server: "servers:read",
-  player: "players:read",
+// Where each kind of search result is listed; whoever may open the list may open what is on it.
+const LISTED_AT: Record<Exclude<Target["kind"], "page">, NavPath> = {
+  group: "/groups",
+  server: "/servers",
+  player: "/players",
 };
 
 interface CommandPaletteProps {
@@ -51,10 +50,10 @@ export function CommandPalette({
     { query: { enabled: open && searchable } },
   );
   const navItems = allowed(ALL_NAV, permissions);
-  const may = (target: Target) =>
-    target.kind === "page"
-      ? navItems.some((item) => item.path === target.path)
-      : permissions.includes(READ_PERMISSION[target.kind]);
+  const may = (target: Target) => {
+    const page = target.kind === "page" ? target.path : LISTED_AT[target.kind];
+    return navItems.some((item) => item.path === page);
+  };
   // Five entries at most, so reading them on each render while open costs nothing.
   const recent = open && typed === "" ? readRecent() : [];
   const pages = navItems
@@ -108,17 +107,12 @@ export function CommandPalette({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
+        <Dialog.Overlay className={overlayLook} />
         <Dialog.Content
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {
-            if (!picked.current) {
-              returnFocus(event);
-              return;
-            }
+            returnFocus(event, picked.current);
             picked.current = false;
-            event.preventDefault();
-            focusPage();
           }}
           className="fixed top-[12vh] left-1/2 z-50 w-palette max-w-[calc(100vw-(--spacing(8)))] -translate-x-1/2 glass overflow-hidden rounded-popover border border-border shadow-overlay data-[state=closed]:animate-palette-out data-[state=open]:animate-palette-in"
         >

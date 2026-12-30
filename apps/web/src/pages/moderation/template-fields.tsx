@@ -1,6 +1,6 @@
 import type { PunishmentTemplateSettings } from "@ogcloud/api-client";
 import { useModerationSettingGet } from "@ogcloud/api-client/react";
-import { Card, Field, Segmented, Switch } from "@ogcloud/ui";
+import { Card, Switch } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -43,33 +43,27 @@ export const TemplateFields = withFieldGroup({
             <group.AppField name="name" validators={filledIn(t)}>
               {(field) => (
                 <field.TextField
-                  label={t("moderation.templates.name")}
+                  label={t("fields.reason")}
                   hint={t("moderation.templates.nameHint")}
                 />
               )}
             </group.AppField>
             <group.AppField name="kind">
               {(field) => (
-                <Field label={t("punishments.columns.kind")}>
-                  {(control) => (
-                    <Segmented
-                      {...control}
-                      label={t("punishments.columns.kind")}
-                      options={PUNISHMENT_KINDS.map((value) => ({
-                        value,
-                        label: t(`punishments.kind.${value}`),
-                      }))}
-                      value={field.state.value}
-                      onValueChange={change}
-                    />
-                  )}
-                </Field>
+                <field.SegmentedField
+                  label={t("fields.type")}
+                  options={PUNISHMENT_KINDS.map((value) => ({
+                    value,
+                    label: t(`punishments.kind.${value}`),
+                  }))}
+                  onChange={change}
+                />
               )}
             </group.AppField>
           </div>
         </Card>
         {kind === "KICK" ? null : (
-          <Card title={t("moderation.templates.steps")}>
+          <Card title={t("fields.length")}>
             <div className="flex flex-col gap-3">
               <p className="text-small text-text-3">
                 {t("moderation.templates.stepsHint")}

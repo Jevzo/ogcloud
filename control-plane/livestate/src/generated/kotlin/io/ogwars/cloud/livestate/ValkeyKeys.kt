@@ -43,6 +43,8 @@ object ValkeyKeys {
     fun crashLoop(groupId: GroupId) = "crashloop:${groupId}"
     /** Latched pause; no ttl, only an admin resume clears it. */
     fun crashLoopPaused(groupId: GroupId) = "crashloop:paused:${groupId}"
+    /** When and why a server last failed to start; no ttl, the next start that works, a resume or the group's purge clears it (D-0377). */
+    fun crashLoopLast(groupId: GroupId) = "crashloop:last:${groupId}"
     /** The STATIC server that ended without saving its files; no ttl, the group's next push or its purge clears it (D-0320). */
     fun unsavedWorld(groupId: GroupId) = "unsaved-world:${groupId}"
     /** Something wrong with the platform itself, since when and in detail; it expires unless it is reported again (D-0336). */

@@ -1,7 +1,16 @@
 import { cva } from "class-variance-authority";
 import { LoaderCircle, type LucideIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import {
+  type ComponentProps,
+  type FocusEvent,
+  type MouseEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { cn } from "../lib/cn.ts";
+import { usePending } from "../lib/pending.ts";
+import { focusPage } from "../lib/return-focus.ts";
 import { Tooltip } from "./tooltip.tsx";
 
 export type ButtonKind = "primary" | "secondary" | "ghost" | "danger";
@@ -42,15 +51,18 @@ const button = cva(
   },
 );
 
-interface CommonProps extends Omit<ComponentProps<"button">, "children"> {
+interface CommonProps
+  extends Omit<ComponentProps<"button">, "children" | "onClick"> {
   size?: ButtonSize;
+  /** One that answers a promise keeps the button busy until it settles. */
+  onClick?: ((event: MouseEvent<HTMLButtonElement>) => unknown) | undefined;
   /** Shows a spinner in place of the icon and ignores further presses, but keeps the focus. */
   loading?: boolean;
 }
 
 export interface TextButtonProps extends CommonProps {
   kind?: ButtonKind;
-  icon?: LucideIcon;
+  icon?: LucideIcon | undefined;
   iconOnly?: false;
   children: ReactNode;
 }
@@ -65,19 +77,64 @@ interface IconButtonProps extends CommonProps {
 
 export type ButtonProps = TextButtonProps | IconButtonProps;
 
+/**
+ * Gives the focus to the page once a pressed button is gone with what it did, such as "Take case", instead of nowhere.
+ * Layers look after their own.
+ */
+function useKeptFocus(): (event: MouseEvent<HTMLButtonElement>) => void {
+  const pressed = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(
+    () => () => {
+      const button = pressed.current;
+      if (
+        button === null ||
+        button !== document.activeElement ||
+        button.closest("[role=dialog], [role=menu]") !== null
+      )
+        return;
+      // Asked again once it is gone: whatever took its place may have taken the focus as well.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) focusPage();
+      });
+    },
+    [],
+  );
+  return (event) => {
+    pressed.current = event.currentTarget;
+  };
+}
+
 /** The one button: four kinds, three sizes, with a label, an icon and a label, or an icon alone. */
 export function Button(props: ButtonProps) {
   const {
     kind,
     size = "md",
-    loading = false,
+    loading: told = false,
     icon: Icon,
     iconOnly = false,
     className,
     children,
     onClick,
+    onFocus,
     ...rest
   } = props;
+  const { busy, run } = usePending();
+  const remember = useKeptFocus();
+  const loading = told || busy;
+  const press = (event: MouseEvent<HTMLButtonElement>) => {
+    if (loading) {
+      event.preventDefault();
+      return;
+    }
+    remember(event);
+    run(() => onClick?.(event));
+  };
+  const focus = (event: FocusEvent<HTMLButtonElement>) => {
+    onFocus?.(event);
+    // The tooltip opens for the keyboard, not for a focus that comes back from a layer somebody closed by a click.
+    if (iconOnly && !event.currentTarget.matches(":focus-visible"))
+      event.preventDefault();
+  };
   const glyph = loading ? (
     <LoaderCircle
       aria-hidden="true"
@@ -91,7 +148,8 @@ export function Button(props: ButtonProps) {
     <button
       type="button"
       {...rest}
-      onClick={loading ? (event) => event.preventDefault() : onClick}
+      onClick={press}
+      onFocus={focus}
       aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
       aria-label={iconOnly ? (children as string) : rest["aria-label"]}

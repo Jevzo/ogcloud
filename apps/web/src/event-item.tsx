@@ -1,11 +1,20 @@
-import { Card, cn, Loading, type TableFailure } from "@ogcloud/ui";
+import {
+  Card,
+  cn,
+  Loading,
+  linkLook,
+  type TableFailure,
+  type Tone,
+} from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { History, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "./ago.tsx";
+import { IconDisc } from "./icon-disc.tsx";
 import { LoadFailed } from "./load-failed.tsx";
 import type { ActivitySection } from "./navigation.ts";
+import type { activitySearch } from "./pages/activity/activity-page.tsx";
 import { useCanOpen } from "./permissions.ts";
 import { placeholderAudit, placeholderRows } from "./placeholders.ts";
 
@@ -13,34 +22,25 @@ const LOADING_ITEMS = 3;
 
 /** What happened, in a short list of recent events: its icon on a tint, what and why, and when. */
 export function EventItem({
-  icon: Icon,
-  tint,
+  icon,
+  tone,
   title,
   detail,
   at,
   onOpen,
 }: {
   icon: LucideIcon;
-  /** The icon's background and colour, such as `bg-success-soft text-success`. */
-  tint: string;
-  title: string;
-  detail: string;
+  tone?: Tone;
+  /** What happened, or the link to whatever it is about. */
+  title: ReactNode;
+  detail: ReactNode;
   at: string;
   /** Shows the event in full; its title becomes the button. */
   onOpen?: () => void;
 }) {
   return (
     <li className="flex items-start gap-3 py-1.5">
-      <span
-        aria-hidden="true"
-        data-skeleton=""
-        className={cn(
-          "grid size-7 shrink-0 place-items-center rounded-full",
-          tint,
-        )}
-      >
-        <Icon size={14} strokeWidth={2} />
-      </span>
+      <IconDisc icon={icon} size="sm" {...(tone && { tone })} />
       <span className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
         {onOpen === undefined ? (
           <span data-skeleton="">{title}</span>
@@ -64,15 +64,24 @@ export function EventItem({
   );
 }
 
-export const ALL_LINK =
-  "inline-flex min-h-6 items-center font-label text-accent text-small hover:underline";
+/** How the way to all of something looks in its card's head. */
+export const ALL_LINK = cn(linkLook, "text-small");
 
-/** The way from a card of recent events to the Activity tab that lists them all, for those who may open it. */
-export function ActivityLink({ section }: { section: ActivitySection }) {
+/**
+ * The way from a card of recent events to the Activity tab that lists them all, for those who may open it; `narrowed`
+ * holds the filters the card itself read with.
+ */
+export function ActivityLink({
+  section,
+  narrowed = {},
+}: {
+  section: ActivitySection;
+  narrowed?: Omit<ReturnType<typeof activitySearch>, "section">;
+}) {
   const { t } = useTranslation("web");
   return useCanOpen("/activity") ? (
-    <Link to="/activity" search={{ section }} className={ALL_LINK}>
-      {t("overview.scaling.all")}
+    <Link to="/activity" search={{ ...narrowed, section }} className={ALL_LINK}>
+      {t("activity.open")}
     </Link>
   ) : null;
 }
@@ -107,7 +116,6 @@ export function EventsCard({
               <EventItem
                 key={entry.id}
                 icon={History}
-                tint="bg-surface-3 text-text-2"
                 title={title}
                 detail={empty}
                 at={entry.occurredAt}

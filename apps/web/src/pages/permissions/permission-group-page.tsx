@@ -5,33 +5,36 @@ import type {
 import {
   getPermissionGroupGetQueryKey,
   getPermissionGroupListQueryKey,
-  usePermissionGroupDelete,
   usePermissionGroupGet,
   usePermissionGroupUpdate,
 } from "@ogcloud/api-client/react";
 import { PermissionGroupUpdateBody } from "@ogcloud/api-client/zod";
-import { Badge, Card, PageHeader, Value } from "@ogcloud/ui";
+import { Card } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
-import { Shield, Star } from "lucide-react";
+import { Shield } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useDeleteAction } from "../../delete-action.tsx";
+import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { EditorForm, EditorPage, useRecordForm } from "../../editing.tsx";
+import { RecordEditor, useRecordForm } from "../../editing.tsx";
 import { settingsSchema } from "../../form.tsx";
-import { LookCard } from "../../look-card.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
+import { IdentityCard } from "../../identity-card.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPermissionGroup } from "../../placeholders.ts";
 import { useTextValidator } from "../../texts.ts";
+import { HoldersCard } from "./holders.tsx";
 import { invalidNode, PermissionsEditor } from "./permissions-editor.tsx";
-import { RankLook } from "./rank-look.tsx";
+import {
+  DefaultBadge,
+  RankLookCard,
+  useDeletePermissionGroup,
+} from "./rank-look.tsx";
 
 const SettingsForm = settingsSchema<PermissionGroupSettings>(
   PermissionGroupUpdateBody,
 );
 
-/** One permission group's page: its look and nodes edited in place, previewed as the game shows them. */
+/** A rank's page: its look and permissions edited in place, previewed as the game shows them, and who has it. */
 export function PermissionGroupPage() {
   const { permissionGroupId } = useParams({
     from: "/app/permissions/$permissionGroupId",
@@ -56,17 +59,7 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
   const { t } = useTranslation("web");
   const canWrite = useCan("permissions:write");
   const update = usePermissionGroupUpdate();
-  const remove = usePermissionGroupDelete();
-  const deletion = useDeleteAction({
-    label: t("permissions.detail.delete"),
-    title: t("permissions.detail.deleteTitle", { name: view.settings.name }),
-    description: t("permissions.detail.deleteDescription"),
-    typedName: view.id,
-    done: t("permissions.detail.deleted", { name: view.settings.name }),
-    remove: () => remove.mutateAsync({ id: view.id }),
-    list: "/permissions",
-    listPath: getPermissionGroupListQueryKey()[0],
-  });
+  const remove = useDeletePermissionGroup(useLeaveDeleted("/permissions"));
   const validators = {
     chatPrefix: useTextValidator("CHAT_PREFIX"),
     chatSuffix: useTextValidator("CHAT_SUFFIX"),
@@ -74,7 +67,7 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
     tabPrefix: useTextValidator("TAB_PREFIX"),
   };
 
-  const { form, changes, saving } = useRecordForm({
+  const { form, ...edits } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (data, { id }) => update.mutateAsync({ id, data }),
@@ -87,132 +80,121 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
   );
 
   return (
-    <EditorPage>
-      <PageHeader
-        title={<Value>{view.settings.name}</Value>}
-        badges={
-          view.settings.defaultGroup ? (
-            <Badge tone="highlight" icon={Star}>
-              {t("permissions.default")}
-            </Badge>
-          ) : null
-        }
-        actions={
-          canWrite && !view.settings.defaultGroup ? (
-            <MoreMenu groups={[[deletion.item]]} />
-          ) : undefined
-        }
-      />
-      <EditorForm
-        form={form}
-        canWrite={canWrite}
-        changes={changes}
-        saving={saving}
-        aside={
-          <LookCard>
-            <RankLook display={display} />
-          </LookCard>
-        }
-      >
-        <Card title={t("permissions.form.basics")}>
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-[minmax(0,1fr)_var(--container-number-field)] gap-4">
-              <form.AppField name="settings.name">
-                {(field) => (
-                  <field.TextField label={t("permissions.form.name")} />
-                )}
-              </form.AppField>
-              <form.AppField name="settings.weight">
-                {(field) => (
-                  <field.NumberField
-                    label={t("permissions.form.weight")}
-                    hint={t("permissions.form.weightHint")}
-                  />
-                )}
-              </form.AppField>
-            </div>
-            <form.AppField name="settings.defaultGroup">
+    <RecordEditor
+      title={view.settings.name}
+      badges={view.settings.defaultGroup ? <DefaultBadge /> : null}
+      record={view}
+      remove={view.settings.defaultGroup ? undefined : remove}
+      {...edits}
+      form={form}
+      canWrite={canWrite}
+      aside={
+        <>
+          <RankLookCard display={display} />
+          <HoldersCard rank={view.id} />
+          <IdentityCard
+            label={t("fields.id")}
+            id={view.id}
+            hint={t("permissions.detail.idHint")}
+          />
+        </>
+      }
+    >
+      <Card title={t("permissions.form.basics")}>
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_var(--container-number-field)] gap-4">
+            <form.AppField name="settings.name">
+              {(field) => <field.TextField label={t("fields.name")} />}
+            </form.AppField>
+            <form.AppField name="settings.weight">
               {(field) => (
-                <field.SwitchField
-                  label={t("permissions.form.default")}
-                  description={t("permissions.form.defaultHint")}
-                  disabled={view.settings.defaultGroup}
+                <field.NumberField
+                  label={t("fields.weight")}
+                  hint={t("permissions.form.weightHint")}
                 />
               )}
             </form.AppField>
           </div>
-        </Card>
-        <Card title={t("permissions.form.look")}>
-          <div className="flex flex-col gap-3">
-            <form.AppField
-              name="settings.display.chatPrefix"
-              validators={validators.chatPrefix}
-            >
-              {(field) => (
-                <field.TagTextFormField
-                  field="CHAT_PREFIX"
-                  label={t("permissions.form.chatPrefix")}
-                />
-              )}
-            </form.AppField>
-            <form.AppField
-              name="settings.display.nameFormat"
-              validators={validators.nameFormat}
-            >
-              {(field) => (
-                <field.TagTextFormField
-                  field="NAME_FORMAT"
-                  label={t("permissions.form.nameFormat")}
-                  hint={t("permissions.form.nameFormatHint")}
-                />
-              )}
-            </form.AppField>
-            <form.AppField
-              name="settings.display.chatSuffix"
-              validators={validators.chatSuffix}
-            >
-              {(field) => (
-                <field.TagTextFormField
-                  field="CHAT_SUFFIX"
-                  label={t("permissions.form.chatSuffix")}
-                />
-              )}
-            </form.AppField>
-            <form.AppField
-              name="settings.display.tabPrefix"
-              validators={validators.tabPrefix}
-            >
-              {(field) => (
-                <field.TagTextFormField
-                  field="TAB_PREFIX"
-                  label={t("permissions.form.tabPrefix")}
-                  hint={t("permissions.form.tabPrefixHint")}
-                />
-              )}
-            </form.AppField>
-          </div>
-        </Card>
-        <Card title={t("permissions.form.nodes")}>
-          <form.Field
-            name="settings.permissions"
-            validators={{
-              onChange: ({ value }) => {
-                const node = invalidNode(value);
-                return node && t("permissions.nodes.invalid", { node });
-              },
-            }}
-          >
+          <form.AppField name="settings.defaultGroup">
             {(field) => (
-              <PermissionsEditor
-                value={field.state.value}
-                onChange={field.handleChange}
-                disabled={!canWrite}
+              <field.SwitchField
+                label={t("permissions.form.default")}
+                description={t("permissions.form.defaultHint")}
+                disabled={view.settings.defaultGroup}
               />
             )}
-          </form.Field>
-        </Card>
-      </EditorForm>
-      {deletion.dialog}
-    </EditorPage>
+          </form.AppField>
+        </div>
+      </Card>
+      <Card title={t("permissions.form.look")}>
+        <div className="flex flex-col gap-3">
+          <form.AppField
+            name="settings.display.chatPrefix"
+            validators={validators.chatPrefix}
+          >
+            {(field) => (
+              <field.TagTextFormField
+                field="CHAT_PREFIX"
+                label={t("permissions.form.chatPrefix")}
+              />
+            )}
+          </form.AppField>
+          <form.AppField
+            name="settings.display.nameFormat"
+            validators={validators.nameFormat}
+          >
+            {(field) => (
+              <field.TagTextFormField
+                field="NAME_FORMAT"
+                label={t("permissions.form.nameFormat")}
+                hint={t("permissions.form.nameFormatHint")}
+              />
+            )}
+          </form.AppField>
+          <form.AppField
+            name="settings.display.chatSuffix"
+            validators={validators.chatSuffix}
+          >
+            {(field) => (
+              <field.TagTextFormField
+                field="CHAT_SUFFIX"
+                label={t("permissions.form.chatSuffix")}
+              />
+            )}
+          </form.AppField>
+          <form.AppField
+            name="settings.display.tabPrefix"
+            validators={validators.tabPrefix}
+          >
+            {(field) => (
+              <field.TagTextFormField
+                field="TAB_PREFIX"
+                label={t("permissions.form.tabPrefix")}
+                hint={t("permissions.form.tabPrefixHint")}
+              />
+            )}
+          </form.AppField>
+        </div>
+      </Card>
+      <Card title={t("permissions.form.nodes")}>
+        <form.Field
+          name="settings.permissions"
+          validators={{
+            onChange: ({ value }) => {
+              const node = invalidNode(value);
+              return node && t("permissions.nodes.invalid", { node });
+            },
+          }}
+        >
+          {(field) => (
+            <PermissionsEditor
+              value={field.state.value}
+              onChange={field.handleChange}
+              disabled={!canWrite}
+            />
+          )}
+        </form.Field>
+      </Card>
+    </RecordEditor>
   );
 }

@@ -446,13 +446,10 @@ function Fields() {
               />
             )}
           </Field>
-          <div className="flex flex-col gap-1.5">
-            <span className="font-label">Server id</span>
-            <CopyField
-              value="8f2c1e0a9b3d4c5e6f7a8b9c0d1e2f3a"
-              label="server id"
-            />
-          </div>
+          <CopyField
+            value="8f2c1e0a9b3d4c5e6f7a8b9c0d1e2f3a"
+            label="Server id"
+          />
         </div>
       </Card>
       <Card>
@@ -553,42 +550,30 @@ function Table() {
         getRowId={(row) => row.id}
         placeholder={PLACEHOLDER_SERVER}
         empty={null}
-        actions={(row) => ({
-          inline: [
+        actions={(row) => [
+          [
             {
-              label: `Stop ${row.id}`,
+              label: "Stop",
               icon: Square,
-              onPress: () => toast({ message: `Stopping ${row.id}` }),
+              inline: true,
+              onSelect: () => toast({ message: `Stopping ${row.id}` }),
             },
             {
-              label: `Push the template of ${row.id}`,
+              label: "Push template",
               icon: Upload,
-              onPress: () => toast({ message: `Pushing ${row.id}` }),
+              inline: true,
+              onSelect: () => toast({ message: `Pushing ${row.id}` }),
             },
           ],
-          menu: [
-            [
-              {
-                label: "Stop",
-                icon: Square,
-                onSelect: () => toast({ message: `Stopping ${row.id}` }),
-              },
-              {
-                label: "Push template",
-                icon: Upload,
-                onSelect: () => toast({ message: `Pushing ${row.id}` }),
-              },
-            ],
-            [
-              {
-                label: "Kill",
-                icon: Skull,
-                danger: true,
-                onSelect: () => setKill(row.id),
-              },
-            ],
+          [
+            {
+              label: "Kill",
+              icon: Skull,
+              danger: true,
+              onSelect: () => setKill(row.id),
+            },
           ],
-        })}
+        ]}
       />
       <ConfirmDialog
         open={kill !== null}

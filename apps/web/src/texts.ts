@@ -2,21 +2,41 @@ import type {
   TextErrorView,
   TextPreview,
   TextPreviewRequestField,
+  TextSpanView,
 } from "@ogcloud/api-client";
 import { useTextPreviewHook } from "@ogcloud/api-client/react";
 import {
   keepPreviousData,
   type QueryClient,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { TYPING_PAUSE_MS, useDebounced } from "./debounce.ts";
+import { isFirstTry } from "./queries.ts";
 
 // In-game texts are checked and drawn by the API, never parsed here (D-0202).
 
 const PREVIEW_KEY = "text-preview";
+
+/** Which clients a text is drawn for: 1.16 and newer, or older ones in the nearest colours (D-0204). */
+export type Client = "modern" | "legacy";
+
+const NO_SPANS: readonly TextSpanView[] = [];
+
+/** A previewed text as one kind of client draws it; nothing while it is unknown or invalid. */
+export function spansOf(
+  { data }: { data?: TextPreview | undefined },
+  client: Client = "modern",
+): readonly TextSpanView[] {
+  return data?.rendering?.[client] ?? NO_SPANS;
+}
+
+/** Whether nothing of a text is seen, such as one that is only spaces or colours. */
+export const isBlank = (spans: readonly TextSpanView[]): boolean =>
+  spans.every((span) => span.text.trim() === "");
 
 /** Checks and previews of one text share an answer. */
 const previewKey = (
@@ -72,6 +92,40 @@ export function useTextPreview(
     queryFn: () => preview(field, settled, values),
     placeholderData: keepPreviousData,
     staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** What several texts read, without their colours, by the text as it is written; one that is unknown is left out. */
+export function usePlainTexts(
+  field: TextPreviewRequestField,
+  texts: readonly string[],
+): { plain: Readonly<Record<string, string>>; pending: boolean } {
+  const preview = usePreview();
+  const each = [...new Set(texts)];
+  return useQueries({
+    queries: each.map((text) => ({
+      queryKey: previewKey(field, text),
+      queryFn: () => preview(field, text),
+      staleTime: Number.POSITIVE_INFINITY,
+    })),
+    // Compared by what it holds, so it stays the same object while nothing changed.
+    combine: (answers) => ({
+      plain: Object.fromEntries(
+        answers.flatMap(({ data }, index) =>
+          data?.rendering == null
+            ? []
+            : [
+                [
+                  each[index],
+                  spansOf({ data })
+                    .map((span) => span.text)
+                    .join(""),
+                ],
+              ],
+        ),
+      ),
+      pending: answers.some(isFirstTry),
+    }),
   });
 }
 

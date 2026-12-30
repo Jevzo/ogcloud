@@ -23,6 +23,7 @@ import type {
   ScalingLogView,
   ServerView,
   ServerVitalsView,
+  StartFailureView,
   TemplateVersionView,
   UserView,
 } from "@ogcloud/api-client";
@@ -87,11 +88,21 @@ export const me: MeView = {
   username: "mira",
   email: "mira@ogwars.example",
   roleId: "owner",
+  roleName: "Owner",
   permissions: ALL_PERMISSIONS,
   minecraftLinkMissing: false,
   linkedPlayerUuid: "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5b4c",
   linkedPlayerName: "mira",
   totpEnabled: true,
+};
+
+/** Whoever is signed in, as the API names who did something. */
+export const OWN_ACTOR = `user:${me.id}`;
+
+/** Why the paused group is paused. */
+export const lastFailure: StartFailureView = {
+  at: minutesAgo(17),
+  reason: "server exited with 137 (OOMKilled)",
 };
 
 export const overview: OverviewView = {
@@ -139,6 +150,7 @@ export const overview: OverviewView = {
       type: "DYNAMIC",
       maintenance: false,
       crashLoopPaused: true,
+      lastFailure,
       saveFailed: false,
       running: 0,
       pending: 0,
@@ -172,6 +184,11 @@ export const overview: OverviewView = {
   problems: [],
 };
 
+/** The same groups with none paused, for the picture in the README and on the website. */
+export const calmGroups = overview.groups.map(
+  ({ lastFailure: _, ...group }) => ({ ...group, crashLoopPaused: false }),
+);
+
 /** A network whose backups broke, for the Activity page's screenshots. */
 export const problems: ProblemView[] = [
   {
@@ -192,25 +209,38 @@ export const problems: ProblemView[] = [
   },
 ];
 
+/** The last six characters of a server's id, which its name ends in; `fleet` counts through [FLEETS]. */
+function serverTail(fleet: number, index: number): string {
+  return (0x3fa9c1 + fleet * 0x10f3 + index * 0x2b7d)
+    .toString(16)
+    .padStart(6, "0");
+}
+
+function serverId(fleet: number, index: number): string {
+  return `0195b1d2-7c4e-7a10-9f3e-2b8d4c${serverTail(fleet, index)}`;
+}
+
 function scaling(): ScalingLogView[] {
   const entries: [
-    number,
+    minutes: number,
     ScalingLogView["action"],
-    string,
+    group: string,
+    server: string,
     ScalingLogView["reason"],
   ][] = [
-    [2, "START", "bedwars", "LOAD"],
-    [9, "DRAIN", "lobby", "SCALE_DOWN"],
-    [14, "START", "lobby", "MIN_ONLINE"],
-    [38, "UNDRAIN", "proxy", "LOAD"],
-    [71, "STOP", "bedwars", "SCALE_DOWN"],
+    [2, "START", "bedwars", serverId(2, 1), "LOAD"],
+    [9, "DRAIN", "lobby", serverId(1, 5), "SCALE_DOWN"],
+    [14, "START", "lobby", serverId(1, 4), "MIN_ONLINE"],
+    [38, "UNDRAIN", "proxy", serverId(0, 1), "LOAD"],
+    // One that is long gone.
+    [71, "STOP", "bedwars", serverId(2, 40), "SCALE_DOWN"],
   ];
-  return entries.map(([minutes, action, groupId, reason], index) => ({
+  return entries.map(([minutes, action, groupId, serverId, reason], index) => ({
     id: `0195b1d2-7c4e-7a10-9f3e-00000000000${index}`,
     occurredAt: minutesAgo(minutes),
     groupId,
     action,
-    serverId: null,
+    serverId,
     reason,
   }));
 }
@@ -219,20 +249,46 @@ const DAY_MINUTES = 24 * 60;
 // Counted from the moment the fixtures pretend it is, so that it is early evening whenever somebody looks.
 const MINUTES_TO_PEAK = 110;
 
-/** A day of players a minute apart: quiet mornings, a peak in the evening, a little jitter. */
-export function loadHistory(): LoadHistoryView {
+/** The players and running servers of a group, or of the network. */
+export function loadOf(
+  { groups, playersOnline }: OverviewView,
+  groupId?: string | null,
+) {
+  const group = groups.find(({ id }) => id === groupId);
+  if (groupId)
+    return { players: group?.players ?? 0, running: group?.running ?? 0 };
+  return {
+    players: playersOnline,
+    running: groups.reduce((sum, { running }) => sum + running, 0),
+  };
+}
+
+/**
+ * A day of players a minute apart: quiet mornings, a peak in the evening, a little jitter. It ends as the network
+ * stands, and a group has its share of it.
+ */
+export function loadHistory(
+  groupId?: string | null,
+  network: OverviewView = overview,
+): LoadHistoryView {
+  const [own, whole] = [loadOf(network, groupId), loadOf(network)];
   const points = Array.from({ length: DAY_MINUTES + 1 }, (_, index) => {
     const minutes = DAY_MINUTES - index;
-    const at = new Date(MOCK_NOW - minutes * MINUTE_MS);
+    const at = new Date(MOCK_NOW - minutes * MINUTE_MS).toISOString();
+    if (minutes === 0) return { at, ...own };
     const evening = Math.cos(
       ((minutes + MINUTES_TO_PEAK) / DAY_MINUTES) * 2 * Math.PI,
     );
     const jitter = Math.sin(index * 0.37) * 18 + Math.sin(index * 0.051) * 35;
-    const players = Math.max(0, Math.round(760 + 640 * evening + jitter));
+    const players = Math.max(0, 760 + 640 * evening + jitter);
+    const running = Math.max(4, players / 56);
     return {
-      at: at.toISOString(),
-      players: minutes === 0 ? overview.playersOnline : players,
-      running: Math.max(4, Math.round(players / 56)),
+      at,
+      players: Math.round((players * own.players) / whole.players),
+      running: Math.max(
+        Math.min(own.running, 1),
+        Math.round((running * own.running) / whole.running),
+      ),
     };
   });
   return { points };
@@ -316,15 +372,12 @@ function vitalsOf(fleet: Fleet, index: number): ServerVitalsView {
 /** The 25 live servers the overview counts, with ids that look like the controller's UUIDv7s. */
 export const servers: readonly ServerView[] = FLEETS.flatMap((fleet, f) =>
   fleet.players.map((players, index) => {
-    const tail = (0x3fa9c1 + f * 0x10f3 + index * 0x2b7d)
-      .toString(16)
-      .padStart(6, "0");
-    const id = `0195b1d2-7c4e-7a10-9f3e-2b8d4c${tail}`;
+    const id = serverId(f, index);
     const state = fleet.states?.[index] ?? "RUNNING";
     const started = state === "STARTING" ? null : minutesAgo(30 + index * 47);
     return {
       id,
-      displayName: `${fleet.group}-${tail}`,
+      displayName: `${fleet.group}-${serverTail(f, index)}`,
       groupId: fleet.group,
       groupType: fleet.type,
       profileId: fleet.profile,
@@ -596,8 +649,8 @@ export const knownPlayers: PlayerView[] = [
         ? new Date(MOCK_NOW + (index + 3) * 86_400_000).toISOString()
         : null,
     firstSeenAt: minutesAgo(60 * 24 * (20 + index * 9)),
-    lastSeenAt: minutesAgo(index * 7),
-    session: null,
+    lastSeenAt: player.session.connectedAt,
+    session: player.session,
   })),
   ...AWAY.map(({ name, firstSeenDays, lastSeenMinutes }, index) => ({
     uuid: `5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5c${index.toString(16).padStart(2, "0")}`,
@@ -610,13 +663,12 @@ export const knownPlayers: PlayerView[] = [
   })),
 ];
 
-/** A player by id, online with their session when they are. */
+/** A player by id; an unknown one gets the first. */
 export function playerById(uuid: string): PlayerView {
   const known =
     knownPlayers.find((player) => player.uuid === uuid) ?? knownPlayers[0];
   if (known === undefined) throw new Error("The player fixture is empty");
-  const online = onlinePlayers.find((player) => player.uuid === known.uuid);
-  return { ...known, session: online?.session ?? null };
+  return known;
 }
 
 export const permissionGroups: PermissionGroupView[] = [
@@ -695,7 +747,7 @@ export const permissionGroups: PermissionGroupView[] = [
   },
 ];
 
-/** A permission group by id; unknown ids get the first one. */
+/** A rank by id; unknown ids get the first one. */
 export function permissionGroupById(id: string): PermissionGroupView {
   const found =
     permissionGroups.find((group) => group.id === id) ?? permissionGroups[0];
@@ -744,7 +796,7 @@ export const templateVersion = (
   createdBy:
     source === "PUSH" || source === "BACKGROUND"
       ? "system:template-agent"
-      : "user:mira",
+      : OWN_ACTOR,
   active: false,
 });
 
@@ -892,24 +944,66 @@ export function portalById(id: string): PortalView {
   return found;
 }
 
+const RECORDED: Readonly<Record<string, Record<string, string>>> = {
+  "PUT /api/v1/groups/{id}": {
+    "scaling.maxInstances": "5 → 10",
+    maintenance: "true → false",
+  },
+  "POST /api/v1/servers": { groupId: "bedwars" },
+  "PUT /api/v1/players/{uuid}/rank": {
+    permissionGroupId: "vip",
+    expiresAt: "never",
+  },
+  "DELETE /api/v1/npcs/{id}": { name: "Old bedwars" },
+  "PUT /api/v1/network": { maxPlayers: "4000 → 5000" },
+};
+
 export const auditEntries: AuditEntryView[] = [
-  ["PUT /api/v1/groups/{id}", "groups", "bedwars", "user:mira", 4],
-  ["POST /api/v1/servers", "servers", "", "user:mira", 12],
+  ["PUT /api/v1/groups/{id}", "groups", "bedwars", OWN_ACTOR, 4],
+  ["POST /api/v1/servers", "servers", serverId(2, 1), OWN_ACTOR, 12],
   [
     "PUT /api/v1/players/{uuid}/rank",
     "players",
     "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5b02",
-    "player:TestoThorsten",
+    `player:${onlinePlayers[1]?.uuid}`,
     31,
+  ],
+  [
+    "POST /api/v1/players/{uuid}/transfer",
+    "players",
+    String(onlinePlayers[1]?.uuid),
+    OWN_ACTOR,
+    52,
   ],
   [
     "DELETE /api/v1/npcs/{id}",
     "npcs",
     "0195b1d2-7c4e-7a10-9f3e-0000000a0004",
-    "user:mira",
+    OWN_ACTOR,
     95,
   ],
   ["PUT /api/v1/network", "network", "", "client:ogcloud-discord-bot", 180],
+  [
+    "PUT /api/v1/players/{uuid}/rank",
+    "players",
+    String(onlinePlayers[1]?.uuid),
+    OWN_ACTOR,
+    1_250,
+  ],
+  [
+    "GET /api/v1/privacy/players/{uuid}",
+    "privacy",
+    "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5c00",
+    OWN_ACTOR,
+    1_300,
+  ],
+  [
+    "POST /api/v1/privacy/players/{uuid}/erasure",
+    "privacy",
+    "erased-7f0c5e1a",
+    OWN_ACTOR,
+    2_900,
+  ],
 ].map(([action, targetType, targetId, actor, minutes], index) => ({
   id: `0195b1d2-7c4e-7a10-9f3e-0000000b${index.toString().padStart(4, "0")}`,
   occurredAt: minutesAgo(Number(minutes)),
@@ -917,9 +1011,7 @@ export const auditEntries: AuditEntryView[] = [
   action: String(action),
   targetType: String(targetType),
   targetId: String(targetId),
-  metadata: String(action).startsWith("PUT")
-    ? { "scaling.maxInstances": "5 → 10", maintenance: "true → false" }
-    : {},
+  metadata: RECORDED[String(action)] ?? {},
 }));
 
 /** An import that ended with notes; its version has the job's id (D-0273). */
@@ -932,7 +1024,7 @@ export const importedPack: JobView = {
   totalSteps: 148,
   message:
     "Vanilla Polished: 148 files imported, make it active to use it. Note: the pack asks for fabric-loader 0.19.4, the server runs 0.20.1",
-  createdBy: "user:mira",
+  createdBy: OWN_ACTOR,
   createdAt: minutesAgo(4),
   startedAt: minutesAgo(4),
   finishedAt: minutesAgo(2),
@@ -947,7 +1039,7 @@ export const jobs: JobView[] = [
     completedSteps: 61,
     totalSteps: 94,
     message: "Adding mods/lithium-fabric-0.21.2+mc26.3.jar",
-    createdBy: "user:mira",
+    createdBy: OWN_ACTOR,
     createdAt: minutesAgo(1),
     startedAt: minutesAgo(1),
     finishedAt: null,
@@ -957,11 +1049,11 @@ export const jobs: JobView[] = [
     id: "0195b1d2-7c4e-7a10-9f3e-0000000c0001",
     kind: "group.restart",
     state: "RUNNING",
-    payload: { groupId: "bedwars" },
+    payload: { groupId: "bedwars", batchSize: "5" },
     completedSteps: 9,
     totalSteps: 15,
     message: "Replacing batch 2 of 3",
-    createdBy: "user:mira",
+    createdBy: OWN_ACTOR,
     createdAt: minutesAgo(6),
     startedAt: minutesAgo(6),
     finishedAt: null,
@@ -973,8 +1065,8 @@ export const jobs: JobView[] = [
     payload: { profileId: "paper-26.3" },
     completedSteps: 21,
     totalSteps: 21,
-    message: "Every server runs the new bundle",
-    createdBy: "user:mira",
+    message: "servers of paper-26.3 run the new bundle",
+    createdBy: OWN_ACTOR,
     createdAt: minutesAgo(300),
     startedAt: minutesAgo(300),
     finishedAt: minutesAgo(281),
@@ -987,7 +1079,7 @@ export const jobs: JobView[] = [
     completedSteps: 1,
     totalSteps: 4,
     message: "The Secrets Operator did not sync the new token within 5 minutes",
-    createdBy: "user:mira",
+    createdBy: OWN_ACTOR,
     createdAt: minutesAgo(60 * 24 * 3),
     startedAt: minutesAgo(60 * 24 * 3),
     finishedAt: minutesAgo(60 * 24 * 3 - 6),
@@ -1024,6 +1116,7 @@ export const roles: RoleView[] = [
       "servers:read",
       "servers:command",
       "groups:read",
+      "permissions:read",
       "players:read",
       "players:write",
       "moderation:read",
@@ -1075,6 +1168,7 @@ const user = (
   username,
   email: `${username}@ogwars.example`,
   roleId,
+  roleName: roles.find(({ id }) => id === roleId)?.name ?? roleId,
   enabled,
   linkedPlayerUuid:
     linkedPlayerName === null

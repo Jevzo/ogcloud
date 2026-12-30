@@ -9,16 +9,16 @@ import {
   useModerationSettingUpdate,
 } from "@ogcloud/api-client/react";
 import { ModerationSettingUpdateBody } from "@ogcloud/api-client/zod";
-import { Card, Loading } from "@ogcloud/ui";
+import { Card } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
-import { useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { type Client, ClientSwitch } from "../../client-switch.tsx";
+import { WhenLoaded } from "../../detail-page.tsx";
 import { EditorForm, useRecordForm } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import { filledIn, settingsSchema } from "../../form.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
-import { LookCard } from "../../look-card.tsx";
+import { Look, LookCard } from "../../look-card.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderModeration } from "../../placeholders.ts";
 import { useTextValidator } from "../../texts.ts";
@@ -35,26 +35,30 @@ const SettingsForm = settingsSchema<ModerationSettingsFields>(
   ModerationSettingUpdateBody,
 );
 
+interface ChangedProps {
+  /** Tells the page whether something here is not saved yet, which its tab then says. */
+  onChanged: (changed: boolean) => void;
+}
+
 /** What the punished read unless their template says it otherwise, what muted players cannot use, and what for one reports. */
-export function TextsTab() {
+export function TextsTab({ onChanged }: ChangedProps) {
   const { t } = useTranslation("web");
   const settings = useModerationSettingGet();
   const failure = loadFailure(settings, t);
   const view = settings.data?.data;
   if (view === undefined && failure !== undefined)
     return <LoadFailed failure={failure} />;
-  // A new key when the data arrives, so the form starts from it rather than from the placeholder.
   return (
-    <Loading when={view === undefined}>
-      <TextsEditor
-        key={view === undefined ? "loading" : "loaded"}
-        view={view ?? placeholderModeration}
-      />
-    </Loading>
+    <WhenLoaded subject={view} placeholder={placeholderModeration}>
+      {(loaded) => <TextsEditor view={loaded} onChanged={onChanged} />}
+    </WhenLoaded>
   );
 }
 
-function TextsEditor({ view }: { view: ModerationSettingsView }) {
+function TextsEditor({
+  view,
+  onChanged,
+}: ChangedProps & { view: ModerationSettingsView }) {
   const { t } = useTranslation("web");
   const canWrite = useCan("moderation:configure");
   const update = useModerationSettingUpdate();
@@ -72,7 +76,8 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
   };
   const permanent = useTextValidator("PERMANENT_TEXT");
   const settings = useStore(form.store, (state) => state.values.settings);
-  const [client, setClient] = useState<Client>("modern");
+  const changed = edits.changes > 0;
+  useEffect(() => onChanged(changed), [onChanged, changed]);
 
   return (
     <EditorForm
@@ -81,17 +86,18 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
       canWrite={canWrite}
       aside={
         <LookCard>
-          <div className="flex flex-col gap-3">
-            <ClientSwitch value={client} onValueChange={setClient} />
-            {PUNISHMENT_KINDS.map((kind) => (
-              <PunishmentText
-                key={kind}
-                kind={kind}
-                text={settings[NETWORK_TEXT[kind]]}
-                client={client}
-              />
-            ))}
-          </div>
+          <Look>
+            {(client) =>
+              PUNISHMENT_KINDS.map((kind) => (
+                <PunishmentText
+                  key={kind}
+                  kind={kind}
+                  text={settings[NETWORK_TEXT[kind]]}
+                  client={client}
+                />
+              ))
+            }
+          </Look>
         </LookCard>
       }
     >

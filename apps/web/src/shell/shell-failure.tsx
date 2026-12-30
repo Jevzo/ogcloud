@@ -1,7 +1,13 @@
 import { DesktopLogin } from "@ogcloud/auth";
 import { BrandedPage, Button, Note } from "@ogcloud/ui";
-import { CloudOff, LogIn, RotateCw, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import {
+  CloudOff,
+  LogIn,
+  type LucideIcon,
+  RotateCw,
+  TriangleAlert,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { causeOf, refusalOf, technicalOf, useFailureToast } from "../errors.ts";
 import { useSession, useSignIn } from "../session-context.ts";
@@ -39,7 +45,7 @@ export function LoginEnded() {
   const { t } = useTranslation("web");
   const { step, failure, begin } = useDesktopSignIn();
   return (
-    <div className="sticky top-14 z-20 px-6 pt-3" aria-live="polite">
+    <div className="sticky top-header z-20 px-6 pt-3" aria-live="polite">
       <Note
         tone={failure === undefined ? "warning" : "danger"}
         icon={TriangleAlert}
@@ -106,6 +112,41 @@ function LeavingToSignIn() {
   );
 }
 
+/** Why there is no dashboard to see, on a page that stands alone, with what to do about it. */
+export function FailurePage({
+  icon: Icon,
+  title,
+  text,
+  technical,
+  actions,
+}: {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  /** The failure as it was thrown, for whoever looks into it. */
+  technical?: string;
+  actions: ReactNode;
+}) {
+  return (
+    <BrandedPage>
+      <div className="flex flex-col gap-3">
+        <Icon
+          aria-hidden="true"
+          size={22}
+          strokeWidth={1.5}
+          className="text-text-2"
+        />
+        <h1 className="text-title">{title}</h1>
+        <p className="text-text-2">{text}</p>
+        {technical === undefined ? null : (
+          <p className="font-mono text-meta text-text-3">{technical}</p>
+        )}
+        <div className="flex justify-end gap-2 pt-2">{actions}</div>
+      </div>
+    </BrandedPage>
+  );
+}
+
 /** When the signed-in user's profile cannot load, the shell cannot draw: this says why in plain words, with a way on. */
 export function ShellFailure({
   error,
@@ -120,34 +161,25 @@ export function ShellFailure({
   const failed = useFailureToast();
   const cause = causeOf(error);
   return (
-    <BrandedPage>
-      <div className="flex flex-col gap-3">
-        <CloudOff
-          aria-hidden="true"
-          size={22}
-          strokeWidth={1.5}
-          className="text-text-2"
-        />
-        <h1 className="text-title">{t("shell.failure.title")}</h1>
-        <p className="text-text-2">
-          {t(
-            cause === undefined
-              ? "shell.failure.other"
-              : `errors.cause.${cause}`,
-          )}
-        </p>
-        <p className="font-mono text-meta text-text-3">{technicalOf(error)}</p>
-        <div className="flex justify-end gap-2 pt-2">
+    <FailurePage
+      icon={CloudOff}
+      title={t("shell.failure.title")}
+      text={t(
+        cause === undefined ? "shell.failure.other" : `errors.cause.${cause}`,
+      )}
+      technical={technicalOf(error)}
+      actions={
+        <>
           {session === null ? null : (
             <Button icon={LogIn} onClick={() => signIn().catch(failed)}>
               {t("shell.failure.signIn")}
             </Button>
           )}
           <Button kind="primary" icon={RotateCw} onClick={onRetry}>
-            {t("errors.retry")}
+            {t("actions.retry")}
           </Button>
-        </div>
-      </div>
-    </BrandedPage>
+        </>
+      }
+    />
   );
 }

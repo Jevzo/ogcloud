@@ -5,29 +5,28 @@ import {
 } from "@ogcloud/api-client/react";
 import {
   columnsFor,
-  DataTable,
-  EmptyState,
   FilterBar,
   PageHeader,
-  type RowActions,
   Segmented,
   Select,
 } from "@ogcloud/ui";
-import { Link } from "@tanstack/react-router";
-import { Gavel } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Flag, Gavel } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { agoColumn, RECORD_LINK } from "../../columns.tsx";
-import { loadFailure } from "../../errors.ts";
+import { agoColumn } from "../../columns.tsx";
+import { Unknown } from "../../details.tsx";
+import { PlayerLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
-import { ListCard, ListPage } from "../../list-page.tsx";
+import { ListPage } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
 import { useCanOpen } from "../../permissions.ts";
 import { placeholderPunishment } from "../../placeholders.ts";
+import { usePageItem } from "../../record-drawer.tsx";
+import { RecordList } from "../../record-list.tsx";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
 import { PlayerSearch } from "../players/player-search.tsx";
 import { usePunishmentActions } from "./punishment-actions.tsx";
-import { PunishmentDrawer } from "./punishment-drawer.tsx";
+import { usePunishmentContent } from "./punishment-drawer.tsx";
 import {
   EndCell,
   lengthOf,
@@ -78,7 +77,12 @@ export function PunishmentsPage() {
   const moderatorName = useModeratorName();
   const canOpenPlayers = useCanOpen("/players");
   const actions = usePunishmentActions();
-  const [opened, setOpened] = useState<string | null>(null);
+  const contentOf = usePunishmentContent();
+  const pageItem = usePageItem(t("punishments.openCase"));
+  const caseItem = (caseId: string) => ({
+    ...pageItem({ to: "/cases/$caseId", params: { caseId } }),
+    icon: Flag,
+  });
 
   const { state, kind, name } = settled;
   const params: PunishmentListParams = {
@@ -99,59 +103,51 @@ export function PunishmentsPage() {
       columns.columns([
         columns.accessor((row) => row.playerName ?? "", {
           id: "player",
-          header: () => t("punishments.columns.player"),
+          header: () => t("fields.player"),
           cell: ({ row: { original } }) =>
             original.playerName == null ? (
-              <span className="text-text-3">{t("punishments.erased")}</span>
-            ) : canOpenPlayers ? (
-              <Link
-                to="/players/$playerId"
-                params={{ playerId: original.playerUuid }}
-                className={RECORD_LINK}
-              >
-                {original.playerName}
-              </Link>
+              <span className="text-text-3">{t("actors.erased")}</span>
             ) : (
-              <span className="font-label">{original.playerName}</span>
+              <PlayerLink own uuid={original.playerUuid}>
+                {original.playerName}
+              </PlayerLink>
             ),
         }),
         columns.accessor("kind", {
-          header: () => t("punishments.columns.kind"),
+          header: () => t("fields.type"),
           cell: (cell) => <PunishmentKindBadge kind={cell.getValue()} />,
         }),
         columns.accessor("reason", {
-          header: () => t("punishments.columns.reason"),
+          header: () => t("fields.reason"),
           meta: { text: "rest" },
         }),
         columns.accessor(sortedLength, {
           id: "length",
-          header: () => t("punishments.columns.length"),
+          header: () => t("fields.length"),
           cell: ({ row: { original } }) =>
             original.kind === "KICK" ? (
-              <span className="text-text-2">—</span>
+              <Unknown />
             ) : (
               lengthText(lengthOf(original))
             ),
         }),
         columns.accessor((row) => moderatorName(row.issuedBy), {
           id: "by",
-          header: () => t("punishments.columns.by"),
+          header: () => t("fields.by"),
           cell: (cell) => (
             <span className="text-text-2">{cell.getValue()}</span>
           ),
         }),
-        agoColumn(
-          columns,
-          "issuedAt",
-          t("punishments.columns.at"),
-          (row) => row.issuedAt,
-        ),
+        agoColumn(columns, "issuedAt", t("fields.when"), (row) => row.issuedAt),
         columns.display({
           id: "state",
-          header: () => t("punishments.columns.state"),
-          cell: ({ row: { original } }) => (
-            <PunishmentStateBadge punishment={original} />
-          ),
+          header: () => t("fields.state"),
+          cell: ({ row: { original } }) =>
+            original.kind === "KICK" ? (
+              <Unknown />
+            ) : (
+              <PunishmentStateBadge punishment={original} />
+            ),
         }),
         columns.accessor(sortedEnd, {
           id: "end",
@@ -159,42 +155,28 @@ export function PunishmentsPage() {
           cell: ({ row: { original } }) => <EndCell punishment={original} />,
         }),
       ]),
-    [t, lengthText, moderatorName, canOpenPlayers],
+    [t, lengthText, moderatorName],
   );
-  const actionsFor = (row: PunishmentView): RowActions => {
-    const items = actions.itemsFor(row);
-    return {
-      ...(items.length === 0
-        ? {}
-        : {
-            inline: items.map(({ label, icon, onSelect }) => ({
-              label,
-              icon,
-              onPress: onSelect,
-            })),
-          }),
-      menu: items.length === 0 ? [] : [items],
-    };
-  };
 
   return (
     <ListPage>
       <PageHeader title={t("nav.punishments")} />
       <FilterBar onClear={active ? clear : undefined}>
         <Segmented
-          label={t("punishments.columns.state")}
+          label={t("fields.state")}
           options={STATES.map((value) => ({
             value,
-            label: t(`punishments.filters.states.${value}`),
+            label:
+              value === ANY ? t("fields.all") : t(`punishments.state.${value}`),
           }))}
           value={filters.state}
           onValueChange={(next) => set("state", next)}
         />
         <Select
           className="w-40"
-          aria-label={t("punishments.columns.kind")}
+          aria-label={t("fields.type")}
           options={[
-            { value: ANY, label: t("punishments.filters.allKinds") },
+            { value: ANY, label: t("fields.allTypes") },
             ...PUNISHMENT_KINDS.map((value) => ({
               value,
               label: t(`punishments.kind.${value}`),
@@ -208,36 +190,37 @@ export function PunishmentsPage() {
           onChange={(next) => set("name", next)}
         />
       </FilterBar>
-      <ListCard paged={punishments}>
-        <DataTable
-          label={t("nav.punishments")}
-          data={punishments.items}
-          failure={loadFailure(punishments, t)}
-          columns={punishmentColumns}
-          getRowId={({ id }) => id}
-          placeholder={placeholderPunishment}
-          actions={actionsFor}
-          onRowOpen={({ id }) => setOpened(id)}
-          loading={punishments.pending}
-          partial={punishments.hasMore}
-          fills
-          empty={
-            <EmptyState
-              icon={Gavel}
-              title={t(active ? "punishments.noMatch" : "punishments.empty")}
-              description={t(
-                active
-                  ? "punishments.noMatchDescription"
-                  : "punishments.emptyDescription",
-              )}
-            />
-          }
-        />
-      </ListCard>
-      <PunishmentDrawer
-        punishment={punishments.items.find(({ id }) => id === opened) ?? null}
-        onClose={() => setOpened(null)}
-        actions={actions}
+      <RecordList
+        label={t("nav.punishments")}
+        list={punishments}
+        columns={punishmentColumns}
+        getRowId={({ id }) => id}
+        placeholder={placeholderPunishment}
+        empty={{
+          icon: Gavel,
+          title: t("punishments.empty"),
+          description: t("punishments.emptyDescription"),
+          narrowed: active
+            ? {
+                title: t("punishments.noMatch"),
+                description: t("punishments.noMatchDescription"),
+                clear,
+              }
+            : undefined,
+        }}
+        pageLabel={t("punishments.openPlayer")}
+        page={({ playerName, playerUuid }) =>
+          playerName == null || !canOpenPlayers
+            ? undefined
+            : { to: "/players/$playerId", params: { playerId: playerUuid } }
+        }
+        actions={(punishment) => [
+          [
+            ...(punishment.caseId == null ? [] : [caseItem(punishment.caseId)]),
+            ...actions.itemsFor(punishment),
+          ],
+        ]}
+        drawer={contentOf}
       />
       {actions.dialogs}
     </ListPage>

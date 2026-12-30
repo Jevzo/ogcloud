@@ -1,6 +1,9 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { exitTween } from "../lib/motion.ts";
+import { focusPage } from "../lib/return-focus.ts";
+import { ActionBar } from "./action-bar.tsx";
 import { Button } from "./button.tsx";
 
 interface SaveBarProps {
@@ -15,21 +18,28 @@ interface SaveBarProps {
  */
 export function SaveBar({ changes, saving = false, onDiscard }: SaveBarProps) {
   const { t } = useTranslation("ui");
+  const bar = useRef<HTMLDivElement>(null);
+  const shown = changes > 0;
+  // While it leaves it can hold no focus any more, which Save or Discard still has.
+  useLayoutEffect(() => {
+    if (!shown && bar.current?.contains(document.activeElement)) focusPage();
+  }, [shown]);
   return (
     <>
       {/* Always there, since screen readers announce only changes to a region they know. */}
       <span role="status" className="sr-only">
-        {changes > 0 ? t("saveBar.changes", { count: changes }) : null}
+        {shown ? t("saveBar.changes", { count: changes }) : null}
       </span>
       <AnimatePresence>
-        {changes > 0 ? (
-          <motion.div
+        {shown ? (
+          <ActionBar
+            ref={bar}
             role="region"
             aria-label={t("saveBar.changes", { count: changes })}
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24, transition: exitTween }}
-            className="sticky bottom-4 z-30 flex h-14 items-center gap-3 rounded-popover border border-border bg-floating pr-3 pl-4 shadow-popover"
+            className="gap-3 pl-4"
           >
             <span
               aria-hidden="true"
@@ -44,7 +54,7 @@ export function SaveBar({ changes, saving = false, onDiscard }: SaveBarProps) {
             <Button kind="primary" type="submit" loading={saving}>
               {t("saveBar.save")}
             </Button>
-          </motion.div>
+          </ActionBar>
         ) : null}
       </AnimatePresence>
     </>

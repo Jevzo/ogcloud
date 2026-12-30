@@ -3,7 +3,7 @@ import {
   Combobox,
   Field,
   Input,
-  type ListOption,
+  Segmented,
   Select,
   type SelectOption,
   Switch,
@@ -58,7 +58,6 @@ interface TextFieldProps {
   hint?: string;
   mono?: boolean;
   placeholder?: string;
-  suffix?: ReactNode;
   /** Empty means none: the value becomes null, e.g. no CPU limit. */
   optional?: boolean;
 }
@@ -68,7 +67,6 @@ function TextField({
   hint,
   mono = false,
   placeholder,
-  suffix,
   optional = false,
 }: TextFieldProps) {
   const field = useFieldContext<string | null | undefined>();
@@ -79,7 +77,6 @@ function TextField({
           {...control}
           mono={mono}
           placeholder={placeholder}
-          suffix={suffix}
           value={field.state.value ?? ""}
           onBlur={field.handleBlur}
           onChange={(event) =>
@@ -189,6 +186,8 @@ interface SelectFieldProps {
   hint?: string | undefined;
   options: readonly SelectOption<string>[];
   placeholder?: string;
+  /** What the list says where it has none, such as which right is missing. */
+  empty?: string | undefined;
   /** What stands for a value that is not among the options, where that is an id nobody can read. */
   unlisted?: string;
   disabled?: boolean;
@@ -199,6 +198,7 @@ function SelectField({
   hint,
   options,
   placeholder,
+  empty,
   unlisted,
   disabled = false,
 }: SelectFieldProps) {
@@ -210,6 +210,7 @@ function SelectField({
           {...control}
           options={withCurrent(options, field.state.value, unlisted)}
           placeholder={placeholder}
+          empty={empty}
           disabled={disabled}
           value={field.state.value === "" ? undefined : field.state.value}
           onValueChange={field.handleChange}
@@ -219,10 +220,41 @@ function SelectField({
   );
 }
 
+interface SegmentedFieldProps<T extends string> {
+  label: string;
+  hint?: string;
+  options: readonly SelectOption<T>[];
+  /** For a choice that changes other fields too; it sets this one itself then. */
+  onChange?: (value: T) => void;
+}
+
+/** One of a few choices, all in view. */
+function SegmentedField<T extends string>({
+  label,
+  hint,
+  options,
+  onChange,
+}: SegmentedFieldProps<T>) {
+  const field = useFieldContext<T>();
+  return (
+    <Field label={label} hint={hint} error={useFieldError()}>
+      {(control) => (
+        <Segmented
+          {...control}
+          label={label}
+          options={options}
+          value={field.state.value}
+          onValueChange={onChange ?? field.handleChange}
+        />
+      )}
+    </Field>
+  );
+}
+
 interface ComboboxFieldProps {
   label: string;
   hint?: string;
-  options: readonly ListOption<string>[];
+  options: readonly SelectOption<string>[];
   placeholder: string;
 }
 
@@ -360,6 +392,7 @@ export const { useAppForm, withFieldGroup } = createFormHook({
     TextField,
     NumberField,
     SelectField,
+    SegmentedField,
     ComboboxField,
     SwitchField,
     TagTextFormField,
@@ -414,6 +447,15 @@ export function countChanges(before: unknown, after: unknown): number {
   return Object.is(before, after) ? 0 : 1;
 }
 
+/** What the contract finds wrong with one value outside a form, in the catalog's words, or none. */
+export function problemIn(
+  schema: z.ZodType,
+  value: unknown,
+): string | undefined {
+  const { error } = schema.safeParse(value);
+  return error?.issues[0]?.message;
+}
+
 /** Puts zod's messages for the contract's schemas into the catalog's words (D-0050); called once at start. */
 export function localizeValidation(t: TFunction<"web">): void {
   z.config({
@@ -428,9 +470,15 @@ export function localizeValidation(t: TFunction<"web">): void {
               ? t("forms.whole")
               : t("forms.required");
         case "too_small":
-          return t("forms.atLeast", { limit: String(issue.minimum) });
+          return t(
+            issue.origin === "string" ? "forms.longer" : "forms.atLeast",
+            { limit: String(issue.minimum) },
+          );
         case "too_big":
-          return t("forms.atMost", { limit: String(issue.maximum) });
+          return t(
+            issue.origin === "string" ? "forms.shorter" : "forms.atMost",
+            { limit: String(issue.maximum) },
+          );
         default:
           return t("forms.invalid");
       }
@@ -478,7 +526,10 @@ export interface SettingsFormOptions<
   settingsOf: (view: V) => S;
   schema: StandardSchemaV1<{ settings: S }>;
   save: (settings: S, base: V) => Promise<A>;
-  onSaved: (answer: A) => void;
+  /** As a save goes out. */
+  onSending: () => void;
+  /** `base` is what the edits began from. */
+  onSaved: (answer: A, base: V) => void;
   /** `showLatest` makes the form take that view, dropping the edits. */
   onFailed: (
     error: unknown,
@@ -501,6 +552,7 @@ export function useSettingsForm<
   settingsOf,
   schema,
   save,
+  onSending,
   onSaved,
   onFailed,
 }: SettingsFormOptions<V, S, A>) {
@@ -516,10 +568,11 @@ export function useSettingsForm<
     // Without it, a Save pressed while a text is still being checked is dropped; saving checks every field anyway.
     canSubmitWhenInvalid: true,
     onSubmit: async ({ value }) => {
+      onSending();
       try {
         const answer = await save(value.settings, base);
         setStart({ base: answer.data, seen: view, sent: value.settings });
-        onSaved(answer);
+        onSaved(answer, base);
       } catch (error) {
         await onFailed(error, base, (latest) =>
           setStart({ base: latest, seen: latest }),

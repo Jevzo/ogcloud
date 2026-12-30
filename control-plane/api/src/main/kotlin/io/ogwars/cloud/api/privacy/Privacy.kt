@@ -8,7 +8,7 @@ import io.ogwars.cloud.api.auth.mfa.PasskeyView
 import io.ogwars.cloud.api.auth.mfa.Passkeys
 import io.ogwars.cloud.api.auth.mfa.TotpService
 import io.ogwars.cloud.api.auth.users.UserView
-import io.ogwars.cloud.api.auth.users.toView
+import io.ogwars.cloud.api.auth.users.UserViews
 import io.ogwars.cloud.api.cases.CaseChatLineView
 import io.ogwars.cloud.api.cases.CaseCommentView
 import io.ogwars.cloud.api.cases.CaseFileView
@@ -16,7 +16,6 @@ import io.ogwars.cloud.api.cases.CaseFiles
 import io.ogwars.cloud.api.cases.CaseReportView
 import io.ogwars.cloud.api.cases.CaseView
 import io.ogwars.cloud.api.cases.toView
-import io.ogwars.cloud.api.link.MinecraftLinks
 import io.ogwars.cloud.api.live.PlayerView
 import io.ogwars.cloud.api.live.toView
 import io.ogwars.cloud.api.logs.AuditEntryView
@@ -150,7 +149,7 @@ class Privacy(
     private val audit: AuditLogStore,
     private val pseudonyms: PseudonymStore,
     private val readModels: ReadModelStore,
-    private val links: MinecraftLinks,
+    private val userViews: UserViews,
     private val totp: TotpService,
     private val passkeys: Passkeys,
     private val logins: Logins,
@@ -274,7 +273,7 @@ class Privacy(
         val person = user.value.asPerson()
         val export =
             UserExport(
-                user = user.toView(links.linkedNames(listOf(user.value)).values.firstOrNull()),
+                user = userViews.of(user),
                 formerNames = users.formerNames(id).map { it.toView() },
                 totpEnabled = totp.isEnrolled(id),
                 passkeys = passkeys.list(id).map(PasskeyView::of),

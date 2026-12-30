@@ -1,35 +1,28 @@
 import type { RoleView, UpdateRoleRequest } from "@ogcloud/api-client";
 import {
   getRoleListQueryKey,
-  useRoleDelete,
   useRoleList,
   useRoleUpdate,
 } from "@ogcloud/api-client/react";
 import { RoleUpdateBody } from "@ogcloud/api-client/zod";
-import {
-  Badge,
-  Card,
-  Loading,
-  PageHeader,
-  useLoading,
-  Value,
-} from "@ogcloud/ui";
-import { Link, useParams } from "@tanstack/react-router";
-import { KeyRound, Lock } from "lucide-react";
+import { Card, Loading, useLoading, Value } from "@ogcloud/ui";
+import { useParams } from "@tanstack/react-router";
+import { KeyRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { RECORD_LINK } from "../../columns.tsx";
-import { useDeleteAction } from "../../delete-action.tsx";
+import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { EditorForm, EditorPage, useListSave } from "../../editing.tsx";
+import { RecordEditor, useListSave } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
+import { IdentityCard } from "../../identity-card.tsx";
+import { UserLink } from "../../links.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
 import { useCan, useIsOwner } from "../../permissions.ts";
 import { placeholderRole } from "../../placeholders.ts";
 import { useEveryUser } from "../users/every-user.ts";
 import { PermissionsCard } from "./permission-picker.tsx";
+import { RoleBadge, useDeleteRole } from "./role-look.tsx";
 
 type RoleSettings = Pick<UpdateRoleRequest, "name" | "permissions">;
 
@@ -66,17 +59,7 @@ function RoleEditor({ role }: { role: RoleView }) {
   // Until the role is there, nothing says that it is fixed.
   const canWrite = isOwner && (loading || !role.builtIn);
   const update = useRoleUpdate();
-  const remove = useRoleDelete();
-  const deletion = useDeleteAction({
-    label: t("roles.detail.delete"),
-    title: t("roles.detail.deleteTitle", { name: role.name }),
-    description: t("roles.detail.deleteDescription"),
-    typedName: role.id,
-    done: t("roles.detail.deleted", { name: role.name }),
-    remove: () => remove.mutateAsync({ id: role.id }),
-    list: "/roles",
-    listPath: getRoleListQueryKey()[0],
-  });
+  const remove = useDeleteRole(useLeaveDeleted("/roles"));
   const outcome = useListSave<RoleView>(
     getRoleListQueryKey(),
     ({ id }) => id === role.id,
@@ -95,47 +78,43 @@ function RoleEditor({ role }: { role: RoleView }) {
   });
 
   return (
-    <EditorPage>
-      <PageHeader
-        title={<Value>{role.name}</Value>}
-        badges={
-          role.builtIn ? (
-            <Badge tone="neutral" icon={Lock}>
-              {t("roles.builtIn")}
-            </Badge>
-          ) : null
-        }
-        actions={canWrite ? <MoreMenu groups={[[deletion.item]]} /> : undefined}
-      />
-      <EditorForm
-        form={form}
-        canWrite={canWrite}
-        readOnlyNote={
-          role.builtIn && !loading
-            ? t("roles.detail.builtInNote")
-            : t("roles.detail.ownerOnly")
-        }
-        changes={changes}
-        saving={saving}
-        aside={<MembersCard roleId={role.id} />}
-      >
-        <Card title={t("roles.form.basics")}>
-          <form.AppField name="settings.name">
-            {(field) => <field.TextField label={t("roles.form.name")} />}
-          </form.AppField>
-        </Card>
-        <form.Field name="settings.permissions">
-          {(field) => (
-            <PermissionsCard
-              value={field.state.value}
-              onChange={field.handleChange}
-              disabled={!canWrite}
-            />
-          )}
-        </form.Field>
-      </EditorForm>
-      {deletion.dialog}
-    </EditorPage>
+    <RecordEditor
+      title={role.name}
+      badges={<RoleBadge role={role} />}
+      record={role}
+      remove={remove}
+      form={form}
+      canWrite={canWrite}
+      readOnlyNote={
+        role.builtIn && !loading
+          ? t("roles.detail.builtInNote")
+          : t("roles.detail.ownerOnly")
+      }
+      changes={changes}
+      saving={saving}
+      aside={
+        <>
+          <MembersCard roleId={role.id} />
+          <IdentityCard label={t("fields.id")} id={role.id} />
+        </>
+      }
+    >
+      <Card title={t("roles.form.basics")}>
+        <form.AppField name="settings.name">
+          {(field) => <field.TextField label={t("fields.name")} />}
+        </form.AppField>
+      </Card>
+      <form.Field name="settings.permissions">
+        {(field) => (
+          <PermissionsCard
+            forPeople
+            value={field.state.value}
+            onChange={field.handleChange}
+            disabled={!canWrite}
+          />
+        )}
+      </form.Field>
+    </RecordEditor>
   );
 }
 
@@ -169,13 +148,9 @@ function MembersCard({ roleId }: { roleId: string }) {
               key={user.id}
               className="flex items-center justify-between gap-3"
             >
-              <Link
-                to="/users/$userId"
-                params={{ userId: user.id }}
-                className={RECORD_LINK}
-              >
+              <UserLink own id={user.id}>
                 {user.username}
-              </Link>
+              </UserLink>
               <span className="truncate text-meta text-text-3">
                 {user.email}
               </span>

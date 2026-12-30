@@ -1,5 +1,10 @@
-import type { RankDisplayView, TextPreview } from "@ogcloud/api-client";
+import type { PermissionGroupView, RankDisplayView } from "@ogcloud/api-client";
 import {
+  getPermissionGroupListQueryKey,
+  usePermissionGroupDelete,
+} from "@ogcloud/api-client/react";
+import {
+  Badge,
   ChatPreview,
   type GameSpan,
   minecraftColours,
@@ -7,22 +12,27 @@ import {
   PreviewFrame,
   TablistPreview,
 } from "@ogcloud/ui";
-import { useState } from "react";
+import { Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { type Client, ClientSwitch } from "../../client-switch.tsx";
+import { useDeleteRecord } from "../../delete-action.tsx";
 import { GameChip } from "../../game-chip.tsx";
-import { useTextPreview } from "../../texts.ts";
+import { Look, LookCard } from "../../look-card.tsx";
+import { type Client, isBlank, spansOf, useTextPreview } from "../../texts.ts";
+import { DeleteRankNote } from "./holders.tsx";
+import { useRank } from "./ranks.ts";
 
 /** A rank's texts as the API draws them for one kind of client (D-0202); invalid texts draw as nothing. */
-function useRankSpans(display: RankDisplayView, client: Client) {
-  const pick = (preview: { data?: TextPreview | undefined }) =>
-    preview.data?.rendering?.[client] ?? [];
-  return {
-    prefix: pick(useTextPreview("CHAT_PREFIX", display.chatPrefix)),
-    name: pick(useTextPreview("NAME_FORMAT", display.nameFormat)),
-    suffix: pick(useTextPreview("CHAT_SUFFIX", display.chatSuffix)),
-    tab: pick(useTextPreview("TAB_PREFIX", display.tabPrefix)),
-  };
+function useRankSpans(display: RankDisplayView) {
+  const prefix = useTextPreview("CHAT_PREFIX", display.chatPrefix);
+  const name = useTextPreview("NAME_FORMAT", display.nameFormat);
+  const suffix = useTextPreview("CHAT_SUFFIX", display.chatSuffix);
+  const tab = useTextPreview("TAB_PREFIX", display.tabPrefix);
+  return (client?: Client) => ({
+    prefix: spansOf(prefix, client),
+    name: spansOf(name, client),
+    suffix: spansOf(suffix, client),
+    tab: spansOf(tab, client),
+  });
 }
 
 const OTHERS: readonly (readonly GameSpan[])[] = [
@@ -32,50 +42,55 @@ const OTHERS: readonly (readonly GameSpan[])[] = [
 ];
 
 /** How a rank looks in chat, in the tablist and over a player's head, on 1.16+ and on older clients (D-0200). */
-export function RankLook({ display }: { display: RankDisplayView }) {
+export function RankLookCard({ display }: { display: RankDisplayView }) {
   const { t } = useTranslation("web");
-  const [client, setClient] = useState<Client>("modern");
-  const spans = useRankSpans(display, client);
+  const spansFor = useRankSpans(display);
   const message: GameSpan[] = [
     { text: ": ", color: minecraftColours.gray },
     { text: t("permissions.look.message") },
   ];
   return (
-    <div className="flex flex-col gap-3">
-      <ClientSwitch value={client} onValueChange={setClient} />
-      <PreviewFrame label={t("permissions.look.chat")}>
-        <ChatPreview
-          lines={[
-            [...spans.prefix, ...spans.name, ...spans.suffix, ...message],
-          ]}
-        />
-      </PreviewFrame>
-      <PreviewFrame label={t("permissions.look.tablist")}>
-        <TablistPreview
-          header={[{ text: "OgWars Network", color: minecraftColours.gold }]}
-          entries={[[...spans.tab, ...spans.name], ...OTHERS]}
-          footer={[{ text: "1,284 online", color: minecraftColours.gray }]}
-        />
-      </PreviewFrame>
-      <PreviewFrame label={t("permissions.look.nametag")}>
-        <NametagPreview lines={[[...spans.tab, ...spans.name]]} />
-      </PreviewFrame>
-    </div>
+    <LookCard>
+      <Look>
+        {(client) => {
+          const { prefix, name, suffix, tab } = spansFor(client);
+          return (
+            <>
+              <PreviewFrame label={t("permissions.look.chat")}>
+                <ChatPreview
+                  lines={[[...prefix, ...name, ...suffix, ...message]]}
+                />
+              </PreviewFrame>
+              <PreviewFrame label={t("fields.tablist")}>
+                <TablistPreview
+                  header={[
+                    { text: "OgWars Network", color: minecraftColours.gold },
+                  ]}
+                  entries={[[...tab, ...name], ...OTHERS]}
+                  footer={[
+                    { text: "1,284 online", color: minecraftColours.gray },
+                  ]}
+                />
+              </PreviewFrame>
+              <PreviewFrame label={t("permissions.look.nametag")}>
+                <NametagPreview lines={[[...tab, ...name]]} />
+              </PreviewFrame>
+            </>
+          );
+        }}
+      </Look>
+    </LookCard>
   );
 }
 
-/** A rank's chat prefix alone, small, for a player's row; the group's id where the rank has none. */
-export function RankPrefixChip({
-  display,
-  id,
-}: {
-  display: RankDisplayView;
-  id: string;
-}) {
-  const preview = useTextPreview("CHAT_PREFIX", display.chatPrefix);
-  const spans = preview.data?.rendering?.modern ?? [];
-  return spans.every((span) => span.text.trim() === "") ? (
-    <span className="text-text-2">{id}</span>
+/** A rank by its chat prefix, small, for a player's row; by its name where it has none, or none that is seen. */
+export function RankPrefixChip({ id }: { id: string }) {
+  const { name, display } = useRank(id);
+  const spans = spansOf(
+    useTextPreview("CHAT_PREFIX", display?.chatPrefix ?? ""),
+  );
+  return isBlank(spans) ? (
+    <span className="text-text-2">{name}</span>
   ) : (
     <GameChip spans={spans} />
   );
@@ -91,19 +106,35 @@ export function TablistEntryChip({
 }) {
   const tab = useTextPreview("TAB_PREFIX", display.tabPrefix);
   const named = useTextPreview("NAME_FORMAT", display.nameFormat, { name });
-  return (
-    <GameChip
-      spans={[
-        ...(tab.data?.rendering?.modern ?? []),
-        ...(named.data?.rendering?.modern ?? []),
-      ]}
-      wraps
-    />
-  );
+  return <GameChip spans={[...spansOf(tab), ...spansOf(named)]} wraps />;
 }
 
 /** A rank's chat prefix and name in one line, small, for tables. */
 export function RankChip({ display }: { display: RankDisplayView }) {
-  const spans = useRankSpans(display, "modern");
-  return <GameChip spans={[...spans.prefix, ...spans.name]} />;
+  const { prefix, name } = useRankSpans(display)();
+  return <GameChip spans={[...prefix, ...name]} />;
+}
+
+/** The rank that everybody has who was given no other. */
+export function DefaultBadge() {
+  const { t } = useTranslation("web");
+  return (
+    <Badge tone="highlight" icon={Star}>
+      {t("permissions.default")}
+    </Badge>
+  );
+}
+
+/** Deleting a rank hands whoever holds it the default one (D-0102). */
+export function useDeletePermissionGroup(onDeleted?: () => void) {
+  const { t } = useTranslation("web");
+  const remove = usePermissionGroupDelete();
+  return useDeleteRecord<PermissionGroupView>({
+    label: t("permissions.detail.delete"),
+    name: ({ settings }) => settings.name,
+    description: (rank) => <DeleteRankNote rank={rank} />,
+    remove: ({ id }) => remove.mutateAsync({ id }),
+    listPaths: [getPermissionGroupListQueryKey()[0]],
+    onDeleted,
+  });
 }

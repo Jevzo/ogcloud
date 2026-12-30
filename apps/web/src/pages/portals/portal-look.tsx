@@ -11,10 +11,6 @@ const lookOf = ({ kind }: PortalPlaceView) =>
 export const blocksOf = ({ rows }: PortalPlaceView): number =>
   rows.reduce((sum, row) => sum + row.split(BLOCK).length - 1, 0);
 
-/** Where a portal is: its world, then the lowest x, y and z it reaches. */
-export const placeOf = ({ world, x, y, z }: PortalPlaceView): string =>
-  `${world} ${x} ${y} ${z}`;
-
 /** A portal's shape drawn small, beside its name in tables. */
 export function PortalThumb({ place }: { place: PortalPlaceView }) {
   return (

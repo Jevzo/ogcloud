@@ -4,7 +4,7 @@ import {
   Card,
   isNearlyFull,
   KpiTile,
-  Loading,
+  MoreMenu,
   PageHeader,
   Value,
 } from "@ogcloud/ui";
@@ -13,19 +13,19 @@ import { ServerOff } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { DetailFallback, isUnavailable } from "../../detail-page.tsx";
+import { DetailPage } from "../../detail-page.tsx";
 import { DetailRow, Details } from "../../details.tsx";
 import { useFormat } from "../../format.ts";
 import { IdentityCard } from "../../identity-card.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
+import { GroupLink } from "../../links.tsx";
+import { PageColumns } from "../../page-columns.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderServer } from "../../placeholders.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
-import { GroupLink } from "../groups/group-status.tsx";
 import { usePlayerActions } from "../players/player-actions.tsx";
 import { OnlineTable } from "../players/players-page.tsx";
 import { SERVER_ACTION_ICONS, useServerActions } from "./server-actions.tsx";
-import { ServerStateBadge } from "./server-state.tsx";
+import { ServerStateBadge, StateSince } from "./server-state.tsx";
 import { VitalsTiles } from "./server-vitals.tsx";
 
 // Its everyday actions are buttons; the others stand in the menu before them.
@@ -45,46 +45,79 @@ export function ServerPage() {
   const canSeePlayers = useCan("players:read");
   const here = useMemo(() => ({ id: serverId, proxy }), [serverId, proxy]);
 
-  if (isUnavailable(server)) {
-    return <DetailFallback area="servers" icon={ServerOff} query={server} />;
-  }
-  const loading = server.data === undefined;
-  const view = server.data?.data ?? placeholderServer;
-
   return (
-    <Loading when={loading}>
-      <div className="flex flex-col gap-6">
-        <PageHeader
-          title={<Value className="font-mono">{view.displayName}</Value>}
-          badges={<ServerStateBadge state={view.state} />}
-          actions={
-            <>
-              <MoreMenu
-                groups={[
-                  actions.itemsFor(view, ["push"]),
-                  actions.itemsFor(view, ["kick", "kill"]),
-                ].filter((group) => group.length > 0)}
-              />
-              {SHOWN_ACTIONS.map((action) =>
-                actions.can(action, view) ? (
-                  <Button
-                    key={action}
-                    icon={SERVER_ACTION_ICONS[action]}
-                    onClick={() => actions.open(action, view)}
-                  >
-                    {t(`servers.actions.${action}`)}
-                  </Button>
-                ) : null,
-              )}
-            </>
-          }
-        />
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(var(--container-side-min),0.6fr)] items-start gap-6">
-          <div className="flex min-w-0 flex-col gap-6">
+    <DetailPage
+      area="servers"
+      icon={ServerOff}
+      query={server}
+      subject={server.data?.data}
+      placeholder={placeholderServer}
+      idOf={({ id }) => id}
+    >
+      {(view, loading) => (
+        <div className="flex flex-col gap-6">
+          <PageHeader
+            title={<Value className="font-mono">{view.displayName}</Value>}
+            badges={<ServerStateBadge state={view.state} />}
+            actions={
+              <>
+                <MoreMenu
+                  groups={[
+                    actions.itemsFor(view, ["push"]),
+                    actions.itemsFor(view, ["kick", "kill"]),
+                  ].filter((group) => group.length > 0)}
+                />
+                {SHOWN_ACTIONS.map((action) =>
+                  actions.can(action, view) ? (
+                    <Button
+                      key={action}
+                      icon={SERVER_ACTION_ICONS[action]}
+                      onClick={() => actions.open(action, view)}
+                    >
+                      {t(`servers.actions.${action}`)}
+                    </Button>
+                  ) : null,
+                )}
+              </>
+            }
+          />
+          <PageColumns
+            aside={
+              <>
+                <Card title={t("servers.detail.facts")}>
+                  <Details>
+                    <StateSince server={view} />
+                    {view.gameState == null ? null : (
+                      <DetailRow label={t("servers.columns.game")}>
+                        {t(`servers.game.${view.gameState}`)}
+                      </DetailRow>
+                    )}
+                    <DetailRow label={t("fields.started")}>
+                      <Ago at={view.startedAt} className="" />
+                    </DetailRow>
+                    <DetailRow label={t("servers.columns.heartbeat")}>
+                      <Ago at={view.lastHeartbeatAt} className="" />
+                    </DetailRow>
+                    <DetailRow label={t("fields.group")}>
+                      <GroupLink id={view.groupId} />
+                    </DetailRow>
+                    <DetailRow label={t("fields.runtime")}>
+                      {view.runtime}
+                    </DetailRow>
+                  </Details>
+                </Card>
+                <IdentityCard
+                  label={t("servers.detail.id")}
+                  id={view.id}
+                  hint={t("servers.detail.idHint")}
+                />
+              </>
+            }
+          >
             {/* As many columns as the server has tiles. */}
             <div className="grid auto-cols-fr grid-flow-col gap-6">
               <KpiTile
-                label={t("servers.columns.players")}
+                label={t("fields.players")}
                 value={view.players}
                 format={format.number}
                 caption={t("groups.limit", {
@@ -110,43 +143,11 @@ export function ServerPage() {
                 />
               </Card>
             ) : null}
-          </div>
-          <div className="flex min-w-0 flex-col gap-6">
-            {/* The title's badge names the state; this card says since when and the rest. */}
-            <Card title={t("servers.detail.status")}>
-              <Details>
-                <DetailRow label={t("servers.detail.since")}>
-                  <Ago at={view.stateSince} className="" />
-                </DetailRow>
-                {view.gameState == null ? null : (
-                  <DetailRow label={t("servers.columns.game")}>
-                    {t(`servers.game.${view.gameState}`)}
-                  </DetailRow>
-                )}
-                <DetailRow label={t("servers.columns.started")}>
-                  <Ago at={view.startedAt} className="" />
-                </DetailRow>
-                <DetailRow label={t("servers.columns.heartbeat")}>
-                  <Ago at={view.lastHeartbeatAt} className="" />
-                </DetailRow>
-                <DetailRow label={t("servers.columns.group")}>
-                  <GroupLink id={view.groupId} />
-                </DetailRow>
-                <DetailRow label={t("servers.detail.profile")}>
-                  {view.runtime}
-                </DetailRow>
-              </Details>
-            </Card>
-            <IdentityCard
-              label={t("servers.detail.id")}
-              id={view.id}
-              hint={t("servers.detail.idHint")}
-            />
-          </div>
+          </PageColumns>
+          {actions.dialogs}
+          {playerActions.dialogs}
         </div>
-        {actions.dialogs}
-        {playerActions.dialogs}
-      </div>
-    </Loading>
+      )}
+    </DetailPage>
   );
 }

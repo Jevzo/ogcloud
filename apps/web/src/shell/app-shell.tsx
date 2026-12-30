@@ -1,10 +1,10 @@
 import { useMeGet } from "@ogcloud/api-client/react";
 import { DesktopLogin, SignInRequired } from "@ogcloud/auth";
 import {
+  focusPage,
   Loading,
   PAGE_TITLE_ID,
   PageHeader,
-  type ToastTone,
   useToast,
   Value,
 } from "@ogcloud/ui";
@@ -12,11 +12,16 @@ import { Outlet, useLocation } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertsContext, alertMessage, useAlertList } from "../alerts.ts";
+import {
+  ALERT_TONES,
+  AlertsContext,
+  alertMessage,
+  useAlertList,
+} from "../alerts.ts";
 import { DemoFoot } from "../demo/demo-foot.tsx";
 import { demoMode } from "../demo/mode.ts";
 import { type Alert, useLiveEvents } from "../live.ts";
-import { navItemOf, PRIMARY_PERMISSIONS } from "../navigation.ts";
+import { missingFor, navItemOf, PRIMARY_PERMISSIONS } from "../navigation.ts";
 import { MeContext } from "../permissions.ts";
 import { placeholderMe } from "../placeholders.ts";
 import {
@@ -31,15 +36,10 @@ import { AccountMenu } from "./account-menu.tsx";
 import { CommandPalette } from "./command-palette.tsx";
 import { Header } from "./header.tsx";
 import { LinkRequired } from "./link-required.tsx";
-import { focusPage, usePage } from "./page-focus.ts";
+import { NotAllowed } from "./no-page.tsx";
+import { usePage } from "./page-focus.ts";
 import { LoginEnded, ShellFailure, SignedOut } from "./shell-failure.tsx";
 import { Sidebar } from "./sidebar.tsx";
-
-const ALERT_TONES: Record<Alert["severity"], ToastTone> = {
-  INFO: "info",
-  WARNING: "warning",
-  CRITICAL: "danger",
-};
 
 /** Everything behind sign-in: the sidebar, the header with search and live state, and the page. */
 export function AppShell() {
@@ -92,6 +92,7 @@ export function AppShell() {
   if (!loading && profile.permissions.length === 0) {
     return <LinkRequired me={profile} />;
   }
+  const missing = missingFor(pathname, profile.permissions);
 
   return (
     <AlertsContext.Provider value={alerts}>
@@ -149,8 +150,10 @@ export function AppShell() {
                       }
                     />
                   </Loading>
-                ) : (
+                ) : missing === undefined ? (
                   <Outlet />
+                ) : (
+                  <NotAllowed missing={missing} />
                 )}
               </motion.main>
             </div>

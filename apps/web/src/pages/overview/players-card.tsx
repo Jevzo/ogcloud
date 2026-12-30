@@ -1,6 +1,12 @@
 import type { LoadHistoryView } from "@ogcloud/api-client";
 import { layout } from "@ogcloud/tokens";
-import { Card, Loading, Segmented, TimeSeriesChart } from "@ogcloud/ui";
+import {
+  Card,
+  Loading,
+  type Press,
+  Segmented,
+  TimeSeriesChart,
+} from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { loadFailure } from "../../errors.ts";
@@ -19,7 +25,7 @@ interface PlayersCardProps {
   history: {
     data: { data: LoadHistoryView } | undefined;
     error: unknown;
-    refetch: () => unknown;
+    refetch: Press;
   };
 }
 
@@ -68,7 +74,7 @@ export function PlayersCard({ history }: PlayersCardProps) {
         <Loading when={loading}>
           <TimeSeriesChart
             label={t("overview.players.chart", { range: rangeName })}
-            series={[{ name: t("overview.players.series"), points }]}
+            series={[{ name: t("fields.players"), points }]}
             period={[new Date(from), new Date(now)]}
             height={height}
             formatValue={format.number}

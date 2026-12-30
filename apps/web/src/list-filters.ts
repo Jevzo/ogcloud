@@ -5,7 +5,7 @@ import { TYPING_PAUSE_MS, useDebounced } from "./debounce.ts";
 type Filters = Record<string, string>;
 
 /** What a list can be narrowed by: every filter at rest, and which values those with a fixed set take. */
-export interface ListFilters<T extends Filters> {
+interface ListFilters<T extends Filters> {
   rest: T;
   takes?: { [K in keyof T]?: (value: string) => boolean };
 }
@@ -24,6 +24,15 @@ export function filtersIn<T extends Filters>(
       : [];
   });
   return Object.fromEntries(held) as Partial<T>;
+}
+
+/** The tab an address names, for a route's `validateSearch`; none stands for the page's first. */
+export function sectionIn<S extends string>(
+  sections: readonly S[],
+  search: Record<string, unknown>,
+): { section?: S } {
+  const section = sections.find((name) => name === search.section);
+  return section === undefined ? {} : { section };
 }
 
 /** The filters that narrow the list, trimmed; one still being typed that it does not take yet is left out. */
@@ -93,5 +102,10 @@ export function useListFilters<T extends Filters>(list: ListFilters<T>) {
       [],
     ),
     clear: useCallback(() => setFilters(rest), [rest]),
+    /** Narrows the list by these alone. */
+    only: useCallback(
+      (values: Partial<T>) => setFilters({ ...rest, ...values }),
+      [rest],
+    ),
   };
 }

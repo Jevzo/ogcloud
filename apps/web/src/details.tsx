@@ -1,5 +1,6 @@
-import { Value } from "@ogcloud/ui";
+import { cn, Value } from "@ogcloud/ui";
 import type { ReactNode } from "react";
+import { NO_VALUE } from "./format.ts";
 
 /** Labelled facts about one thing, label beside value. */
 export function Details({ children }: { children: ReactNode }) {
@@ -25,4 +26,22 @@ export function DetailRow({
       </dd>
     </>
   );
+}
+
+/** An id, an address or another text of machines, in the mono face. */
+export function Mono({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className={cn("font-mono text-mono", className)}>{children}</span>
+  );
+}
+
+/** Stands where a value would, for one that there is not or that nobody knows. */
+export function Unknown() {
+  return <span className="text-text-2">{NO_VALUE}</span>;
 }

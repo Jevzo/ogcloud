@@ -7,39 +7,27 @@ import {
   useUserUpdate,
 } from "@ogcloud/api-client/react";
 import { UserUpdateBody } from "@ogcloud/api-client/zod";
-import { Badge, Button, Card, PageHeader, Value } from "@ogcloud/ui";
+import { Card } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { KeyRound, LogOut, UserRound, Users } from "lucide-react";
+import { Users } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { Ago } from "../../ago.tsx";
+import { ChangesCard } from "../../changes-card.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { DetailRow } from "../../details.tsx";
-import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
+import { RecordEditor, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
 import { isOwner, useIsOwner, useMe } from "../../permissions.ts";
 import { placeholderUser } from "../../placeholders.ts";
-import { usePrivacyActions } from "../privacy/privacy-actions.tsx";
-import { useRoleNames } from "./role-names.ts";
-import { groupsOf, useUserActions } from "./user-actions.tsx";
-import { UserStatusBadge } from "./user-status.tsx";
+import { emailAddress } from "./account-rules.ts";
+import { useRoles } from "./roles.ts";
+import { useUserActions } from "./user-actions.tsx";
+import { UserBadges, UserPresence } from "./user-look.tsx";
 
 type UserSettings = Omit<UpdateUserRequest, "version">;
-
-const SettingsForm = contractSchema<{ settings: UserSettings }>(
-  z.object({
-    settings: UserUpdateBody.pick({
-      username: true,
-      email: true,
-      roleId: true,
-      enabled: true,
-    }),
-  }),
-);
 
 /** One dashboard user: name, email, role and access edited in place, with their account actions. */
 export function UserPage() {
@@ -55,22 +43,33 @@ export function UserPage() {
       placeholder={placeholderUser}
       idOf={({ id }) => id}
     >
-      {(shown) => <UserEditor user={shown} />}
+      {(shown, loading) => <UserEditor user={shown} loading={loading} />}
     </DetailPage>
   );
 }
 
-function UserEditor({ user }: { user: UserView }) {
+function UserEditor({ user, loading }: { user: UserView; loading: boolean }) {
   const { t } = useTranslation("web");
-  const me = useMe();
+  const { id: ownId } = useMe();
+  const own = user.id === ownId;
   const queries = useQueryClient();
   const callerIsOwner = useIsOwner();
-  const roles = useRoleNames();
-  const leave = useLeaveDeleted("/users");
-  const actions = useUserActions(leave);
-  const privacy = usePrivacyActions(leave);
-  const canWrite = actions.canManage(user);
+  const { options: roles } = useRoles();
+  const actions = useUserActions(useLeaveDeleted("/users"));
   const update = useUserUpdate();
+  const schema = useMemo(
+    () =>
+      contractSchema<{ settings: UserSettings }>(
+        z.object({
+          settings: UserUpdateBody.pick({
+            username: true,
+            roleId: true,
+            enabled: true,
+          }).extend({ email: emailAddress(t) }),
+        }),
+      ),
+    [t],
+  );
   const outcome = useDetailSave<UserView>(
     getUserGetQueryKey(user.id),
     getUserListQueryKey()[0],
@@ -84,7 +83,7 @@ function UserEditor({ user }: { user: UserView }) {
       roleId,
       enabled,
     }),
-    schema: SettingsForm,
+    schema,
     save: (settings, base) =>
       update.mutateAsync({
         id: base.id,
@@ -94,88 +93,39 @@ function UserEditor({ user }: { user: UserView }) {
     onSaved: (answer) => {
       outcome.onSaved(answer);
       // The shell shows the caller's own name, and their role decides what it offers.
-      if (user.id === me.id) {
+      if (own) {
         void queries.invalidateQueries({ queryKey: getMeGetQueryKey() });
       }
     },
   });
-  const items = actions.itemsFor(user);
-  const subject = {
-    kind: "user" as const,
-    id: user.id,
-    name: user.username,
-    owner: isOwner(user),
-  };
 
   return (
-    <EditorPage>
-      <PageHeader
-        title={<Value>{user.username}</Value>}
-        badges={
-          <>
-            <UserStatusBadge enabled={user.enabled} />
-            {user.id === me.id ? (
-              <Badge tone="highlight" icon={UserRound}>
-                {t("users.you")}
-              </Badge>
-            ) : null}
-          </>
-        }
-        actions={
-          <>
-            <MoreMenu
-              groups={groupsOf([
-                [items.unlink],
-                privacy.itemsFor(subject),
-                [items.delete],
-              ])}
-            />
-            {canWrite ? (
-              <>
-                <Button
-                  icon={LogOut}
-                  onClick={() => actions.open("signOut", user)}
-                >
-                  {t("users.actions.signOut")}
-                </Button>
-                {items.reset === undefined ? null : (
-                  <Button
-                    icon={KeyRound}
-                    onClick={() => actions.open("reset", user)}
-                  >
-                    {t("users.actions.reset")}
-                  </Button>
-                )}
-              </>
-            ) : null}
-          </>
-        }
-      />
-      <EditorForm
+    <>
+      <RecordEditor
+        title={user.username}
+        badges={<UserBadges user={user} />}
+        record={user}
+        actions={actions.actionsFor(user)}
+        remove={actions.remove}
         form={form}
-        canWrite={canWrite}
+        canWrite={actions.canManage(user)}
         readOnlyNote={isOwner(user) ? t("users.detail.ownerOnly") : undefined}
         changes={changes}
         saving={saving}
         aside={
-          <IdentityCard
-            label={t("users.detail.id")}
-            id={user.id}
-            createdAt={user.createdAt}
-          >
-            <DetailRow label={t("users.columns.minecraft")}>
-              {user.linkedPlayerName == null ? (
-                <span className="text-text-3">{t("users.notLinked")}</span>
-              ) : (
-                <span className="font-mono text-mono">
-                  {user.linkedPlayerName}
-                </span>
-              )}
-            </DetailRow>
-            <DetailRow label={t("users.columns.lastLogin")}>
-              <Ago at={user.lastLoginAt} className="" />
-            </DetailRow>
-          </IdentityCard>
+          <>
+            <IdentityCard
+              label={t("fields.userId")}
+              id={user.id}
+              createdAt={user.createdAt}
+            >
+              <UserPresence user={user} />
+            </IdentityCard>
+            <ChangesCard
+              about={{ actor: `user:${user.id}` }}
+              enabled={!loading}
+            />
+          </>
         }
       >
         <Card title={t("users.detail.profile")}>
@@ -189,7 +139,7 @@ function UserEditor({ user }: { user: UserView }) {
               )}
             </form.AppField>
             <form.AppField name="settings.email">
-              {(field) => <field.TextField label={t("users.form.email")} />}
+              {(field) => <field.TextField label={t("fields.email")} />}
             </form.AppField>
           </div>
         </Card>
@@ -198,13 +148,16 @@ function UserEditor({ user }: { user: UserView }) {
             <form.AppField name="settings.roleId">
               {(field) => (
                 <field.SelectField
-                  label={t("users.form.role")}
-                  hint={
-                    callerIsOwner
-                      ? t("users.form.roleHint")
-                      : t("users.form.roleOwnerOnly")
-                  }
-                  options={roles.options}
+                  label={t("fields.role")}
+                  hint={t(
+                    !callerIsOwner
+                      ? "users.form.roleOwnerOnly"
+                      : own
+                        ? "users.form.roleOwnHint"
+                        : "users.form.roleHint",
+                  )}
+                  options={roles}
+                  unlisted={user.roleName}
                   disabled={!callerIsOwner}
                 />
               )}
@@ -213,15 +166,18 @@ function UserEditor({ user }: { user: UserView }) {
               {(field) => (
                 <field.SwitchField
                   label={t("users.form.enabled")}
-                  description={t("users.form.enabledHint")}
+                  description={t(
+                    own
+                      ? "users.form.enabledOwnHint"
+                      : "users.form.enabledHint",
+                  )}
                 />
               )}
             </form.AppField>
           </div>
         </Card>
-      </EditorForm>
+      </RecordEditor>
       {actions.dialogs}
-      {privacy.dialogs}
-    </EditorPage>
+    </>
   );
 }

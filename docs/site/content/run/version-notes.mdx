@@ -6,6 +6,13 @@ description: What a release changes that you have to know or do something about.
 Read from your release upwards. What is new in each release is in the
 [changelog](https://github.com/Jevzo/ogcloud/blob/main/CHANGELOG.md).
 
+## From 2.0.0 or older
+
+- The dashboard's page **Permissions** is called **Ranks** now. The API and the commands keep their names.
+- Moderators see ranks now, and still change none.
+- `GET /api/v1/punishments/{id}` is marked for removal and goes in a later release. Scripts read
+  `GET /api/v1/punishments?playerUuid={uuid}` instead.
+
 ## From 2.0.0-alpha.18 or older
 
 - The dashboard, the web API and Grafana are away for some minutes during this upgrade, until their new certificate is there.

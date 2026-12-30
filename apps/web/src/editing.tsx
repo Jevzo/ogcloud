@@ -1,10 +1,15 @@
 import {
+  ActionBar,
   Button,
   focusFirstInvalid,
-  type MenuItem,
+  inlineItems,
+  type MenuGroup,
+  MoreMenu,
   Note,
   PageHeader,
   SaveBar,
+  type ToastOptions,
+  useClearToast,
   useToast,
   Value,
 } from "@ogcloud/ui";
@@ -15,9 +20,10 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
-import type { FormEvent, ReactNode } from "react";
+import { type FormEvent, type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { useFailureToast } from "./errors.ts";
+import type { Deletion } from "./delete-action.tsx";
+import { type SendOptions, useFailureToast, useSend } from "./errors.ts";
 import {
   countChanges,
   type SettingsFormOptions,
@@ -28,8 +34,8 @@ import {
 } from "./form.tsx";
 import { HttpStatus, statusOf } from "./http.ts";
 import { LeaveGuard } from "./leave-guard.tsx";
-import { MoreMenu } from "./more-menu.tsx";
-import { invalidatePaths } from "./queries.ts";
+import { PageColumns } from "./page-columns.tsx";
+import { invalidatePaths, refreshAudit } from "./queries.ts";
 
 interface EditGuardProps {
   changes: number;
@@ -60,8 +66,15 @@ export function UnsavedGuard({ changes }: Pick<EditGuardProps, "changes">) {
   );
 }
 
+/** What to say after a save where "Saved" is not all, such as what has to follow. */
+type SaidOnSave<V> = (
+  saved: V,
+  base: V,
+) => Omit<ToastOptions, "about"> | undefined;
+
 interface SaveOutcome<V> {
-  onSaved: (saved: { data: V }) => void;
+  onSending: () => void;
+  onSaved: (saved: { data: V }, base?: V) => void;
   onFailed: (
     error: unknown,
     base: V,
@@ -75,6 +88,7 @@ interface SaveOutcome<V> {
  * (D-0210). The API answers 409 for other conflicts too, such as a name already taken.
  */
 function useSaveFailure<V extends Versioned>(
+  about: string,
   readLatest: () => Promise<V | undefined>,
 ): SaveOutcome<V>["onFailed"] {
   const { t } = useTranslation("web");
@@ -84,14 +98,16 @@ function useSaveFailure<V extends Versioned>(
     const latest =
       statusOf(error) === HttpStatus.CONFLICT ? await readLatest() : undefined;
     if (latest === undefined || latest.version === base.version) {
-      failed(error);
+      failed(error, { about });
       return;
     }
     toast({
+      about,
+      ofPage: true,
       message: t("editing.stale"),
       tone: "warning",
       action: {
-        label: t("editing.reload"),
+        label: t("actions.reload"),
         onPress: () => showLatest(latest),
       },
     });
@@ -103,19 +119,29 @@ function useSaveOutcome<D, V extends Versioned>(
   queryKey: QueryKey,
   find: (data: D) => V | undefined,
   keep: (client: QueryClient, saved: { data: V }) => void,
+  said?: SaidOnSave<V>,
 ): SaveOutcome<V> {
   const { t } = useTranslation("web");
   const toast = useToast();
+  const clear = useClearToast();
   const client = useQueryClient();
-  const onFailed = useSaveFailure<V>(async () => {
+  // One message about saving at a time: what went wrong goes once it is tried again (D-0379).
+  const about = useId();
+  const onFailed = useSaveFailure<V>(about, async () => {
     await client.invalidateQueries({ queryKey });
     const read = client.getQueryData<{ data: D }>(queryKey);
     return read === undefined ? undefined : find(read.data);
   });
   return {
-    onSaved: (saved) => {
+    onSending: () => clear(about),
+    onSaved: (saved, base) => {
       keep(client, saved);
-      toast({ message: t("editing.saved") });
+      refreshAudit(client);
+      toast({
+        about,
+        message: t("editing.saved"),
+        ...(base && said?.(saved.data, base)),
+      });
     },
     onFailed,
   };
@@ -125,6 +151,7 @@ function useSaveOutcome<D, V extends Versioned>(
 export function useDetailSave<V extends Versioned>(
   queryKey: QueryKey,
   listPath: string,
+  said?: SaidOnSave<V>,
 ): SaveOutcome<V> {
   return useSaveOutcome<V, V>(
     queryKey,
@@ -136,6 +163,7 @@ export function useDetailSave<V extends Versioned>(
         void invalidatePaths(client, [listPath]);
       });
     },
+    said,
   );
 }
 
@@ -149,14 +177,15 @@ interface RecordFormOptions<V extends VersionedSettings<S>, S extends object>
   queryKey: QueryKey;
   /** What else shows it, which is read again after a save. */
   listPath: string;
+  said?: SaidOnSave<V>;
 }
 
 /** The in-place editor of a record's page: {@link useSettingsForm} with the outcomes of {@link useDetailSave}. */
 export function useRecordForm<
   V extends VersionedSettings<S>,
   S extends object,
->({ save, queryKey, listPath, ...options }: RecordFormOptions<V, S>) {
-  const outcome = useDetailSave<V>(queryKey, listPath);
+>({ save, queryKey, listPath, said, ...options }: RecordFormOptions<V, S>) {
+  const outcome = useDetailSave<V>(queryKey, listPath, said);
   return useSettingsForm<V, S, { data: V }>({
     ...options,
     ...outcome,
@@ -176,13 +205,6 @@ export function useListSave<V extends Versioned>(
     (client) => void client.invalidateQueries({ queryKey }),
   );
 }
-
-/** The form and its side panel across the full width, two to one, so previews grow with the screen (D-0235). */
-export const editorColumns =
-  "grid grid-cols-[minmax(0,2fr)_minmax(var(--container-aside-min),1fr)] items-start gap-6";
-
-/** The side panel stays in view below the top bar while the form scrolls. */
-const editorAside = "sticky top-18 flex min-w-0 flex-col gap-6";
 
 /** An editor or create page: its header over the form and side panel, at the full width (D-0235). */
 export function EditorPage({ children }: { children: ReactNode }) {
@@ -237,7 +259,7 @@ export function EditorForm({
   const { t } = useTranslation("web");
   const save = submitOnce(form);
   return (
-    <div className={editorColumns}>
+    <PageColumns sticky aside={aside}>
       <form
         noValidate
         className="flex min-w-0 flex-col gap-6"
@@ -266,34 +288,57 @@ export function EditorForm({
           />
         ) : null}
       </form>
-      <div className={editorAside}>{aside}</div>
-    </div>
+    </PageColumns>
   );
 }
 
-interface RecordEditorProps<T> extends Omit<EditorFormProps, "readOnlyNote"> {
+interface RecordEditorProps<T> extends EditorFormProps {
   title: string;
+  /** The record's state beside its name, as in its list's drawer. */
+  badges?: ReactNode;
   record: T;
-  /** What deletes the record, in the ⋯ menu for those who may. */
-  remove: { itemFor: (record: T) => MenuItem; dialog: ReactNode };
+  /** What else can be done with it, as in its list: `inline` entries are buttons here, the others in the ⋯ menu. */
+  actions?: readonly MenuGroup[];
+  /** Its deletion, last in the menu; none for a record that has to stay. */
+  remove?: Deletion<T> | undefined;
 }
 
 /** The page of a record that is edited in place: its header and its form with the side panel. */
 export function RecordEditor<T>({
   title,
+  badges,
   record,
+  actions = [],
   remove,
   ...form
 }: RecordEditorProps<T>) {
-  const menu = form.canWrite ? [[remove.itemFor(record)]] : undefined;
   return (
     <EditorPage>
       <PageHeader
         title={<Value>{title}</Value>}
-        actions={menu === undefined ? undefined : <MoreMenu groups={menu} />}
+        badges={badges}
+        actions={
+          <>
+            <MoreMenu
+              groups={[
+                ...actions.map((group) =>
+                  group.filter(({ inline }) => inline !== true),
+                ),
+                ...(form.canWrite && remove !== undefined
+                  ? [[remove.itemFor(record)]]
+                  : []),
+              ]}
+            />
+            {inlineItems(actions).map(({ label, icon, onSelect }) => (
+              <Button key={label} icon={icon} onClick={onSelect}>
+                {label}
+              </Button>
+            ))}
+          </>
+        }
       />
       <EditorForm {...form} />
-      {remove.dialog}
+      {remove?.dialog}
     </EditorPage>
   );
 }
@@ -305,9 +350,9 @@ interface CreateFormOptions<S extends object, A> {
   create: (settings: S) => Promise<A>;
   /** The list it goes into, which is read again. */
   listPath: string;
-  /** The toast once it exists. */
-  done: string;
-  /** Leaves the page, which does not ask about what was just sent. */
+  /** The toast once it exists, by its name where it has one. */
+  done: NonNullable<SendOptions<S, A>["done"]>;
+  /** Opens its page, without a question about what was just sent. */
   onCreated: (answer: A) => void;
 }
 
@@ -320,21 +365,20 @@ export function useCreateForm<S extends object, A>({
   done,
   onCreated,
 }: CreateFormOptions<S, A>) {
-  const toast = useToast();
-  const failed = useFailureToast();
   const client = useQueryClient();
+  const send = useSend(
+    (settings: S) =>
+      create(settings).finally(() => invalidatePaths(client, [listPath])),
+    { done, onDone: onCreated },
+  );
   const form = useAppForm({
     defaultValues: { settings: empty },
     validators: { onChange: schema },
     // As in useSettingsForm: creating waits for a text check that is still running.
     canSubmitWhenInvalid: true,
-    onSubmit: ({ value }) =>
-      create(value.settings)
-        .finally(() => invalidatePaths(client, [listPath]))
-        .then((answer) => {
-          toast({ message: done });
-          onCreated(answer);
-        }, failed),
+    onSubmit: async ({ value }) => {
+      await send(value.settings);
+    },
   });
   const submitting = useStore(form.store, (state) => state.isSubmitting);
   return {
@@ -381,19 +425,18 @@ export function CreatePage({
         description={t("editing.createLeaveDescription")}
         confirmLabel={t("editing.createLeave")}
       />
-      <form className={editorColumns} noValidate onSubmit={submitOnce(form)}>
-        <div className="flex min-w-0 flex-col gap-6">
+      <form noValidate onSubmit={submitOnce(form)}>
+        <PageColumns sticky aside={aside}>
           {children}
-          <div className="sticky bottom-4 z-30 flex h-14 items-center justify-end gap-2 rounded-popover border border-border bg-floating px-3 shadow-popover">
+          <ActionBar>
             <Button kind="secondary" onClick={onCancel}>
-              {t("editing.cancel")}
+              {t("actions.cancel")}
             </Button>
             <Button kind="primary" type="submit" loading={submitting}>
               {submitLabel}
             </Button>
-          </div>
-        </div>
-        <div className={editorAside}>{aside}</div>
+          </ActionBar>
+        </PageColumns>
       </form>
     </EditorPage>
   );

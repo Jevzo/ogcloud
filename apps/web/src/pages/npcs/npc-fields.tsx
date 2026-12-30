@@ -4,13 +4,17 @@ import type {
   TransferActionView,
 } from "@ogcloud/api-client";
 import { Card, Field, Input, Select } from "@ogcloud/ui";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useFieldContext, useFieldError, withFieldGroup } from "../../form.tsx";
+import { SiteLink } from "../../links.tsx";
 import { useTextValidator } from "../../texts.ts";
+import { useGroupChoice } from "../groups/group-ids.ts";
 import { StrategySelect } from "../network/strategy-select.tsx";
 
 // No group id can be "*" (they are DNS labels), so it stands for "no transfer".
 const NONE = "*";
+// Makes the two texts from a skin file.
+const MINESKIN_URL = "https://mineskin.org";
 
 /** Every setting of an NPC, in cards; the create page and an NPC's page share them (D-0210). */
 export const NpcFields = withFieldGroup({
@@ -20,7 +24,7 @@ export const NpcFields = withFieldGroup({
     const { t } = useTranslation("web");
     const title = useTextValidator("NPC_TITLE");
     const subtitle = useTextValidator("NPC_SUBTITLE");
-    const groupOptions = groupIds.map((id) => ({ value: id, label: id }));
+    const groups = useGroupChoice(groupIds);
     return (
       <div className="flex flex-col gap-6">
         <Card title={t("npcs.form.look")}>
@@ -30,15 +34,14 @@ export const NpcFields = withFieldGroup({
               validators={{
                 // A new NPC has none yet; the contract's schema takes any text.
                 onChange: ({ value }) =>
-                  value === "" ? t("forms.choose") : undefined,
+                  value === "" ? t("actions.choose") : undefined,
               }}
             >
               {(field) => (
                 <field.SelectField
-                  label={t("npcs.form.group")}
+                  label={t("fields.group")}
                   hint={t("npcs.form.groupHint")}
-                  options={groupOptions}
-                  placeholder={t("servers.request.pickGroup")}
+                  {...groups}
                 />
               )}
             </group.AppField>
@@ -67,6 +70,17 @@ export const NpcFields = withFieldGroup({
                 />
               )}
             </group.AppField>
+          </div>
+        </Card>
+        <Card title={t("npcs.form.skin")}>
+          <div className="flex flex-col gap-3">
+            <p className="text-small text-text-3">
+              <Trans
+                t={t}
+                i18nKey="npcs.form.skinHint"
+                components={{ site: <SiteLink href={MINESKIN_URL} /> }}
+              />
+            </p>
             <group.AppField
               name="skin"
               validators={{
@@ -105,7 +119,7 @@ export const NpcFields = withFieldGroup({
         <Card title={t("npcs.form.clicks")}>
           <div className="flex flex-col gap-3">
             <p className="text-small text-text-3">
-              {t("npcs.form.clicksHint")}
+              {groups.empty ?? t("npcs.form.clicksHint")}
             </p>
             {(["rightClick", "leftClick"] as const).map((click) => (
               <group.Field key={click} name={click}>
@@ -140,7 +154,6 @@ function SkinFields() {
     <div className="grid grid-cols-2 gap-4">
       <Field
         label={t("npcs.form.skinTexture")}
-        hint={t("npcs.form.skinHint")}
         error={texture === "" ? error : undefined}
       >
         {(control) => (

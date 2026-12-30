@@ -21,7 +21,7 @@ export const isPlayed = (file: CaseFileView) => isVideo(file) && !demoMode;
 
 export const isVideo = ({ type }: CaseFileView) => VIDEOS.includes(type);
 
-export interface FileSource {
+interface FileSource {
   /** Where the browser takes the file from; undefined until that is known. */
   url: string | undefined;
   broken: boolean;

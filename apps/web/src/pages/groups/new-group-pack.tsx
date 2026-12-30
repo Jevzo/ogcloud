@@ -1,10 +1,11 @@
 import type { RuntimeProfileView } from "@ogcloud/api-client";
 import { Button, Card } from "@ogcloud/ui";
-import { Package, PackagePlus } from "lucide-react";
+import { PackagePlus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ImportDialog } from "./import-dialog.tsx";
 import { type PackChoice, packName } from "./pack-import.ts";
+import { ChosenPack } from "./pack-lines.tsx";
 
 interface NewGroupPackProps {
   profile: RuntimeProfileView;
@@ -33,16 +34,7 @@ export function NewGroupPack({
             {t("groups.create.pack.choose")}
           </Button>
         ) : (
-          <div className="flex w-full items-center gap-3 rounded-control border border-border bg-surface-2 py-2 pr-2 pl-3">
-            <Package
-              aria-hidden="true"
-              size={16}
-              strokeWidth={1.75}
-              className="shrink-0 text-text-3"
-            />
-            <span className="min-w-0 flex-1 truncate font-label">
-              {packName(pack)}
-            </span>
+          <ChosenPack title={packName(pack)}>
             <Button size="sm" onClick={() => setPicking(true)}>
               {t("templates.import.change")}
             </Button>
@@ -51,9 +43,9 @@ export function NewGroupPack({
               kind="ghost"
               onClick={() => onPackChange(undefined)}
             >
-              {t("groups.create.pack.remove")}
+              {t("actions.remove")}
             </Button>
-          </div>
+          </ChosenPack>
         )}
       </div>
       <ImportDialog

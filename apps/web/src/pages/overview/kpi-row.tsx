@@ -4,12 +4,10 @@ import type {
   ServerViewState,
 } from "@ogcloud/api-client";
 import { KpiTile, type Segment } from "@ogcloud/ui";
-import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFormat } from "../../format.ts";
 import { useHourlyChange } from "../../history.ts";
-import { useCanOpen } from "../../permissions.ts";
+import { TileLink } from "../../tile-link.tsx";
 import {
   GROUP_STATUSES,
   STATUS_LOOK,
@@ -100,22 +98,5 @@ export function KpiRow({ data, history }: KpiRowProps) {
         />
       </TileLink>
     </div>
-  );
-}
-
-/** A tile is the way into its page, so it rises under the pointer, for those who may open it. */
-function TileLink({
-  to,
-  children,
-}: {
-  to: "/players" | "/servers" | "/groups";
-  children: ReactNode;
-}) {
-  if (!useCanOpen(to))
-    return <div className="[&>section]:h-full">{children}</div>;
-  return (
-    <Link to={to} className="lift block rounded-card [&>section]:h-full">
-      {children}
-    </Link>
   );
 }

@@ -4,15 +4,16 @@ import {
   useOverviewGet,
   useServerRequest,
 } from "@ogcloud/api-client/react";
-import { ActionDialog, Note, useOnOpen, useToast } from "@ogcloud/ui";
+import { ActionDialog, useOnOpen } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { OctagonPause } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFailureToast } from "../../errors.ts";
+import { useSend } from "../../errors.ts";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { GroupSelectField } from "../groups/group-select-field.tsx";
+import { StartNote } from "../groups/start-notes.tsx";
+import { EulaNote } from "../network/eula-note.tsx";
 
 interface RequestServerDialogProps {
   open: boolean;
@@ -21,15 +22,13 @@ interface RequestServerDialogProps {
   groupIds: readonly string[];
 }
 
-/** Asks the controller for one more server of a group; it starts when the provisioner gets to it (D-0075). */
+/** Asks for one more server of a group, and says beforehand what would keep it from starting (D-0075, D-0101). */
 export function RequestServerDialog({
   open,
   onOpenChange,
   groupIds,
 }: RequestServerDialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const client = useQueryClient();
   const only = groupIds.length === 1 ? groupIds[0] : undefined;
   const [picked, setGroup] = useState<string>();
@@ -41,6 +40,7 @@ export function RequestServerDialog({
     query: { enabled: useCan("overview:read") && open },
   });
   const live = overview.data?.data.groups.find(({ id }) => id === group);
+  const eulaMissing = overview.data?.data.eulaAccepted === false;
   const taken =
     live?.type === "STATIC" && live.running + live.pending > 0
       ? t("servers.request.taken")
@@ -55,46 +55,46 @@ export function RequestServerDialog({
     },
   });
 
-  const submit = () => {
-    if (group === undefined) return;
-    request.mutate(
-      { data: { groupId: group } },
-      {
-        onSuccess: () => {
-          toast({ message: t("servers.request.done", { group }) });
-          onOpenChange(false);
-        },
-        onError: failed,
-      },
-    );
-  };
+  const send = useSend(request.mutateAsync, {
+    record: ({ data }) => data.groupId,
+    done: (_, { data }) => t("servers.request.done", { group: data.groupId }),
+  });
 
   return (
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
       title={t("servers.request.title")}
-      description={t("servers.request.description")}
+      description={t(
+        live?.crashLoopPaused === true
+          ? "servers.request.descriptionPaused"
+          : live?.type === "STATIC"
+            ? "servers.request.descriptionStatic"
+            : "servers.request.description",
+      )}
       submitLabel={t("servers.request.submit")}
-      onSubmit={submit}
+      onSubmit={() =>
+        group === undefined ? undefined : send({ data: { groupId: group } })
+      }
       problems={{
-        group: group === undefined ? t("forms.choose") : taken,
+        group:
+          group === undefined
+            ? t("actions.choose")
+            : eulaMissing
+              ? t("servers.request.eula")
+              : taken,
       }}
-      busy={request.isPending}
     >
       <GroupSelectField
         name="group"
-        label={t("servers.request.group")}
+        label={t("fields.group")}
         groupIds={groupIds}
         value={group}
         onValueChange={setGroup}
         error={taken}
       />
-      {live?.crashLoopPaused === true ? (
-        <Note tone="warning" icon={OctagonPause}>
-          {t("servers.request.paused")}
-        </Note>
-      ) : null}
+      {eulaMissing ? <EulaNote /> : null}
+      {live === undefined ? null : <StartNote group={live} />}
     </ActionDialog>
   );
 }

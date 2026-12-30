@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useReturnFocus } from "../lib/return-focus.ts";
 import { Button } from "./button.tsx";
+import { overlayLook } from "./popover.tsx";
 
 interface DrawerProps {
   open: boolean;
@@ -30,7 +31,7 @@ export function Drawer({
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Portal>
-        <Primitive.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
+        <Primitive.Overlay className={overlayLook} />
         <Primitive.Content
           aria-describedby={undefined}
           onCloseAutoFocus={returnFocus}
@@ -59,7 +60,7 @@ export function Drawer({
             {children}
           </div>
           {footer === undefined ? null : (
-            <div className="flex justify-end gap-2 border-border-subtle border-t px-5 py-3">
+            <div className="flex flex-wrap justify-end gap-2 border-border-subtle border-t px-5 py-3">
               {footer}
             </div>
           )}

@@ -141,10 +141,11 @@ class PermissionGroupsTest(
     }
 
     @Test
-    fun `moderators cannot touch ranks`() {
+    fun `moderators see ranks, but cannot touch them`() {
         val moderator = testUsers.token(testUsers.create(BuiltInRole.MODERATOR.id))
 
-        oauth.call("GET", GROUPS, moderator).statusCode() shouldBe FORBIDDEN
+        oauth.call("GET", GROUPS, moderator).statusCode() shouldBe OK
+        oauth.call("POST", GROUPS, moderator, create(groupId())).statusCode() shouldBe FORBIDDEN
         oauth.call("PUT", "$PLAYERS/${UUID.randomUUID()}/rank", moderator, rank("default", "-1")).statusCode() shouldBe
             FORBIDDEN
     }

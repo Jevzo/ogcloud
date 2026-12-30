@@ -3,12 +3,8 @@ import {
   getImportServerPackUrl,
   getImportUploadUrl,
 } from "@ogcloud/api-client";
-import {
-  ApiConnectionContext,
-  useImportModrinthHook,
-} from "@ogcloud/api-client/react";
-import { useContext } from "react";
-import { uploadWithProgress } from "../../files.ts";
+import { useImportModrinthHook } from "@ogcloud/api-client/react";
+import type { Uploads } from "../../upload.tsx";
 
 /** The runtimes that load mods (D-0263); every other group refuses packs. */
 const MOD_PLATFORMS: readonly RuntimeProfileView["platform"][] = [
@@ -51,29 +47,18 @@ export type PackChoice =
 export const packName = (pack: PackChoice): string =>
   pack.from === "file" ? pack.file.name : pack.name;
 
-/** Starts an import and answers its job; a file reports how much of it went out, from 0 to 1, until aborted. */
-export function usePackImport() {
-  const connection = useContext(ApiConnectionContext);
+/** Starts an import, whose job tells how it goes; it answers undefined for a file that somebody stopped sending. */
+export function usePackImport(
+  send: Uploads["send"],
+): (groupId: string, pack: PackChoice) => Promise<JobView | undefined> {
   const importModrinth = useImportModrinthHook();
-  return async (
-    groupId: string,
-    pack: PackChoice,
-    onProgress: (sent: number) => void,
-    signal?: AbortSignal,
-  ): Promise<JobView> => {
+  return async (groupId, pack) => {
     if (pack.from === "modrinth")
       return (await importModrinth(groupId, { versionId: pack.versionId }))
         .data;
     const kind = kindOf(pack.file);
-    if (kind === undefined || connection === null)
+    if (kind === undefined)
       throw new Error(`${pack.file.name} cannot be uploaded as a modpack`);
-    return uploadWithProgress<JobView>(
-      connection,
-      kind.url(groupId),
-      pack.file,
-      kind.contentType,
-      (sent, total) => onProgress(total === 0 ? 0 : sent / total),
-      signal,
-    );
+    return send<JobView>(pack.file, kind.url(groupId), kind.contentType);
   };
 }

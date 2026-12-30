@@ -11,7 +11,7 @@ import type {
   SecondAccountView,
 } from "@ogcloud/api-client";
 import { DAY_MS, HOUR_MS, iso, MINUTE_MS } from "../timing.ts";
-import { knownPlayers, MOCK_NOW } from "./fixtures.ts";
+import { knownPlayers, MOCK_NOW, OWN_ACTOR } from "./fixtures.ts";
 
 // A network's punishments for the screenshots; the demo goes on from them (D-0364).
 
@@ -141,7 +141,7 @@ export const moderationSettings: ModerationSettingsView = {
 };
 
 export const MODERATORS = {
-  mira: { actor: "user:0195b1d2-7c4e-7a10-9f3e-2b8d4c6a1e01", name: "mira" },
+  mira: { actor: OWN_ACTOR, name: "mira" },
   jonas: { actor: `user:${idOf("d", 1)}`, name: "jonas" },
   kiwi: { actor: `player:${knownPlayers[2]?.uuid}`, name: "kiwibear" },
 } satisfies Record<string, ModeratorView>;

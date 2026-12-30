@@ -13,8 +13,6 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowDown,
   ArrowUp,
-  Ellipsis,
-  type LucideIcon,
   PanelRight,
   RotateCw,
   TriangleAlert,
@@ -22,18 +20,19 @@ import {
 import { type ReactNode, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
+import type { Press } from "../lib/pending.ts";
 import { Button } from "./button.tsx";
 import { EmptyState } from "./layout.tsx";
 import { Loading, useLoading, Value } from "./loading.tsx";
-import { Menu, type MenuItem } from "./menu.tsx";
+import { inlineItems, type MenuGroup, MoreMenu } from "./menu.tsx";
 
 /** What a column may say about itself to the table. */
-export interface ColumnMeta {
+interface ColumnMeta {
   /** Counts, sizes and ratios: right-aligned with tabular figures, head included (D-0231). */
   numeric?: boolean;
   /**
    * Free text, cut with dots and in full on hover, so a long one never pushes the state and the actions out of view:
-   * `short` ends at a fixed width, `rest` takes what the other columns leave.
+   * `short` asks for no more than a fixed width, `rest` takes what the other columns leave, or its share of a wide table.
    */
   text?: "short" | "rest";
 }
@@ -53,19 +52,6 @@ export type Columns<T extends RowData> = ReturnType<
   ReturnType<typeof columnsFor<T>>["columns"]
 >;
 
-export interface RowAction {
-  label: string;
-  icon: LucideIcon;
-  onPress: () => void;
-}
-
-export interface RowActions {
-  /** The row's most frequent actions as icon buttons, shown on hover and keyboard focus (D-0210). */
-  inline?: readonly RowAction[];
-  /** Everything, in the ⋯ menu that every row shows. */
-  menu: readonly (readonly MenuItem[])[];
-}
-
 // Long lists (players, servers at scale) render only the rows in view.
 const VIRTUALIZE_FROM = 100;
 const ESTIMATED_ROW_PX = sizes.rowHeight;
@@ -73,13 +59,22 @@ const OVERSCAN_ROWS = 8;
 const LOADING_ROWS = 5;
 // Actions stay in view while a wide table scrolls sideways beneath them.
 const ACTIONS_CELL = "sticky right-0 border-border-subtle border-b px-2";
+// Shown on hover and focus only, so they lie over the row's end instead of keeping room that its columns need.
+const HOVER_ACTIONS =
+  "absolute inset-y-0 right-full flex items-center gap-0.5 bg-linear-to-r from-transparent to-surface-2 to-20% pr-0.5 pl-5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100";
+// The limits stand on the cell: text inside it asks for no more, and still fills a column that got wider.
+const TEXT_CELL = {
+  short: "max-w-60",
+  rest: "w-full min-w-40 max-w-0 @table-wide/rows:w-2/5",
+} as const;
 // The head's band; each cell reaches one pixel into the next, so fractional column widths leave no seams.
 const HEAD_CELL = "bg-surface-3 shadow-[1px_0_0_var(--og-surface-3)]";
 
 /** Why a list could not load, and a way to try again; shown where the rows would be. */
 export interface TableFailure {
   message: string;
-  retry: () => void;
+  /** None where another try can only fail again. */
+  retry?: Press;
 }
 
 interface DataTableProps<T extends RowData> {
@@ -87,7 +82,8 @@ interface DataTableProps<T extends RowData> {
   data: readonly T[];
   columns: Columns<T>;
   getRowId: (row: T) => string;
-  actions?: ((row: T) => RowActions) | undefined;
+  /** Everything that can be done with a row, in its ⋯ menu; the `inline` ones also show as icons on hover and focus (D-0210). */
+  actions?: ((row: T) => readonly MenuGroup[]) | undefined;
   loading?: boolean;
   /** A row as the contract shapes it, drawn as skeleton rows while the real ones load (D-0228). */
   placeholder: T;
@@ -156,7 +152,14 @@ export function DataTable<T extends RowData>({
 
   return (
     <Loading when={loading}>
-      <div ref={scroller} className={cn("overflow-auto", fills && "min-h-0")}>
+      <div
+        ref={scroller}
+        // Positioned, or what a cell hides for screen readers would lengthen the page instead of this box.
+        className={cn(
+          "@container/rows relative overflow-auto",
+          fills && "min-h-0",
+        )}
+      >
         <table
           aria-label={label}
           className="w-full border-collapse text-table tabular-nums"
@@ -237,9 +240,11 @@ export function DataTable<T extends RowData>({
                       title={t("table.failed")}
                       description={failure.message}
                       action={
-                        <Button icon={RotateCw} onClick={failure.retry}>
-                          {t("table.retry")}
-                        </Button>
+                        failure.retry === undefined ? undefined : (
+                          <Button icon={RotateCw} onClick={failure.retry}>
+                            {t("table.retry")}
+                          </Button>
+                        )
                       }
                     />
                   )}
@@ -249,7 +254,7 @@ export function DataTable<T extends RowData>({
               <>
                 {paddingTop > 0 ? <tr style={{ height: paddingTop }} /> : null}
                 {visible.map((row) => {
-                  const rowActions = actions?.(row.original);
+                  const rowActions = actions?.(row.original) ?? [];
                   const open =
                     onRowOpen === undefined || loading
                       ? undefined
@@ -270,6 +275,10 @@ export function DataTable<T extends RowData>({
                                 event.target.closest(INTERACTIVE) === null &&
                                 (window.getSelection()?.toString() ?? "") === ""
                               ) {
+                                // Where the drawer, or a dialog opened from it, gives the focus back to.
+                                event.currentTarget
+                                  .querySelector<HTMLElement>("[data-opens]")
+                                  ?.focus({ preventScroll: true });
                                 open();
                               }
                             }
@@ -290,8 +299,7 @@ export function DataTable<T extends RowData>({
                             className={cn(
                               "h-row border-border-subtle border-b px-3 whitespace-nowrap first:pl-4",
                               numeric && "text-right",
-                              // No width of its own, so the cell takes the space that is left instead of making some.
-                              text === "rest" && "w-full min-w-40 max-w-0",
+                              text !== undefined && TEXT_CELL[text],
                             )}
                           >
                             {loading ? (
@@ -302,10 +310,7 @@ export function DataTable<T extends RowData>({
                               <span
                                 title={String(cell.getValue() ?? "")}
                                 // The padding keeps the focus ring of a link inside whole.
-                                className={cn(
-                                  "-mx-1 block truncate px-1",
-                                  text === "short" && "max-w-60",
-                                )}
+                                className="-mx-1 block truncate px-1"
                               >
                                 {content}
                               </span>
@@ -320,47 +325,36 @@ export function DataTable<T extends RowData>({
                             "bg-surface text-right whitespace-nowrap group-focus-within:bg-surface-2 group-hover:bg-surface-2",
                           )}
                         >
-                          <span className="inline-flex items-center gap-0.5">
-                            {open === undefined ? null : (
-                              <Button
-                                kind="ghost"
-                                size="sm"
-                                icon={PanelRight}
-                                iconOnly
-                                onClick={open}
-                                className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-                              >
-                                {t("table.details")}
-                              </Button>
-                            )}
-                            {rowActions?.inline?.map((action) => (
-                              <Button
-                                key={action.label}
-                                kind="ghost"
-                                size="sm"
-                                icon={action.icon}
-                                iconOnly
-                                onClick={action.onPress}
-                                className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-                              >
-                                {action.label}
-                              </Button>
-                            ))}
-                            {rowActions === undefined ? null : (
-                              <Menu
-                                groups={rowActions.menu}
-                                trigger={
+                          <span className="relative inline-flex h-button-sm items-center align-middle">
+                            <span className={HOVER_ACTIONS}>
+                              {open === undefined ? null : (
+                                <Button
+                                  kind="ghost"
+                                  size="sm"
+                                  icon={PanelRight}
+                                  iconOnly
+                                  data-opens=""
+                                  onClick={open}
+                                >
+                                  {t("table.details")}
+                                </Button>
+                              )}
+                              {inlineItems(rowActions).map(
+                                ({ label: name, icon, onSelect }) => (
                                   <Button
+                                    key={name}
                                     kind="ghost"
                                     size="sm"
-                                    icon={Ellipsis}
+                                    icon={icon}
                                     iconOnly
+                                    onClick={onSelect}
                                   >
-                                    {t("actions.more")}
+                                    {name}
                                   </Button>
-                                }
-                              />
-                            )}
+                                ),
+                              )}
+                            </span>
+                            <MoreMenu inRow groups={rowActions} />
                           </span>
                         </td>
                       ) : null}

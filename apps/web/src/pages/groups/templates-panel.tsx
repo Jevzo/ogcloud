@@ -6,8 +6,8 @@ import {
   type TemplateVersionView,
 } from "@ogcloud/api-client";
 import {
-  ApiConnectionContext,
   getGroupGetQueryKey,
+  getJobListQueryKey,
   getTemplateListQueryKey,
   useTemplateDelete,
   useTemplateDownloadTicket,
@@ -24,7 +24,6 @@ import {
   EmptyState,
   FileButton,
   Note,
-  useToast,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -32,35 +31,35 @@ import {
   Download,
   FileArchive,
   PackagePlus,
-  Trash2,
   TriangleAlert,
   Undo2,
   Upload,
 } from "lucide-react";
-import { useCallback, useContext, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { agoColumn, monoColumn } from "../../columns.tsx";
-import {
-  loadFailure,
-  useConfirmFailure,
-  useFailureToast,
-} from "../../errors.ts";
-import { openDownload, uploadWithProgress } from "../../files.ts";
+import { Ago } from "../../ago.tsx";
+import { actorColumn, monoColumn } from "../../columns.tsx";
+import { useDeleteRecord } from "../../delete-action.tsx";
+import { loadFailure, useSend } from "../../errors.ts";
+import { openDownload } from "../../files.ts";
 import { useFormat } from "../../format.ts";
-import { useGoneSignal } from "../../leave-guard.tsx";
+import { JobNotes } from "../../jobs.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderTemplate } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
-import { UploadGuard } from "../../upload-guard.tsx";
+import { UploadNote, useUploads } from "../../upload.tsx";
 import { ImportDialog } from "./import-dialog.tsx";
-import { ImportStatus, useImports } from "./import-status.tsx";
-import { takesPacks } from "./pack-import.ts";
+import { type PackChoice, takesPacks, usePackImport } from "./pack-import.ts";
 
 const GZIP = "application/gzip";
 const SHORT_HASH = 12;
 const columns = columnsFor<TemplateVersionView>();
+
+/** What tells versions apart that were made alike, and short enough to type. */
+const shortHash = ({ sha256 }: TemplateVersionView) =>
+  sha256.slice(0, SHORT_HASH);
 
 interface TemplatesPanelProps {
   groupId: string;
@@ -69,8 +68,16 @@ interface TemplatesPanelProps {
   type: GroupViewType;
   /** What the group runs, once it is known: modpacks need a mod loader. */
   profile: RuntimeProfileView | undefined;
-  /** The save of a STATIC group's server becomes the active version, while it runs and when it stops (D-0123, D-0323). */
-  mayStillSave: boolean;
+  /**
+   * What a STATIC group's next server starts from in place of a version made active now: the next save of the server
+   * still there (D-0123, D-0323), or the volume, whose files were never saved (D-0320).
+   */
+  overruledBy: "save" | "volume" | undefined;
+  /**
+   * Replaces its running servers, which keep the version they started from. None where nothing runs, for others, and for
+   * a STATIC group, whose server would save over the version just chosen as it stops.
+   */
+  restart: (() => void) | undefined;
 }
 
 /** A group's template versions (D-0042): upload a new one, make one active, download or delete the rest. */
@@ -79,25 +86,24 @@ export function TemplatesPanel({
   open,
   type,
   profile,
-  mayStillSave,
+  overruledBy,
+  restart,
 }: TemplatesPanelProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
-  const keepOpen = useConfirmFailure();
   const format = useFormat();
+  // A version has no name: it goes by where it came from and when.
+  const nameOf = ({ source, createdAt }: TemplateVersionView) =>
+    t("templates.named", {
+      source: t(`templates.source.${source}`),
+      time: format.dateTime(new Date(createdAt)),
+    });
   const client = useQueryClient();
-  const connection = useContext(ApiConnectionContext);
   const canWrite = useCan("templates:write");
   // A server's own push reaches no open page by itself.
   const versions = useTemplateList(groupId, {
     query: { refetchInterval: open ? LIVE_REFRESH_MS : false },
   });
-  const [progress, setProgress] = useState<number | null>(null);
-  const pending = usePendingAction<
-    "activate" | "delete",
-    TemplateVersionView
-  >();
+  const pending = usePendingAction<"activate", TemplateVersionView>();
   const refresh = useCallback(
     () =>
       invalidatePaths(client, [
@@ -107,71 +113,92 @@ export function TemplatesPanel({
     [client, groupId],
   );
   const [importing, setImporting] = useState(false);
-  const imports = useImports(groupId, refresh);
-  const goneSignal = useGoneSignal();
-  const uploading =
-    progress !== null || typeof imports.starting?.sent === "number";
+  const uploads = useUploads();
+  const importPack = usePackImport(uploads.send);
+  const startImport = useSend((pack: PackChoice) =>
+    importPack(groupId, pack).finally(() =>
+      invalidatePaths(client, [getJobListQueryKey()[0]]),
+    ),
+  );
   const ticket = useTemplateDownloadTicket();
   const promote = useTemplatePromote({ mutation: { onSettled: refresh } });
-  const remove = useTemplateDelete({ mutation: { onSettled: refresh } });
+  const deleteVersion = useTemplateDelete();
+  const remove = useDeleteRecord<TemplateVersionView>({
+    label: t("templates.delete"),
+    name: shortHash,
+    description: (version) =>
+      t("templates.deleteDescription", { version: nameOf(version) }),
+    remove: ({ id }) => deleteVersion.mutateAsync({ groupId, versionId: id }),
+    listPaths: [
+      getTemplateListQueryKey(groupId)[0],
+      getGroupGetQueryKey(groupId)[0],
+    ],
+  });
   const rows = [...(versions.data?.data ?? [])].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
   const active = rows.find((version) => version.active);
-  const short = (version: TemplateVersionView) =>
-    version.sha256.slice(0, SHORT_HASH);
 
-  const upload = (file: File) => {
-    if (connection === null) return;
-    setProgress(0);
-    const gone = goneSignal();
-    uploadWithProgress<TemplateVersionView>(
-      connection,
-      getTemplateUploadUrl(groupId),
-      file,
-      GZIP,
-      (sent, total) => setProgress(total === 0 ? 0 : sent / total),
-      gone,
-    )
-      .then(
-        () =>
-          toast({
-            message:
-              type === "STATIC"
-                ? t("templates.uploadedActive")
-                : t("templates.uploaded"),
-          }),
-        (error: unknown) => {
-          // Whoever left the page was asked, and knows that the upload stopped.
-          if (gone?.aborted !== true) failed(error);
-        },
-      )
-      .finally(() => {
-        setProgress(null);
-        void refresh();
-      });
-  };
-  const download = (version: TemplateVersionView) => {
-    // Not through callbacks of mutate, which only the last of several downloads would get.
-    ticket
-      .mutateAsync({ groupId, versionId: version.id })
-      .then(
-        ({ data }) =>
-          openDownload(getTemplateDownloadGetUrl({ ticket: data.ticket })),
-        failed,
-      );
-  };
+  const upload = useSend(
+    (file: File) =>
+      uploads
+        .send<TemplateVersionView>(file, getTemplateUploadUrl(groupId), GZIP)
+        .finally(refresh),
+    {
+      done: (uploaded) =>
+        uploaded === undefined
+          ? undefined
+          : overruledBy !== undefined
+            ? {
+                message: t(`templates.overruled.${overruledBy}.uploaded`),
+                tone: "warning",
+              }
+            : t(
+                type === "STATIC"
+                  ? "templates.uploadedActive"
+                  : "templates.uploaded",
+              ),
+    },
+  );
+  const download = useSend(
+    ({ id }: TemplateVersionView) =>
+      ticket.mutateAsync({ groupId, versionId: id }),
+    {
+      record: nameOf,
+      onDone: ({ data }) =>
+        openDownload(getTemplateDownloadGetUrl({ ticket: data.ticket })),
+    },
+  );
+  const activate = useSend(
+    ({ id }: TemplateVersionView) =>
+      promote.mutateAsync({ groupId, data: { versionId: id } }),
+    {
+      record: nameOf,
+      done: (_, version) => ({
+        message: t(
+          overruledBy === undefined
+            ? "templates.activated"
+            : `templates.overruled.${overruledBy}.activated`,
+          { version: nameOf(version) },
+        ),
+        ...(overruledBy !== undefined && { tone: "warning" }),
+        ...(restart !== undefined && {
+          // Its dialog is the page's.
+          ofPage: true,
+          action: { label: t("groups.actions.restart"), onPress: restart },
+        }),
+      }),
+    },
+  );
 
   const versionColumns = useMemo(
     () =>
       columns.columns([
-        columns.accessor("sha256", {
-          header: () => t("templates.columns.version"),
+        columns.accessor("createdAt", {
+          header: () => t("fields.created"),
           cell: (cell) => (
             <span className="flex items-center gap-2">
-              <span className="font-mono text-mono">
-                {cell.getValue().slice(0, SHORT_HASH)}
-              </span>
+              <Ago at={cell.getValue()} className="font-label" />
               {cell.row.original.active ? (
                 <Badge tone="success" icon={CircleCheck}>
                   {t("templates.active")}
@@ -188,24 +215,24 @@ export function TemplatesPanel({
             </span>
           ),
         }),
+        actorColumn(
+          columns,
+          "createdBy",
+          t("fields.by"),
+          (version) => version.createdBy,
+        ),
         columns.accessor("sizeBytes", {
-          header: () => t("templates.columns.size"),
+          header: () => t("fields.size"),
           meta: { numeric: true },
           cell: (cell) => (
             <span className="text-text-2">{format.bytes(cell.getValue())}</span>
           ),
         }),
-        agoColumn(
-          columns,
-          "createdAt",
-          t("templates.columns.created"),
-          (version) => version.createdAt,
-        ),
         monoColumn(
           columns,
-          "createdBy",
-          t("templates.columns.by"),
-          (version) => version.createdBy,
+          "version",
+          t("templates.columns.version"),
+          shortHash,
         ),
       ]),
     [t, format],
@@ -213,20 +240,25 @@ export function TemplatesPanel({
 
   return (
     <div className="flex flex-col gap-6">
-      <UploadGuard when={() => uploading} />
-      {mayStillSave ? (
+      {overruledBy === "save" ? (
         <Note tone="warning" icon={TriangleAlert}>
           {t("templates.staticWarning")}
         </Note>
       ) : null}
-      <ImportStatus
-        imports={imports}
-        activate={(jobId) => {
+      <UploadNote uploads={uploads} />
+      <JobNotes
+        kinds={["template.import"]}
+        groupId={groupId}
+        onFinished={refresh}
+        next={({ id }) => {
           // The imported version has its job's id (D-0273).
-          const version = rows.find(({ id }) => id === jobId);
+          const version = rows.find((row) => row.id === id);
           return !canWrite || version === undefined || version.active
             ? undefined
-            : () => pending.open("activate", version);
+            : {
+                label: t("templates.activate"),
+                onPress: () => pending.open("activate", version),
+              };
         }}
       />
       <Card
@@ -239,7 +271,7 @@ export function TemplatesPanel({
                 <Button
                   size="sm"
                   icon={PackagePlus}
-                  disabled={imports.starting !== null}
+                  disabled={uploads.running !== null}
                   onClick={() => setImporting(true)}
                 >
                   {t("templates.import.open")}
@@ -249,14 +281,10 @@ export function TemplatesPanel({
                 size="sm"
                 accept=".tar.gz,.tgz,application/gzip"
                 icon={Upload}
-                loading={progress !== null}
-                onPick={upload}
+                loading={uploads.running !== null}
+                onPick={(file) => void upload(file)}
               >
-                {progress === null
-                  ? t("templates.upload")
-                  : t("templates.uploading", {
-                      percent: format.percent(progress),
-                    })}
+                {t("templates.upload")}
               </FileButton>
             </>
           ) : undefined
@@ -265,7 +293,8 @@ export function TemplatesPanel({
         <p className="mb-2 px-4 text-small text-text-3">
           {type === "STATIC"
             ? t("templates.descriptionStatic")
-            : t("templates.descriptionDynamic")}
+            : t("templates.descriptionDynamic")}{" "}
+          {t("templates.kept")}
         </p>
         <DataTable
           label={t("templates.title")}
@@ -274,54 +303,27 @@ export function TemplatesPanel({
           columns={versionColumns}
           getRowId={(version) => version.id}
           placeholder={placeholderTemplate}
-          actions={(version) => ({
-            inline: [
+          actions={(version) => [
+            [
               {
                 label: t("templates.download"),
                 icon: Download,
-                onPress: () => download(version),
+                inline: true,
+                onSelect: () => download(version),
               },
               ...(canWrite && !version.active
                 ? [
                     {
                       label: t("templates.activate"),
                       icon: Undo2,
-                      onPress: () => pending.open("activate", version),
+                      inline: true,
+                      onSelect: () => pending.open("activate", version),
                     },
                   ]
                 : []),
             ],
-            menu: [
-              [
-                {
-                  label: t("templates.download"),
-                  icon: Download,
-                  onSelect: () => download(version),
-                },
-                ...(canWrite && !version.active
-                  ? [
-                      {
-                        label: t("templates.activate"),
-                        icon: Undo2,
-                        onSelect: () => pending.open("activate", version),
-                      },
-                    ]
-                  : []),
-              ],
-              ...(canWrite && !version.active
-                ? [
-                    [
-                      {
-                        label: t("templates.delete"),
-                        icon: Trash2,
-                        danger: true,
-                        onSelect: () => pending.open("delete", version),
-                      },
-                    ],
-                  ]
-                : []),
-            ],
-          })}
+            canWrite && !version.active ? [remove.itemFor(version)] : [],
+          ]}
           loading={versions.isPending}
           empty={
             <EmptyState
@@ -349,55 +351,38 @@ export function TemplatesPanel({
               </p>
             )
           }
-          onPick={imports.start}
+          onPick={(pack) => {
+            const started = startImport(pack);
+            // A file takes its time, which the note behind the dialog shows.
+            return pack.from === "file" ? undefined : started;
+          }}
         />
       ) : null}
       <ConfirmDialog
         open={pending.isOpen("activate")}
         onOpenChange={pending.onOpenChange}
-        title={t("templates.activateTitle", {
-          version: pending.target === undefined ? "" : short(pending.target),
-        })}
+        title={t("templates.activateTitle")}
         description={
-          active !== undefined &&
-          pending.target !== undefined &&
-          pending.target.createdAt < active.createdAt
-            ? t("templates.rollbackDescription")
-            : t("templates.activateDescription")
+          pending.target === undefined
+            ? ""
+            : t(
+                overruledBy !== undefined
+                  ? `templates.overruled.${overruledBy}.activate`
+                  : type === "STATIC"
+                    ? "templates.activateStatic"
+                    : active !== undefined &&
+                        pending.target.createdAt < active.createdAt
+                      ? "templates.rollbackDescription"
+                      : "templates.activateDescription",
+                { version: nameOf(pending.target) },
+              )
         }
         confirmLabel={t("templates.activate")}
         onConfirm={() =>
-          pending.target === undefined
-            ? undefined
-            : promote
-                .mutateAsync({
-                  groupId,
-                  data: { versionId: pending.target.id },
-                })
-                .then(
-                  () => toast({ message: t("templates.activated") }),
-                  keepOpen,
-                )
+          pending.target === undefined ? undefined : activate(pending.target)
         }
       />
-      <ConfirmDialog
-        open={pending.isOpen("delete")}
-        onOpenChange={pending.onOpenChange}
-        title={t("templates.deleteTitle")}
-        description={t("templates.deleteDescription")}
-        confirmLabel={t("templates.delete")}
-        typedName={pending.target === undefined ? "" : short(pending.target)}
-        onConfirm={() =>
-          pending.target === undefined
-            ? undefined
-            : remove
-                .mutateAsync({ groupId, versionId: pending.target.id })
-                .then(
-                  () => toast({ message: t("templates.deleted") }),
-                  keepOpen,
-                )
-        }
-      />
+      {remove.dialog}
     </div>
   );
 }

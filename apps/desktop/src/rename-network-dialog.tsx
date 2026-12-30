@@ -18,22 +18,17 @@ export function RenameNetworkDialog({
 }: RenameNetworkDialogProps) {
   const { t } = useTranslation("desktop");
   const [name, setName] = useState(network.name);
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   useOnOpen(open, () => {
     setName(network.name);
     setProblem(undefined);
   });
   const submit = () => {
-    setBusy(true);
     setProblem(undefined);
-    app
-      .renameNetwork(network.id, name)
-      .then(
-        () => onOpenChange(false),
-        (error: unknown) => setProblem(refusalOf(error, t)),
-      )
-      .finally(() => setBusy(false));
+    return app.renameNetwork(network.id, name).catch((error: unknown) => {
+      setProblem(refusalOf(error, t));
+      return false;
+    });
   };
   return (
     <ActionDialog
@@ -42,7 +37,6 @@ export function RenameNetworkDialog({
       title={t("networks.rename.title", { name: network.name })}
       submitLabel={t("networks.rename.action")}
       onSubmit={submit}
-      busy={busy}
     >
       <NameField
         value={name}

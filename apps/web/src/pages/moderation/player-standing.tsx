@@ -4,12 +4,19 @@ import { Badge, Button, Note } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
 import { useFormat } from "../../format.ts";
 import { useCan } from "../../permissions.ts";
+import { isFirstTry } from "../../queries.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
 import type { usePunishmentActions } from "./punishment-actions.tsx";
 import { KIND_LOOK, LASTING_KINDS } from "./punishment-look.tsx";
 
-/** What holds a player back right now, for those who may see it: of each kind the one that ends last, as in game. */
-export function useStanding(uuid: string, enabled: boolean): PunishmentView[] {
+/**
+ * What holds a player back right now, for those who may see it: of each kind the one that ends last, as in game.
+ * Nothing until it is known; whoever may not see it, or could not load it, gets an empty list.
+ */
+export function useStanding(
+  uuid: string,
+  enabled = true,
+): PunishmentView[] | undefined {
   const canRead = useCan("moderation:read");
   const running = usePunishmentList(
     { playerUuid: uuid, running: true },
@@ -17,6 +24,7 @@ export function useStanding(uuid: string, enabled: boolean): PunishmentView[] {
       query: { enabled: enabled && canRead, refetchInterval: LIVE_REFRESH_MS },
     },
   );
+  if (isFirstTry(running)) return undefined;
   const all = running.data?.data.items ?? [];
   const end = ({ endsAt }: PunishmentView) =>
     endsAt == null ? Number.POSITIVE_INFINITY : Date.parse(endsAt);
@@ -29,9 +37,9 @@ export function useStanding(uuid: string, enabled: boolean): PunishmentView[] {
 }
 
 export function StandingBadges({
-  standing,
+  standing = [],
 }: {
-  standing: readonly PunishmentView[];
+  standing: readonly PunishmentView[] | undefined;
 }) {
   const { t } = useTranslation("web");
   return standing.map(({ kind }) => (
@@ -43,10 +51,10 @@ export function StandingBadges({
 
 /** Until when a player is banned or muted and why, with the way to end it early. */
 export function StandingNotes({
-  standing,
+  standing = [],
   actions,
 }: {
-  standing: readonly PunishmentView[];
+  standing: readonly PunishmentView[] | undefined;
   actions: ReturnType<typeof usePunishmentActions>;
 }) {
   const { t } = useTranslation("web");

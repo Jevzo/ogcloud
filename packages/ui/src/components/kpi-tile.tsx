@@ -32,7 +32,6 @@ interface KpiTileProps {
   warn?: boolean;
   /** For a value that moves all the time, such as used memory: its changes do not flash. */
   restless?: boolean;
-  className?: string;
 }
 
 // The tile's frame and label, shared by numbers and facts.
@@ -57,20 +56,13 @@ export function KpiTile({
   breakdown,
   warn = false,
   restless = false,
-  className,
 }: KpiTileProps) {
   const loading = useLoading();
   const shown = useCountUp(value, !loading);
   const flashes = useFlashes(value, !loading && !restless);
   const TrendIcon = delta === undefined ? null : TREND_ICONS[delta.trend];
   return (
-    <section
-      className={cn(
-        TILE,
-        warn && "border-warning/40 bg-warning-soft",
-        className,
-      )}
-    >
+    <section className={cn(TILE, warn && "border-warning/40 bg-warning-soft")}>
       <h2 className={TILE_LABEL}>{label}</h2>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span
@@ -208,15 +200,13 @@ export function FactTile({
   label,
   value,
   caption,
-  className,
 }: {
   label: string;
   value: ReactNode;
   caption?: ReactNode;
-  className?: string;
 }) {
   return (
-    <section className={cn(TILE, className)}>
+    <section className={TILE}>
       <h2 className={TILE_LABEL}>{label}</h2>
       <span data-skeleton="" className="text-title wrap-anywhere">
         {value}

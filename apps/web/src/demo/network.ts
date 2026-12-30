@@ -35,6 +35,7 @@ import { HttpStatus } from "../http.ts";
 import * as first from "../mocks/fixtures.ts";
 import { settingsWithIcon } from "../mocks/icon.ts";
 import { packNameOf } from "../mocks/modrinth.ts";
+import { searchIn } from "../mocks/search.ts";
 import { DAY_MS, iso, MINUTE_MS } from "../timing.ts";
 import { Cases } from "./cases.ts";
 import type { Person } from "./crowd.ts";
@@ -49,7 +50,6 @@ const FILES_A_SECOND = 8;
 const KEPT_VERSIONS = 3;
 const SAVED_BYTES = 187_400_000;
 const RECENT = 10;
-const FOUND = 5;
 const BYPASS = "ogcloud.maintenance.bypass";
 const DURATION_PARTS = /(\d+)([YMwdhms])/g;
 const SECONDS: Readonly<Record<string, number>> = {
@@ -173,25 +173,19 @@ export class DemoNetwork {
     const now = this.#settle();
     const point = (overview: OverviewView, at: number): LoadPointView => ({
       at: iso(at),
-      ...loadOf(overview, groupId),
+      ...first.loadOf(overview, groupId),
     });
-    const [start, whole] = [loadOf(this.#start, groupId), loadOf(this.#start)];
     const before = first
-      .loadHistory()
+      .loadHistory(groupId, this.#start)
       .points.slice(0, -1)
-      .filter(({ at }) => Date.parse(at) >= now - DAY_MS)
-      .map(({ at, players, running }) => ({
-        at,
-        players: Math.round((players * start.players) / whole.players),
-        running: Math.max(
-          Math.min(start.running, 1),
-          Math.round((running * start.running) / whole.running),
-        ),
-      }));
+      .filter(({ at }) => Date.parse(at) >= now - DAY_MS);
     return {
       points: [
         ...before,
-        ...this.#samples.map(({ at, overview }) => point(overview, at)),
+        ...this.#samples
+          // A sample of this very moment would stand there twice.
+          .filter(({ at }) => at !== now)
+          .map(({ at, overview }) => point(overview, at)),
         point(this.#overviewAt(now), now),
       ],
     };
@@ -208,9 +202,9 @@ export class DemoNetwork {
     );
   }
 
-  players(name?: string | null): PlayerView[] {
+  players(name?: string | null, rankId?: string | null): PlayerView[] {
     const start = name?.toLowerCase() ?? "";
-    const now = this.#settle();
+    this.#settle();
     const sessions = new Map(
       this.#present().map(({ uuid, session }) => [uuid, session]),
     );
@@ -218,6 +212,7 @@ export class DemoNetwork {
       .everybody()
       .sort((a, b) => a.uuid.localeCompare(b.uuid))
       .filter((person) => person.name.toLowerCase().startsWith(start))
+      .filter((person) => rankId == null || person.rankId === rankId)
       .map((person) => {
         const session = sessions.get(person.uuid) ?? null;
         return {
@@ -227,7 +222,8 @@ export class DemoNetwork {
           rankExpiresAt:
             person.rankEndsAt === null ? null : iso(person.rankEndsAt),
           firstSeenAt: iso(person.firstSeenAt),
-          lastSeenAt: iso(session === null ? person.leftAt : now),
+          // While somebody is on, that is when they joined, as the API stores it.
+          lastSeenAt: session?.connectedAt ?? iso(person.leftAt),
           session,
         };
       });
@@ -239,24 +235,15 @@ export class DemoNetwork {
     );
   }
 
-  search(text: string): SearchResult {
-    const wanted = text.toLowerCase();
-    return {
-      groups: this.#groups
-        .map(({ id }) => id)
-        .filter((id) => id.includes(wanted)),
-      servers: this.servers()
-        .filter(({ displayName }) => displayName.includes(wanted))
-        .slice(0, FOUND),
-      players: this.players(text)
-        .slice(0, FOUND)
-        .map(({ uuid, name, session }) => ({
-          uuid,
-          name,
-          online: session != null,
-        })),
-    };
-  }
+  search = (text: string): SearchResult =>
+    searchIn(
+      {
+        groups: this.#groups,
+        servers: this.servers(),
+        players: this.players(),
+      },
+      text,
+    );
 
   groups = (): GroupView[] => this.#groups;
   deletedGroups = (): DeletedGroupView[] => this.#deleted;
@@ -308,7 +295,7 @@ export class DemoNetwork {
     this.#audit.unshift({
       id: this.#id("b"),
       occurredAt: iso(this.#now()),
-      actor: "user:mira",
+      actor: first.OWN_ACTOR,
       action,
       targetType: action.split("/")[3] ?? "",
       targetId,
@@ -319,11 +306,10 @@ export class DemoNetwork {
   requestServer(groupId: string): string {
     const now = this.#settle();
     const group = this.group(groupId);
-    const own = this.#machines(groupId).length;
-    if (own >= group.settings.scaling.maxInstances)
+    if (group.type === "STATIC" && this.#machines(groupId).length > 0)
       throw new Refusal(
         HttpStatus.CONFLICT,
-        `${groupId} already has all the servers it may have (${group.settings.scaling.maxInstances})`,
+        `Group ${groupId} is STATIC and has its one server already`,
       );
     return this.#world.start(group, now);
   }
@@ -641,6 +627,7 @@ export class DemoNetwork {
         type: group.type,
         maintenance: group.settings.maintenance,
         crashLoopPaused: this.#paused.has(group.id),
+        lastFailure: this.#paused.has(group.id) ? first.lastFailure : null,
         saveFailed: false,
         running,
         pending: own.length - running - stopping,
@@ -770,7 +757,7 @@ export class DemoNetwork {
       completedSteps: 0,
       totalSteps,
       message,
-      createdBy: "user:mira",
+      createdBy: first.OWN_ACTOR,
       createdAt: at,
       startedAt: at,
       finishedAt: null,
@@ -846,20 +833,6 @@ function done(job: JobView, now: number, message: string): Partial<JobView> {
     completedSteps: job.totalSteps,
     message,
     finishedAt: iso(now),
-  };
-}
-
-/** The players and running servers of a group, or of the network. */
-function loadOf(
-  { groups, playersOnline }: OverviewView,
-  groupId?: string | null,
-) {
-  const group = groups.find(({ id }) => id === groupId);
-  if (groupId)
-    return { players: group?.players ?? 0, running: group?.running ?? 0 };
-  return {
-    players: playersOnline,
-    running: groups.reduce((sum, { running }) => sum + running, 0),
   };
 }
 

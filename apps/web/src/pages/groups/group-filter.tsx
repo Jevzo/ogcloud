@@ -1,6 +1,6 @@
 import { FilterBar, Select } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
-import type { useListFilters } from "../../list-filters.ts";
+import { useListFilters } from "../../list-filters.ts";
 
 // No group id can be "*" (they are DNS labels), so it stands for every group.
 export const ALL_GROUPS = "*";
@@ -30,15 +30,22 @@ export function GroupFilter({
   return (
     <Select
       className="w-48"
-      aria-label={t("servers.filters.group")}
+      aria-label={t("fields.group")}
       options={[
-        { value: ALL_GROUPS, label: t("servers.filters.allGroups") },
+        { value: ALL_GROUPS, label: t("fields.allGroups") },
         ...named.map((id) => ({ value: id, label: id })),
       ]}
       value={value}
       onValueChange={onValueChange}
     />
   );
+}
+
+/** The filter of a list of what stands in the worlds of groups, such as NPCs, and the group as its query takes it. */
+export function useGroupRecords() {
+  const list = useListFilters(GROUP_ONLY);
+  const { group } = list.filters;
+  return { list, query: group === ALL_GROUPS ? undefined : { groupId: group } };
 }
 
 /** The bar above a list that only its group narrows. */

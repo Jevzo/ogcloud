@@ -27,8 +27,13 @@ import { useTranslation } from "react-i18next";
 import { signInFor } from "../../auth.ts";
 import { refusalOf, useFailureToast } from "../../errors.ts";
 import { HttpStatus, statusOf } from "../../http.ts";
+import {
+  ChosenPasswordFields,
+  chosenPasswordProblems,
+  NO_PASSWORD,
+} from "../../passwords.tsx";
 import { useSession } from "../../session-context.ts";
-import { passwordProblem } from "../users/new-password-field.tsx";
+import { accountProblems } from "../users/account-rules.ts";
 import {
   SetupFrame,
   type SetupStep,
@@ -77,7 +82,7 @@ function Setup() {
             loading={status.isFetching}
             onClick={() => void status.refetch()}
           >
-            {t("errors.retry")}
+            {t("actions.retry")}
           </Button>
         </StepActions>
       </SetupFrame>
@@ -157,7 +162,11 @@ function TokenStep({
       ) : null}
       <div className="flex flex-col gap-1.5">
         <span className="font-label">{t("setup.token.where")}</span>
-        <CopyField value={TOKEN_COMMAND} label={t("setup.token.command")} />
+        <CopyField
+          value={TOKEN_COMMAND}
+          label={t("setup.token.command")}
+          hideLabel
+        />
         <span className="text-small text-text-3">
           {t("setup.token.infisical")}
         </span>
@@ -176,7 +185,7 @@ function TokenStep({
       </CheckedField>
       <StepActions>
         <Button type="submit" kind="primary" icon={KeyRound}>
-          {t("setup.next")}
+          {t("actions.continue")}
         </Button>
       </StepActions>
     </CheckedForm>
@@ -197,11 +206,8 @@ function OwnerStep({
   const { t } = useTranslation("web");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [repeated, setRepeated] = useState("");
+  const [chosen, setChosen] = useState(NO_PASSWORD);
   const complete = useSetupComplete();
-  const mismatch =
-    repeated === password ? undefined : t("account.password.mismatch");
   const problem = ownerProblem(complete.error, t);
 
   const create = () =>
@@ -211,7 +217,7 @@ function OwnerStep({
           setupToken: token,
           username: username.trim(),
           email: email.trim(),
-          password,
+          password: chosen.password,
         },
       },
       {
@@ -223,10 +229,8 @@ function OwnerStep({
     );
   const check = useCheck(
     {
-      username: username.trim() === "" ? t("forms.required") : undefined,
-      email: email.includes("@") ? undefined : t("forms.email"),
-      password: passwordProblem(password, t),
-      repeated: mismatch,
+      ...accountProblems({ username, email }, t),
+      ...chosenPasswordProblems(chosen, t),
     },
     create,
   );
@@ -254,7 +258,7 @@ function OwnerStep({
             />
           )}
         </CheckedField>
-        <CheckedField name="email" label={t("users.form.email")}>
+        <CheckedField name="email" label={t("fields.email")}>
           {(control) => (
             <Input
               {...control}
@@ -265,37 +269,8 @@ function OwnerStep({
             />
           )}
         </CheckedField>
-        <CheckedField
-          name="password"
-          label={t("account.password.new")}
-          hint={t("users.password.hint")}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          )}
-        </CheckedField>
-        <CheckedField
-          name="repeated"
-          label={t("account.password.repeat")}
-          error={repeated === "" ? undefined : mismatch}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="password"
-              autoComplete="new-password"
-              value={repeated}
-              onChange={(event) => setRepeated(event.target.value)}
-            />
-          )}
-        </CheckedField>
       </div>
+      <ChosenPasswordFields value={chosen} onChange={setChosen} />
       <StepActions>
         <Button kind="ghost" onClick={onBack}>
           {t("setup.back")}

@@ -4,6 +4,7 @@ import io.ogwars.cloud.domain.crashloop.CrashLoopPolicy
 import io.ogwars.cloud.domain.crashloop.CrashLoopStatus
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.store.CrashFailureStore
+import io.ogwars.cloud.domain.store.StartFailure
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.time.Clock
@@ -22,8 +23,9 @@ class CrashLoopBreaker(
     fun recordFailure(
         groupId: GroupId,
         serverId: UUID,
+        reason: String,
     ) {
-        failures.record(groupId, serverId, clock.instant(), policy.window)
+        failures.record(groupId, serverId, StartFailure(clock.instant(), reason), policy.window)
         status(groupId)
     }
 
