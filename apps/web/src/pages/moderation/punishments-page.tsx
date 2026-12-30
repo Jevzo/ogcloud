@@ -10,7 +10,7 @@ import {
   Segmented,
   Select,
 } from "@ogcloud/ui";
-import { Gavel } from "lucide-react";
+import { Flag, Gavel } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn } from "../../columns.tsx";
@@ -21,6 +21,7 @@ import { ListPage } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
 import { useCanOpen } from "../../permissions.ts";
 import { placeholderPunishment } from "../../placeholders.ts";
+import { usePageItem } from "../../record-drawer.tsx";
 import { RecordList } from "../../record-list.tsx";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
 import { PlayerSearch } from "../players/player-search.tsx";
@@ -77,6 +78,11 @@ export function PunishmentsPage() {
   const canOpenPlayers = useCanOpen("/players");
   const actions = usePunishmentActions();
   const contentOf = usePunishmentContent();
+  const pageItem = usePageItem(t("punishments.openCase"));
+  const caseItem = (caseId: string) => ({
+    ...pageItem({ to: "/cases/$caseId", params: { caseId } }),
+    icon: Flag,
+  });
 
   const { state, kind, name } = settled;
   const params: PunishmentListParams = {
@@ -141,9 +147,12 @@ export function PunishmentsPage() {
         columns.display({
           id: "state",
           header: () => t("punishments.columns.state"),
-          cell: ({ row: { original } }) => (
-            <PunishmentStateBadge punishment={original} />
-          ),
+          cell: ({ row: { original } }) =>
+            original.kind === "KICK" ? (
+              <Unknown />
+            ) : (
+              <PunishmentStateBadge punishment={original} />
+            ),
         }),
         columns.accessor(sortedEnd, {
           id: "end",
@@ -209,7 +218,10 @@ export function PunishmentsPage() {
             ? undefined
             : { to: "/players/$playerId", params: { playerId: playerUuid } }
         }
-        actions={(punishment) => [actions.itemsFor(punishment)]}
+        actions={(punishment) => [
+          punishment.caseId == null ? [] : [caseItem(punishment.caseId)],
+          actions.itemsFor(punishment),
+        ]}
         drawer={contentOf}
       />
       {actions.dialogs}

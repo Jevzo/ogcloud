@@ -11,6 +11,7 @@ import {
 import { ModerationSettingUpdateBody } from "@ogcloud/api-client/zod";
 import { Card } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { WhenLoaded } from "../../detail-page.tsx";
 import { EditorForm, useRecordForm } from "../../editing.tsx";
@@ -34,8 +35,13 @@ const SettingsForm = settingsSchema<ModerationSettingsFields>(
   ModerationSettingUpdateBody,
 );
 
+interface ChangedProps {
+  /** Tells the page whether something here is not saved yet, which its tab then says. */
+  onChanged: (changed: boolean) => void;
+}
+
 /** What the punished read unless their template says it otherwise, what muted players cannot use, and what for one reports. */
-export function TextsTab() {
+export function TextsTab({ onChanged }: ChangedProps) {
   const { t } = useTranslation("web");
   const settings = useModerationSettingGet();
   const failure = loadFailure(settings, t);
@@ -44,12 +50,15 @@ export function TextsTab() {
     return <LoadFailed failure={failure} />;
   return (
     <WhenLoaded subject={view} placeholder={placeholderModeration}>
-      {(loaded) => <TextsEditor view={loaded} />}
+      {(loaded) => <TextsEditor view={loaded} onChanged={onChanged} />}
     </WhenLoaded>
   );
 }
 
-function TextsEditor({ view }: { view: ModerationSettingsView }) {
+function TextsEditor({
+  view,
+  onChanged,
+}: ChangedProps & { view: ModerationSettingsView }) {
   const { t } = useTranslation("web");
   const canWrite = useCan("moderation:configure");
   const update = useModerationSettingUpdate();
@@ -67,6 +76,8 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
   };
   const permanent = useTextValidator("PERMANENT_TEXT");
   const settings = useStore(form.store, (state) => state.values.settings);
+  const changed = edits.changes > 0;
+  useEffect(() => onChanged(changed), [onChanged, changed]);
 
   return (
     <EditorForm

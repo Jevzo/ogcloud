@@ -27,8 +27,13 @@ export function ChatRuleCreatePage() {
     schema: CreateForm,
     create: (settings) => mutateAsync({ data: { settings } }),
     listPath: getChatRuleListQueryKey()[0],
-    done: t("chatRules.created"),
-    onCreated: () => void navigate({ ...CHAT_RULE_LIST, ignoreBlocker: true }),
+    done: ({ data }) => t("editing.created", { name: data.settings.name }),
+    onCreated: ({ data: { id } }) =>
+      void navigate({
+        to: "/moderation/rules/$ruleId",
+        params: { ruleId: id },
+        ignoreBlocker: true,
+      }),
   });
   const settings = useStore(form.store, (state) => state.values.settings);
   return (

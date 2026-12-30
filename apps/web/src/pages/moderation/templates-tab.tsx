@@ -1,6 +1,6 @@
 import type { PunishmentTemplateView } from "@ogcloud/api-client";
 import { usePunishmentTemplateList } from "@ogcloud/api-client/react";
-import { Card, columnsFor } from "@ogcloud/ui";
+import { columnsFor } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { ScrollText } from "lucide-react";
 import { useMemo } from "react";
@@ -9,7 +9,7 @@ import { DetailRow } from "../../details.tsx";
 import { RECORD_LINK } from "../../links.tsx";
 import { inFull } from "../../paged.ts";
 import { placeholderPunishmentTemplate } from "../../placeholders.ts";
-import { RecordTable } from "../../record-list.tsx";
+import { RecordList } from "../../record-list.tsx";
 import type { SettingsTabProps } from "./moderation-page.tsx";
 import { PunishmentKindBadge } from "./punishment-look.tsx";
 import {
@@ -70,35 +70,33 @@ export function TemplatesTab({ createButton, canConfigure }: SettingsTabProps) {
   );
 
   return (
-    <Card flush>
-      <RecordTable
-        label={t("moderation.tabs.templates")}
-        list={inFull(templates)}
-        columns={templateColumns}
-        getRowId={({ id }) => id}
-        placeholder={placeholderPunishmentTemplate}
-        empty={{
-          icon: ScrollText,
-          title: t("moderation.templates.empty"),
-          description: t("moderation.templates.emptyDescription"),
-          action: createButton,
-        }}
-        page={({ id }) => ({
-          to: "/moderation/templates/$templateId",
-          params: { templateId: id },
-        })}
-        remove={canConfigure ? remove : undefined}
-        drawer={({ settings }) => ({
-          title: settings.name,
-          badges: <PunishmentKindBadge kind={settings.kind} />,
-          picture: <TemplateText settings={settings} />,
-          facts: (
-            <DetailRow label={t("moderation.templates.steps")}>
-              {stepsText(settings)}
-            </DetailRow>
-          ),
-        })}
-      />
-    </Card>
+    <RecordList
+      label={t("moderation.tabs.templates")}
+      list={inFull(templates)}
+      columns={templateColumns}
+      getRowId={({ id }) => id}
+      placeholder={placeholderPunishmentTemplate}
+      empty={{
+        icon: ScrollText,
+        title: t("moderation.templates.empty"),
+        description: t("moderation.templates.emptyDescription"),
+        action: createButton,
+      }}
+      page={({ id }) => ({
+        to: "/moderation/templates/$templateId",
+        params: { templateId: id },
+      })}
+      remove={canConfigure ? remove : undefined}
+      drawer={({ settings }) => ({
+        title: settings.name,
+        badges: <PunishmentKindBadge kind={settings.kind} />,
+        picture: <TemplateText settings={settings} />,
+        facts: (
+          <DetailRow label={t("moderation.templates.steps")}>
+            {stepsText(settings)}
+          </DetailRow>
+        ),
+      })}
+    />
   );
 }

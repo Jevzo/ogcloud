@@ -1,9 +1,9 @@
 import { Button, PageHeader, Tabs } from "@ogcloud/ui";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { EditorPage } from "../../editing.tsx";
+import { ListPage } from "../../list-page.tsx";
 import { useCan } from "../../permissions.ts";
 import { ChatRulesTab } from "./chat-rules-tab.tsx";
 import { TemplatesTab } from "./templates-tab.tsx";
@@ -57,9 +57,10 @@ export function ModerationPage() {
         {t(creates.label)}
       </Button>
     );
+  const [textsChanged, setTextsChanged] = useState(false);
   const settingsTab: SettingsTabProps = { canConfigure, createButton };
   return (
-    <EditorPage>
+    <ListPage fills={tab !== "texts"}>
       <PageHeader title={t("nav.moderation")} actions={createButton} />
       <Tabs<Section>
         label={t("nav.moderation")}
@@ -85,11 +86,12 @@ export function ModerationPage() {
           {
             value: "texts",
             label: t("moderation.tabs.texts"),
-            content: <TextsTab />,
+            content: <TextsTab onChanged={setTextsChanged} />,
+            changed: textsChanged,
             keepMounted: true,
           },
         ]}
       />
-    </EditorPage>
+    </ListPage>
   );
 }

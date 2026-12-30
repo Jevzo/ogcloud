@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { DetailRow } from "../../details.tsx";
-import { RECORD_LINK } from "../../links.tsx";
+import { MENTION_LINK, PlayerLink } from "../../links.tsx";
 import {
   type DrawerContent,
   RecordDrawer,
@@ -35,7 +35,7 @@ export function usePunishmentContent({
   const lengthText = useLengthText();
   const moderatorName = useModeratorName();
   return (punishment) => {
-    const { kind, step, playerName, liftedBy, caseId } = punishment;
+    const { kind, step, playerName, playerUuid, liftedBy, caseId } = punishment;
     return {
       title: `#${punishment.number}`,
       badges: (
@@ -48,7 +48,11 @@ export function usePunishmentContent({
         <>
           {onPlayerPage ? null : (
             <DetailRow label={t("punishments.columns.player")}>
-              {playerName ?? t("actors.erased")}
+              {playerName == null ? (
+                t("actors.erased")
+              ) : (
+                <PlayerLink uuid={playerUuid}>{playerName}</PlayerLink>
+              )}
             </DetailRow>
           )}
           <DetailRow label={t("punishments.columns.reason")}>
@@ -86,7 +90,7 @@ export function usePunishmentContent({
               <Link
                 to="/cases/$caseId"
                 params={{ caseId }}
-                className={RECORD_LINK}
+                className={MENTION_LINK}
               >
                 {t("punishments.openCase")}
               </Link>

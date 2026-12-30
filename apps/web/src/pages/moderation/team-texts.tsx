@@ -10,7 +10,7 @@ import {
   Textarea,
   useCheck,
 } from "@ogcloud/ui";
-import { X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
@@ -176,7 +176,13 @@ function TextItem({
         </span>
       </div>
       {onDelete === undefined ? null : (
-        <Button kind="ghost" size="sm" icon={X} iconOnly onClick={onDelete}>
+        <Button
+          kind="ghost"
+          size="sm"
+          icon={Trash2}
+          iconOnly
+          onClick={onDelete}
+        >
           {t(`${area}.delete.action`)}
         </Button>
       )}

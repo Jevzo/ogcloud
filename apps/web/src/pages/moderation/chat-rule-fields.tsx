@@ -10,13 +10,15 @@ import {
   chatRuleUpdateBodySettingsWordsMax as MOST_WORDS,
   chatRuleUpdateBodySettingsWordsItemRegExp as WORD,
 } from "@ogcloud/api-client/zod";
-import { Card, Switch } from "@ogcloud/ui";
+import { Card, cn, linkLook, Switch } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
+import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { messageOf } from "../../errors.ts";
 import { filledIn, withFieldGroup } from "../../form.tsx";
+import { useCan } from "../../permissions.ts";
 import { type ChatRuleKind, RULE_KINDS } from "./chat-rule-look.tsx";
 import { asLines, ListField, linesIn, listProblem } from "./list-field.tsx";
 
@@ -118,6 +120,7 @@ export const ChatRuleFields = withFieldGroup({
     const { t } = useTranslation("web");
     const settings = useStore(group.store, (state) => state.values);
     const { kind, punishment } = settings;
+    const canConfigure = useCan("moderation:configure");
     const templates = usePunishmentTemplateList();
     const choices = (templates.data?.data ?? []).map((template) => ({
       value: template.id,
@@ -126,6 +129,8 @@ export const ChatRuleFields = withFieldGroup({
     const failure =
       templates.error === null ? undefined : messageOf(templates.error, t);
     const canPunish = punishment != null || choices.length > 0;
+    const needsTemplate =
+      !canPunish && !templates.isPending && failure === undefined;
     // What another kind, or no punishment, puts aside comes back with the way back.
     const aside = useRef<Partial<Record<ChatRuleKind, Partial<KindSettings>>>>(
       {},
@@ -259,9 +264,10 @@ export const ChatRuleFields = withFieldGroup({
             <Switch
               label={t("chatRules.punishment.own")}
               description={
-                canPunish || templates.isPending
-                  ? t("chatRules.punishment.ownHint")
-                  : (failure ?? t("chatRules.punishment.noTemplates"))
+                needsTemplate
+                  ? t("chatRules.punishment.noTemplates")
+                  : ((canPunish ? undefined : failure) ??
+                    t("chatRules.punishment.ownHint"))
               }
               disabled={!canPunish}
               checked={punishment != null}
@@ -273,6 +279,14 @@ export const ChatRuleFields = withFieldGroup({
                 );
               }}
             />
+            {needsTemplate && canConfigure ? (
+              <Link
+                to="/moderation/templates/new"
+                className={cn(linkLook, "self-start")}
+              >
+                {t("moderation.templates.create")}
+              </Link>
+            ) : null}
             {punishment == null ? null : (
               <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
                 <group.AppField name="punishment.templateId">

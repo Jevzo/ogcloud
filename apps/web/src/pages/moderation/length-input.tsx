@@ -13,24 +13,24 @@ const UNITS = {
 } as const;
 type Unit = keyof typeof UNITS;
 const UNIT_NAMES = Object.keys(UNITS) as Unit[];
-const FOR_EVER = "forEver";
+const PERMANENT = "permanent";
 
 interface Written {
   amount: string;
-  unit: Unit | typeof FOR_EVER;
+  unit: Unit | typeof PERMANENT;
 }
 
 const FIRST: Written = { amount: "1", unit: "days" };
 const DIGITS = /^\d{0,7}$/;
 
-/** The seconds somebody typed, null for ever, and NaN while no amount stands there. */
+/** The seconds somebody typed, null for a permanent one, and NaN while no amount stands there. */
 function secondsOf({ amount, unit }: Written): number | null {
-  if (unit === FOR_EVER) return null;
+  if (unit === PERMANENT) return null;
   return amount === "" ? Number.NaN : Number(amount) * UNITS[unit];
 }
 
 function writtenAs(seconds: number | null): Written {
-  if (seconds === null) return { amount: "", unit: FOR_EVER };
+  if (seconds === null) return { amount: "", unit: PERMANENT };
   if (Number.isNaN(seconds)) return { ...FIRST, amount: "" };
   const unit =
     UNIT_NAMES.find((name) => seconds % UNITS[name] === 0) ?? "seconds";
@@ -53,7 +53,7 @@ interface LengthInputProps {
   "aria-invalid"?: true | undefined;
 }
 
-/** How long a mute or ban lasts: an amount and its unit, or for ever. */
+/** How long a mute or ban lasts: an amount and its unit, or permanently. */
 export function LengthInput({
   id,
   value,
@@ -75,7 +75,7 @@ export function LengthInput({
   };
   return (
     <div className="flex gap-2">
-      {unit === FOR_EVER ? null : (
+      {unit === PERMANENT ? null : (
         <Input
           {...state}
           id={id}
@@ -91,7 +91,7 @@ export function LengthInput({
         />
       )}
       <Select
-        {...(unit === FOR_EVER ? { ...state, id } : {})}
+        {...(unit === PERMANENT ? { ...state, id } : {})}
         className="w-36"
         aria-label={t("punishments.length.unit", { label })}
         options={[
@@ -102,15 +102,15 @@ export function LengthInput({
               value: name,
               label: t(`punishments.length.units.${name}`),
             })),
-          { value: FOR_EVER, label: t("punishments.forEver") },
+          { value: PERMANENT, label: t("punishments.permanent") },
         ]}
         value={unit}
         onValueChange={(next) =>
           change(
-            next === FOR_EVER
+            next === PERMANENT
               ? { amount: "", unit: next }
               : {
-                  amount: unit === FOR_EVER ? FIRST.amount : amount,
+                  amount: unit === PERMANENT ? FIRST.amount : amount,
                   unit: next,
                 },
           )

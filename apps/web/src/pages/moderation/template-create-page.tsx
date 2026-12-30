@@ -34,8 +34,13 @@ export function TemplateCreatePage() {
     schema: CreateForm,
     create: (settings) => mutateAsync({ data: { settings } }),
     listPath: getPunishmentTemplateListQueryKey()[0],
-    done: t("moderation.templates.created"),
-    onCreated: () => void navigate({ to: "/moderation", ignoreBlocker: true }),
+    done: ({ data }) => t("editing.created", { name: data.settings.name }),
+    onCreated: ({ data: { id } }) =>
+      void navigate({
+        to: "/moderation/templates/$templateId",
+        params: { templateId: id },
+        ignoreBlocker: true,
+      }),
   });
   const settings = useStore(form.store, (state) => state.values.settings);
 

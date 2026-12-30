@@ -145,7 +145,7 @@ export function PunishDialog({
                   : t("punishments.length.missing"),
             }
       }
-      disabled={mode === "template" && templates.length === 0}
+      disabled={mode === "template" && (none || failure !== undefined)}
       kind="danger"
       onSubmit={() =>
         sentence === undefined
@@ -179,7 +179,7 @@ export function PunishDialog({
               <Select
                 {...control}
                 placeholder={t("punishments.punish.pick")}
-                disabled={choices.isPending}
+                empty={t("punishments.punish.loading")}
                 options={templates.map((choice) => ({
                   value: choice.templateId,
                   label: choice.name,

@@ -1,6 +1,8 @@
 import type { TextPreviewRequestField } from "@ogcloud/api-client";
 import { ChatPreview, DisconnectPreview, PreviewFrame } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
+import { loadFailure } from "../../errors.ts";
+import { LoadFailed } from "../../load-failed.tsx";
 import {
   type Client,
   type PlaceholderValues,
@@ -39,9 +41,12 @@ export function PunishmentText({
   const { t } = useTranslation("web");
   const preview = useTextPreview(TEXT_FIELD[kind], text, values);
   const spans = spansOf(preview, client);
+  const failure = loadFailure(preview, t);
   return (
     <PreviewFrame label={t(`moderation.shown.${kind}`)}>
-      {kind === "MUTE" ? (
+      {failure !== undefined ? (
+        <LoadFailed failure={failure} />
+      ) : kind === "MUTE" ? (
         <ChatPreview lines={[spans]} />
       ) : (
         <DisconnectPreview spans={spans} />

@@ -79,7 +79,7 @@ export function sentenceKey(
   return kind === "KICK" || length !== null ? kind : `${kind}_EVER`;
 }
 
-/** A mute's or ban's length in words, "for ever" where it never ends. */
+/** A mute's or ban's length in words, "permanent" where it never ends. */
 export function useLengthText(): (
   seconds: number | null | undefined,
 ) => string {
@@ -87,7 +87,7 @@ export function useLengthText(): (
   const format = useFormat();
   return useCallback(
     (seconds) =>
-      seconds == null ? t("punishments.forEver") : format.duration(seconds),
+      seconds == null ? t("punishments.permanent") : format.duration(seconds),
     [t, format],
   );
 }

@@ -482,20 +482,18 @@
   },
   "chatRules": {
     "allowed": "Allowed addresses",
-    "allowedHint": "One a line, such as example.com. What is below them is allowed too, every other address is held back.",
+    "allowedHint": "One per line, such as example.com. What is below them is allowed too, every other address is held back.",
     "capitalLetters": "From",
     "capitalLettersHint": "Shorter messages pass.",
     "capitalLettersUnit": "letters",
     "capitalPercent": "Share of capitals",
     "columns": {
       "kind": "Holds back",
-      "name": "Name",
       "punishment": "Punishment",
       "state": "State",
       "what": "What exactly"
     },
     "create": "Create chat rule",
-    "created": "Chat rule created",
     "delete": {
       "action": "Delete chat rule",
       "description": "Servers stop holding messages back by it. The cases and punishments it led to stay.",
@@ -520,7 +518,7 @@
     },
     "name": "Name",
     "nameHint": "Moderators read it on the cases the rule opens.",
-    "noAddress": "{{address}} is no address; write it like example.com",
+    "noAddress": "{{address}} is not an address; write it like example.com",
     "noWord": "“{{word}}” holds a sign; write the letters themselves, and a * only at the start or the end",
     "punishment": {
       "after_one": "{{template}} after {{count}} message in {{time}}",
@@ -561,7 +559,7 @@
       "linksBut": "All but {{addresses}}",
       "repeats": "The same again within {{time}}"
     },
-    "wordsHint": "One a line, without signs such as ! or $. A single word is found also with letters drawn out, set apart or replaced, such as 1 for i. With a * at the start or the end, whatever stands there belongs to it: spam* finds spammer.",
+    "wordsHint": "One per line, without signs such as ! or $. A single word is found also with letters drawn out, set apart or replaced, such as 1 for i. With a * at the start or the end, whatever stands there belongs to it: spam* finds spammer.",
     "wordsLabel": "Words and phrases"
   },
   "clients": {
@@ -644,6 +642,7 @@
     "createLeave": "Leave",
     "createLeaveDescription": "What you filled in is lost if you leave now.",
     "createLeaveTitle": "Leave without creating it?",
+    "created": "Created {{name}}",
     "leave": "Leave without saving",
     "leaveDescription_one": "Your change is lost if you leave now.",
     "leaveDescription_other": "Your {{count}} changes are lost if you leave now.",
@@ -907,7 +906,7 @@
     "reports": {
       "code": "§ codes are not allowed in a reason.",
       "reasons": "Reasons",
-      "reasonsHint": "One a line, in the order players read them after /report. Without any, nobody can report.",
+      "reasonsHint": "One per line, in the order players read them after /report. Without any, nobody can report.",
       "title": "What players can report"
     },
     "shown": {
@@ -924,7 +923,6 @@
       "addStep": "Add a time",
       "create": "Create template",
       "createTitle": "Create punishment template",
-      "created": "Template created",
       "delete": {
         "action": "Delete template",
         "description": "Nobody can be punished by it any more, and chat rules that punish by it only hold messages back from then on. What was given by it stays as it is."
@@ -956,9 +954,9 @@
       "commandsHint": "One after the other, for example those of your chat plugins. Minecraft's own commands for talking are always blocked.",
       "commandsPlaceholder": "/reply /mail",
       "commandsTitle": "Commands muted players cannot use",
-      "noCommand": "/{{command}} is no command",
-      "permanent": "When it never ends",
-      "permanentHint": "Stands in place of {until} and {left}.",
+      "noCommand": "/{{command}} is not a command",
+      "permanent": "When it is permanent",
+      "permanentHint": "Shown instead of {until} and {left}.",
       "title": "What players read"
     }
   },
@@ -1531,7 +1529,7 @@
       "end": "End",
       "ended": "Ended",
       "ends": "Ends",
-      "kind": "Kind",
+      "kind": "Type",
       "length": "Length",
       "liftedBy": "Lifted by",
       "player": "Player",
@@ -1548,28 +1546,27 @@
     },
     "done": {
       "BAN": "Banned {{name}} for {{length}}",
-      "BAN_EVER": "Banned {{name}} for ever",
+      "BAN_EVER": "Banned {{name}} permanently",
       "KICK": "Kicked {{name}}",
       "MUTE": "Muted {{name}} for {{length}}",
-      "MUTE_EVER": "Muted {{name}} for ever"
+      "MUTE_EVER": "Muted {{name}} permanently"
     },
     "empty": "Nobody was punished yet",
     "emptyDescription": "Mutes, kicks and bans stand here, given on a player's page or in game with /ogcloud punish.",
     "filters": {
-      "allKinds": "All kinds",
+      "allKinds": "All types",
       "states": {
         "all": "All",
         "over": "Over",
         "running": "Running"
       }
     },
-    "forEver": "for ever",
     "history": {
       "BAN": "Banned for {{length}}: {{reason}}",
-      "BAN_EVER": "Banned for ever: {{reason}}",
+      "BAN_EVER": "Banned permanently: {{reason}}",
       "KICK": "Kicked: {{reason}}",
       "MUTE": "Muted for {{length}}: {{reason}}",
-      "MUTE_EVER": "Muted for ever: {{reason}}",
+      "MUTE_EVER": "Muted permanently: {{reason}}",
       "by": "by {{name}}",
       "forThis": "by {{name}}, for this case",
       "lifted": "by {{name}}, lifted since"
@@ -1614,6 +1611,7 @@
     "none": "Never punished.",
     "openCase": "Open case",
     "openPlayer": "Open player",
+    "permanent": "permanent",
     "punish": {
       "before_one": "One earlier punishment counts.",
       "before_other": "{{count}} earlier punishments count.",
@@ -1624,10 +1622,11 @@
         "KICK": "Kick",
         "MUTE": "Mute, {{length}}"
       },
-      "kind": "Kind",
-      "noTemplates": "There is no template you may use.",
+      "kind": "Type",
+      "loading": "Loading the templates",
+      "noTemplates": "Your role may use none of the templates.",
       "own": "Own reason",
-      "pick": "Pick a reason",
+      "pick": "Choose a reason",
       "reason": "Reason",
       "reasonHint": "The player reads it.",
       "runs": "still runs",
@@ -1654,11 +1653,11 @@
     },
     "stands": {
       "BAN": "Banned until {{until}}.",
-      "BAN_EVER": "Banned for ever.",
+      "BAN_EVER": "Banned permanently.",
       "KICK": "Kicked.",
       "KICK_EVER": "Kicked.",
       "MUTE": "Muted until {{until}}.",
-      "MUTE_EVER": "Muted for ever."
+      "MUTE_EVER": "Muted permanently."
     },
     "standsFor": "Reason: {{reason}}",
     "state": {

@@ -53,6 +53,7 @@ export function StepsField() {
               {steps.length === 1 ? null : (
                 <Button
                   kind="ghost"
+                  className="in-data-readonly:hidden"
                   icon={X}
                   iconOnly
                   onClick={() =>
@@ -72,7 +73,7 @@ export function StepsField() {
       {steps.length >= MOST_STEPS ? null : (
         <Button
           icon={Plus}
-          className="self-start"
+          className="self-start in-data-readonly:hidden"
           onClick={() =>
             field.handleChange([...steps, steps.at(-1) ?? FIRST_STEP])
           }
