@@ -38,6 +38,8 @@ const GRID_LINES = 4;
 // Time labels need about this much room each, so narrow charts get fewer.
 const X_TICK_SPACING = 120;
 const MIN_X_TICKS = 2;
+// Half a time label's room: a tick nearer to the chart's edge than this goes without one, or the label would leave it.
+const X_LABEL_REACH = 30;
 const DIMMED = 0.35;
 // Samples further apart than this many usual steps have a hole between them, which no line may cross.
 const GAP_STEPS = 5;
@@ -170,6 +172,10 @@ const Plot = memo(function Plot({
       ))}
       {x
         .ticks(Math.max(MIN_X_TICKS, Math.floor(width / X_TICK_SPACING)))
+        .filter(
+          (tick) =>
+            x(tick) >= X_LABEL_REACH && x(tick) <= width - X_LABEL_REACH,
+        )
         .map((tick) => (
           <text
             key={tick.getTime()}
