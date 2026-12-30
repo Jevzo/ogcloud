@@ -9,14 +9,13 @@ import {
   type TableFailure,
   Textarea,
   useCheck,
-  useToast,
 } from "@ogcloud/ui";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { UnsavedGuard } from "../../editing.tsx";
-import { useConfirmFailure, useFailureToast } from "../../errors.ts";
+import { useSend } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useMayDelete } from "../../permissions.ts";
@@ -58,8 +57,9 @@ export function TeamTexts({
   edit,
 }: TeamTextsProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const keepOpen = useConfirmFailure();
+  const remove = useSend(async (id: string) => edit?.remove(id), {
+    done: t(`${area}.delete.done`),
+  });
   const mayDelete = useMayDelete();
   const pending = usePendingAction<"delete", TeamText>();
   return (
@@ -99,14 +99,7 @@ export function TeamTexts({
         description={t(`${area}.delete.description`)}
         confirmLabel={t(`${area}.delete.action`)}
         onConfirm={() =>
-          pending.target === undefined
-            ? undefined
-            : edit
-                ?.remove(pending.target.id)
-                .then(
-                  () => toast({ message: t(`${area}.delete.done`) }),
-                  keepOpen,
-                )
+          pending.target === undefined ? undefined : remove(pending.target.id)
         }
       />
     </Card>
@@ -122,17 +115,17 @@ function NewText({
   "longest" | "add"
 >) {
   const { t } = useTranslation("web");
-  const failed = useFailureToast();
   const [text, setText] = useState("");
+  const send = useSend(add, {
+    // What was typed meanwhile is the next one.
+    onDone: () => setText((now) => (now === text ? "" : now)),
+  });
   const [sending, setSending] = useState(false);
   const check = useCheck(
     { text: text.trim() === "" ? t(`${area}.empty`) : undefined },
     () => {
       setSending(true);
-      add(text.trim())
-        // What was typed meanwhile is the next one.
-        .then(() => setText((now) => (now === text ? "" : now)), failed)
-        .finally(() => setSending(false));
+      void send(text.trim()).finally(() => setSending(false));
     },
   );
   return (

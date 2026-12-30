@@ -3,24 +3,17 @@ import {
   useSignInRuleGet,
   useSignInRuleUpdate,
 } from "@ogcloud/api-client/react";
-import { Card, ConfirmDialog, Loading, Switch, useToast } from "@ogcloud/ui";
+import { Card, ConfirmDialog, Loading, Switch } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  loadFailure,
-  useConfirmFailure,
-  useFailureToast,
-} from "../../errors.ts";
+import { loadFailure, useSend } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useIsOwner, useMe } from "../../permissions.ts";
 
 /** Who may use the dashboard beyond holding a role (D-0229): owners change it, other user managers see it. */
 export function SignInRulesCard() {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
-  const keepOpen = useConfirmFailure();
   const queries = useQueryClient();
   const isOwner = useIsOwner();
   const me = useMe();
@@ -29,17 +22,20 @@ export function SignInRulesCard() {
   const [confirming, setConfirming] = useState(false);
   const failure = loadFailure(rules, t);
 
-  const save = (requireMinecraftLink: boolean) =>
-    update.mutateAsync({ data: { requireMinecraftLink } }).then((saved) => {
-      toast({
-        message: t(
-          requireMinecraftLink
+  const save = useSend(
+    (requireMinecraftLink: boolean) =>
+      update.mutateAsync({ data: { requireMinecraftLink } }),
+    {
+      done: (_, required) =>
+        t(
+          required
             ? "users.signInRules.required"
             : "users.signInRules.notRequired",
         ),
-      });
-      queries.setQueryData(getSignInRuleGetQueryKey(), saved);
-    });
+      onDone: (saved) =>
+        queries.setQueryData(getSignInRuleGetQueryKey(), saved),
+    },
+  );
 
   return (
     <Card title={t("users.signInRules.title")}>
@@ -58,7 +54,7 @@ export function SignInRulesCard() {
             disabled={!isOwner || update.isPending}
             // Turning it on can shut people out, the owner included, so it asks first; turning it off does not.
             onCheckedChange={(required) =>
-              required ? setConfirming(true) : void save(false).catch(failed)
+              required ? setConfirming(true) : void save(false)
             }
           />
         </Loading>
@@ -73,7 +69,7 @@ export function SignInRulesCard() {
             : "users.signInRules.confirm",
         )}
         confirmLabel={t("users.signInRules.confirmLabel")}
-        onConfirm={() => save(true).then(() => undefined, keepOpen)}
+        onConfirm={() => save(true)}
       />
     </Card>
   );

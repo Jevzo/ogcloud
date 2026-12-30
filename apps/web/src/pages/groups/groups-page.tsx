@@ -12,8 +12,6 @@ import {
   Button,
   Card,
   columnsFor,
-  DataTable,
-  EmptyState,
   FilterBar,
   PageHeader,
   Segmented,
@@ -21,25 +19,24 @@ import {
 } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { Layers, Plus, Undo2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { DetailRow } from "../../details.tsx";
-import { loadFailure } from "../../errors.ts";
-import { useHeld } from "../../held.ts";
+import { DetailRow, Mono } from "../../details.tsx";
+import { GroupLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { SearchFilter } from "../../list-page.tsx";
 import { Load, ServerCount } from "../../load.tsx";
+import { inFull } from "../../paged.ts";
 import { useCan } from "../../permissions.ts";
 import {
   placeholderGroup,
   placeholderGroupOverview,
 } from "../../placeholders.ts";
-import { RecordDrawer } from "../../record-drawer.tsx";
+import { RecordTable } from "../../record-list.tsx";
 import { useGroupActions } from "./group-actions.tsx";
 import {
   GROUP_STATUSES,
-  GroupLink,
   type GroupStatus,
   GroupStatusBadge,
   statusOf,
@@ -82,7 +79,6 @@ export function GroupsPage() {
   const overview = useOverviewGet({ query: { enabled: canSeeLoad } });
   const deleted = useGroupDeleted();
   const actions = useGroupActions();
-  const [opened, setOpened] = useState<string | null>(null);
   const { filters, set, clear } = useListFilters(GROUP_FILTERS);
   const { type } = filters;
   // A role that may not see the live load has no control to take a state filter from the address off again.
@@ -114,7 +110,7 @@ export function GroupsPage() {
         columns.accessor("view.id", {
           header: () => t("groups.columns.group"),
           meta: { text: "short" },
-          cell: (cell) => <GroupLink id={cell.getValue()} />,
+          cell: (cell) => <GroupLink own id={cell.getValue()} />,
         }),
         ...(canSeeLoad
           ? [
@@ -170,22 +166,18 @@ export function GroupsPage() {
   );
 
   const removed = deleted.data?.data ?? [];
+  const createButton = actions.canWrite ? (
+    <Button
+      kind="primary"
+      icon={Plus}
+      onClick={() => void navigate({ to: "/groups/new" })}
+    >
+      {t("groups.create.title")}
+    </Button>
+  ) : undefined;
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t("nav.groups")}
-        actions={
-          actions.canWrite ? (
-            <Button
-              kind="primary"
-              icon={Plus}
-              onClick={() => navigate({ to: "/groups/new" })}
-            >
-              {t("groups.create.title")}
-            </Button>
-          ) : undefined
-        }
-      />
+      <PageHeader title={t("nav.groups")} actions={createButton} />
       <FilterBar onClear={active ? clear : undefined}>
         {canSeeLoad ? (
           <Segmented
@@ -218,37 +210,68 @@ export function GroupsPage() {
         />
       </FilterBar>
       <Card flush>
-        <DataTable
+        <RecordTable
           label={t("nav.groups")}
-          data={shown}
-          failure={loadFailure(groups, t)}
+          list={{
+            ...inFull(groups, shown),
+            pending: groups.isPending || overview.isLoading,
+          }}
           columns={groupColumns}
-          getRowId={(row) => row.view.id}
+          getRowId={({ view }) => view.id}
           placeholder={PLACEHOLDER_ROW}
-          actions={(row) => actions.actionsFor(row.live ?? stateOf(row.view))}
-          onRowOpen={(row) => setOpened(row.view.id)}
-          loading={groups.isPending || overview.isLoading}
-          empty={
-            rows.length === 0 ? (
-              <EmptyState
-                icon={Layers}
-                title={t("overview.groups.empty")}
-                description={t("overview.groups.emptyDescription")}
-              />
-            ) : (
-              <EmptyState
-                icon={Layers}
-                title={t("groups.filters.empty")}
-                description={t("groups.filters.emptyDescription")}
-              />
-            )
+          empty={{
+            icon: Layers,
+            title: t("overview.groups.empty"),
+            description: t("overview.groups.emptyDescription"),
+            action: createButton,
+            narrowed:
+              rows.length > 0
+                ? {
+                    title: t("groups.filters.empty"),
+                    description: t("groups.filters.emptyDescription"),
+                    clear,
+                  }
+                : undefined,
+          }}
+          page={({ view }) => actions.pageOf(view)}
+          actions={({ view, live }) =>
+            actions.actionsFor(live ?? stateOf(view))
           }
+          drawer={({ view, live }) => ({
+            title: view.id,
+            badges: live === undefined ? undefined : <Status live={live} />,
+            facts: (
+              <>
+                <DetailRow label={t("groups.columns.type")}>
+                  {t(`groups.type.${view.type}`)}
+                </DetailRow>
+                <DetailRow label={t("groups.columns.profile")}>
+                  {view.runtime}
+                </DetailRow>
+                {live === undefined ? null : (
+                  <>
+                    <DetailRow label={t("groups.columns.servers")}>
+                      <Servers live={live} />
+                    </DetailRow>
+                    <DetailRow label={t("groups.columns.players")}>
+                      <Players live={live} />
+                    </DetailRow>
+                  </>
+                )}
+                <DetailRow label={t("groups.columns.scaling")}>
+                  {t("groups.range", {
+                    min: view.settings.scaling.minOnline,
+                    max: view.settings.scaling.maxInstances,
+                  })}
+                </DetailRow>
+                <DetailRow label={t("groups.create.memory")}>
+                  <Mono>{view.settings.resources.memoryLimit}</Mono>
+                </DetailRow>
+              </>
+            ),
+          })}
         />
       </Card>
-      <GroupDrawer
-        row={rows.find((row) => row.view.id === opened) ?? null}
-        onClose={() => setOpened(null)}
-      />
       {removed.length === 0 ? null : (
         <Card title={t("groups.deleted.title")}>
           <p className="mb-2 text-small text-text-3">
@@ -322,57 +345,4 @@ function Players({ live }: Live) {
 
 function Status({ live }: Live) {
   return live === undefined ? UNKNOWN : <GroupStatusBadge group={live} />;
-}
-
-/** A group's key facts beside the list, and the way to its page (D-0231). */
-function GroupDrawer({
-  row: current,
-  onClose,
-}: {
-  row: GroupRow | null;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation("web");
-  const navigate = useNavigate();
-  // The drawer slides out still showing what it showed.
-  const row = useHeld(current);
-  if (row === null) return null;
-  const { view, live } = row;
-  return (
-    <RecordDrawer
-      open={current !== null}
-      title={view.id}
-      badges={live === undefined ? undefined : <Status live={live} />}
-      onClose={onClose}
-      onOpenPage={() =>
-        void navigate({ to: "/groups/$groupId", params: { groupId: view.id } })
-      }
-    >
-      <DetailRow label={t("groups.columns.type")}>
-        {t(`groups.type.${view.type}`)}
-      </DetailRow>
-      <DetailRow label={t("groups.columns.profile")}>{view.runtime}</DetailRow>
-      {live === undefined ? null : (
-        <>
-          <DetailRow label={t("groups.columns.servers")}>
-            <Servers live={live} />
-          </DetailRow>
-          <DetailRow label={t("groups.columns.players")}>
-            <Players live={live} />
-          </DetailRow>
-        </>
-      )}
-      <DetailRow label={t("groups.columns.scaling")}>
-        {t("groups.range", {
-          min: view.settings.scaling.minOnline,
-          max: view.settings.scaling.maxInstances,
-        })}
-      </DetailRow>
-      <DetailRow label={t("groups.create.memory")}>
-        <span className="font-mono text-mono">
-          {view.settings.resources.memoryLimit}
-        </span>
-      </DetailRow>
-    </RecordDrawer>
-  );
 }

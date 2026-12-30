@@ -11,31 +11,31 @@ import {
   CheckedField,
   cn,
   columnsFor,
-  DataTable,
-  EmptyState,
   Input,
   PageHeader,
   Select,
   useOnOpen,
-  useToast,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpRight, Plus, UserRound, Users } from "lucide-react";
+import { Plus, UserRound, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { agoColumn, RECORD_LINK } from "../../columns.tsx";
-import { loadFailure, useFailureToast } from "../../errors.ts";
-import { ListCard, ListPage } from "../../list-page.tsx";
+import { Ago } from "../../ago.tsx";
+import { agoColumn } from "../../columns.tsx";
+import { DetailRow, Mono } from "../../details.tsx";
+import { useSend } from "../../errors.ts";
+import { RECORD_LINK } from "../../links.tsx";
+import { ListPage } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
 import { useIsOwner, useMe } from "../../permissions.ts";
 import { placeholderUser } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { RecordList } from "../../record-list.tsx";
 import { NewPasswordField, passwordProblem } from "./new-password-field.tsx";
 import { useRoleNames } from "./role-names.ts";
 import { SignInRulesCard } from "./sign-in-rules-card.tsx";
-import { groupsOf, useUserActions } from "./user-actions.tsx";
-import { UserDrawer } from "./user-drawer.tsx";
+import { useUserActions } from "./user-actions.tsx";
 import { UserStatusBadge } from "./user-status.tsx";
 
 const columns = columnsFor<UserView>();
@@ -43,8 +43,6 @@ const columns = columnsFor<UserView>();
 /** Everyone who signs in to the dashboard, with their role and Minecraft link. */
 export function UsersPage() {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
-  const [opened, setOpened] = useState<UserView | null>(null);
   const me = useMe();
   const isOwner = useIsOwner();
   const roles = useRoleNames();
@@ -118,65 +116,65 @@ export function UsersPage() {
     [t, me.id, roles],
   );
 
+  const createButton = isOwner ? (
+    <Button kind="primary" icon={Plus} onClick={() => setCreating(true)}>
+      {t("users.create.title")}
+    </Button>
+  ) : undefined;
+
   return (
     <ListPage>
-      <PageHeader
-        title={t("nav.users")}
-        actions={
-          isOwner ? (
-            <Button
-              kind="primary"
-              icon={Plus}
-              onClick={() => setCreating(true)}
-            >
-              {t("users.create.title")}
-            </Button>
-          ) : undefined
-        }
-      />
+      <PageHeader title={t("nav.users")} actions={createButton} />
       <SignInRulesCard />
-      <ListCard paged={users}>
-        <DataTable
-          label={t("nav.users")}
-          data={users.items}
-          failure={loadFailure(users, t)}
-          columns={userColumns}
-          getRowId={(user) => user.id}
-          placeholder={placeholderUser}
-          actions={(user) => {
-            const items = actions.itemsFor(user);
-            return {
-              menu: groupsOf([
-                [
-                  {
-                    label: t("users.open"),
-                    icon: ArrowUpRight,
-                    onSelect: () =>
-                      navigate({
-                        to: "/users/$userId",
-                        params: { userId: user.id },
-                      }),
-                  },
-                ],
-                [items.reset, items.signOut, items.unlink],
-                [items.delete],
-              ]),
-            };
-          }}
-          onRowOpen={setOpened}
-          loading={users.pending}
-          partial={users.hasMore}
-          fills
-          empty={
-            <EmptyState
-              icon={Users}
-              title={t("users.empty")}
-              description={t("users.emptyDescription")}
-            />
-          }
-        />
-      </ListCard>
-      <UserDrawer user={opened} onClose={() => setOpened(null)} />
+      <RecordList
+        label={t("nav.users")}
+        list={users}
+        columns={userColumns}
+        getRowId={({ id }) => id}
+        placeholder={placeholderUser}
+        empty={{
+          icon: Users,
+          title: t("users.empty"),
+          description: t("users.emptyDescription"),
+          action: createButton,
+        }}
+        page={({ id }) => ({ to: "/users/$userId", params: { userId: id } })}
+        actions={(user) => {
+          const { reset, signOut, unlink } = actions.itemsFor(user);
+          return [
+            [reset, signOut, unlink].filter((item) => item !== undefined),
+          ];
+        }}
+        remove={actions.remove}
+        mayRemove={actions.canManage}
+        drawer={(user) => ({
+          title: user.username,
+          badges: <UserStatusBadge enabled={user.enabled} />,
+          facts: (
+            <>
+              <DetailRow label={t("users.columns.email")}>
+                {user.email}
+              </DetailRow>
+              <DetailRow label={t("users.columns.role")}>
+                {roles.nameOf(user.roleId)}
+              </DetailRow>
+              <DetailRow label={t("users.columns.minecraft")}>
+                {user.linkedPlayerName == null ? (
+                  <span className="text-text-3">{t("users.notLinked")}</span>
+                ) : (
+                  <Mono>{user.linkedPlayerName}</Mono>
+                )}
+              </DetailRow>
+              <DetailRow label={t("users.columns.lastLogin")}>
+                <Ago at={user.lastLoginAt} className="" />
+              </DetailRow>
+              <DetailRow label={t("users.columns.created")}>
+                <Ago at={user.createdAt} className="" />
+              </DetailRow>
+            </>
+          ),
+        })}
+      />
       <CreateUserDialog
         open={creating}
         onOpenChange={setCreating}
@@ -198,8 +196,6 @@ function CreateUserDialog({
   roles: { value: string; label: string }[];
 }) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const navigate = useNavigate();
   const queries = useQueryClient();
   const [username, setUsername] = useState("");
@@ -217,6 +213,11 @@ function CreateUserDialog({
       onSettled: () => invalidatePaths(queries, [getUserListQueryKey()[0]]),
     },
   });
+  const send = useSend(create.mutateAsync, {
+    done: ({ data }) => t("users.create.done", { name: data.username }),
+    onDone: ({ data }) =>
+      void navigate({ to: "/users/$userId", params: { userId: data.id } }),
+  });
 
   return (
     <ActionDialog
@@ -231,35 +232,17 @@ function CreateUserDialog({
         role: roleId === undefined ? t("forms.choose") : undefined,
         password: passwordProblem(password, t),
       }}
-      busy={create.isPending}
       onSubmit={() =>
         roleId === undefined
           ? undefined
-          : create.mutate(
-              {
-                data: {
-                  username: username.trim(),
-                  email: email.trim(),
-                  roleId,
-                  password,
-                },
+          : send({
+              data: {
+                username: username.trim(),
+                email: email.trim(),
+                roleId,
+                password,
               },
-              {
-                onSuccess: (answer) => {
-                  toast({
-                    message: t("users.create.done", {
-                      name: username.trim(),
-                    }),
-                  });
-                  onOpenChange(false);
-                  void navigate({
-                    to: "/users/$userId",
-                    params: { userId: answer.data.id },
-                  });
-                },
-                onError: failed,
-              },
-            )
+            })
       }
     >
       <CheckedField name="username" label={t("users.form.username")}>

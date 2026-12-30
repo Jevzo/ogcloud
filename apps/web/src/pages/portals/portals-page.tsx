@@ -1,19 +1,20 @@
 import type { PortalSettings, PortalView } from "@ogcloud/api-client";
 import { usePortalList } from "@ogcloud/api-client/react";
-import { columnsFor } from "@ogcloud/ui";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { columnsFor, PageHeader } from "@ogcloud/ui";
+import { Link } from "@tanstack/react-router";
 import { DoorOpen } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { RECORD_LINK } from "../../columns.tsx";
-import { DetailRow } from "../../details.tsx";
+import { DetailRow, Mono } from "../../details.tsx";
+import { useFormat } from "../../format.ts";
+import { GroupLink, RECORD_LINK } from "../../links.tsx";
+import { ListPage } from "../../list-page.tsx";
+import { inFull } from "../../paged.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderPortal } from "../../placeholders.ts";
-import {
-  GroupRecordsPage,
-  useGroupRecords,
-} from "../groups/group-records-page.tsx";
-import { GroupLink } from "../groups/group-status.tsx";
+import { RecordList } from "../../record-list.tsx";
+import { GroupFilterBar, useGroupRecords } from "../groups/group-filter.tsx";
+import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { useDeletePortal } from "./portal-delete.tsx";
 import {
   blocksOf,
@@ -27,9 +28,10 @@ const columns = columnsFor<PortalView>();
 /** Every portal that moves players, by group, with its shape and where it leads (D-0361). */
 export function PortalsPage() {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
+  const format = useFormat();
   const canWrite = useCan("portals:write");
   const { list, query } = useGroupRecords();
+  const groupIds = useBackendGroupIds();
   const portals = usePortalList(query);
   const remove = useDeletePortal();
 
@@ -72,45 +74,54 @@ export function PortalsPage() {
           id: "blocks",
           header: () => t("portals.columns.blocks"),
           meta: { numeric: true },
-          cell: (cell) => cell.getValue().toLocaleString("en"),
+          cell: (cell) => format.number(cell.getValue()),
         }),
       ]),
-    [t],
+    [t, format],
   );
 
   return (
-    <>
-      <GroupRecordsPage
-        area="portals"
-        icon={DoorOpen}
-        list={list}
-        records={portals}
+    <ListPage>
+      <PageHeader title={t("nav.portals")} />
+      <GroupFilterBar groupIds={groupIds} list={list} />
+      <RecordList
+        label={t("nav.portals")}
+        list={inFull(portals)}
         columns={portalColumns}
+        getRowId={({ id }) => id}
         placeholder={placeholderPortal}
-        onOpenPage={({ id }) =>
-          void navigate({ to: "/portals/$portalId", params: { portalId: id } })
-        }
-        deleteItem={canWrite ? remove.itemFor : undefined}
-        drawerTitle={({ settings }) => settings.name}
-        picture={({ place }) => <PortalPreview place={place} />}
-        facts={(portal) => (
-          <>
-            <DetailRow label={t("portals.columns.group")}>
-              <GroupLink id={portal.groupId} />
-            </DetailRow>
-            <DetailRow label={t("portals.columns.target")}>
-              <Target settings={portal.settings} />
-            </DetailRow>
-            <DetailRow label={t("portals.columns.location")}>
-              <span className="font-mono text-mono">
-                {placeOf(portal.place)}
-              </span>
-            </DetailRow>
-          </>
-        )}
+        empty={{
+          icon: DoorOpen,
+          title: t("portals.empty"),
+          description: t("portals.emptyDescription"),
+          narrowed: list.active
+            ? { title: t("portals.noMatch"), clear: list.clear }
+            : undefined,
+        }}
+        page={({ id }) => ({
+          to: "/portals/$portalId",
+          params: { portalId: id },
+        })}
+        remove={canWrite ? remove : undefined}
+        drawer={(portal) => ({
+          title: portal.settings.name,
+          picture: <PortalPreview place={portal.place} />,
+          facts: (
+            <>
+              <DetailRow label={t("portals.columns.group")}>
+                <GroupLink id={portal.groupId} />
+              </DetailRow>
+              <DetailRow label={t("portals.columns.target")}>
+                <Target settings={portal.settings} />
+              </DetailRow>
+              <DetailRow label={t("portals.columns.location")}>
+                <Mono>{placeOf(portal.place)}</Mono>
+              </DetailRow>
+            </>
+          ),
+        })}
       />
-      {remove.dialog}
-    </>
+    </ListPage>
   );
 }
 

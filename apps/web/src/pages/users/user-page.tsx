@@ -7,7 +7,7 @@ import {
   useUserUpdate,
 } from "@ogcloud/api-client/react";
 import { UserUpdateBody } from "@ogcloud/api-client/zod";
-import { Badge, Button, Card, PageHeader, Value } from "@ogcloud/ui";
+import { Badge, Button, Card, MoreMenu, PageHeader, Value } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { KeyRound, LogOut, UserRound, Users } from "lucide-react";
@@ -20,12 +20,11 @@ import { DetailRow } from "../../details.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
 import { isOwner, useIsOwner, useMe } from "../../permissions.ts";
 import { placeholderUser } from "../../placeholders.ts";
 import { usePrivacyActions } from "../privacy/privacy-actions.tsx";
 import { useRoleNames } from "./role-names.ts";
-import { groupsOf, useUserActions } from "./user-actions.tsx";
+import { useUserActions } from "./user-actions.tsx";
 import { UserStatusBadge } from "./user-status.tsx";
 
 type UserSettings = Omit<UpdateUserRequest, "version">;
@@ -124,11 +123,11 @@ function UserEditor({ user }: { user: UserView }) {
         actions={
           <>
             <MoreMenu
-              groups={groupsOf([
-                [items.unlink],
+              groups={[
+                items.unlink === undefined ? [] : [items.unlink],
                 privacy.itemsFor(subject),
-                [items.delete],
-              ])}
+                canWrite ? [actions.remove.itemFor(user)] : [],
+              ]}
             />
             {canWrite ? (
               <>
@@ -221,6 +220,7 @@ function UserEditor({ user }: { user: UserView }) {
         </Card>
       </EditorForm>
       {actions.dialogs}
+      {actions.remove.dialog}
       {privacy.dialogs}
     </EditorPage>
   );

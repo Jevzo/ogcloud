@@ -5,35 +5,27 @@ import type {
 } from "@ogcloud/api-client";
 import {
   getOauthClientListQueryKey,
-  useOauthClientDelete,
   useOauthClientList,
   useOauthClientRotateSecret,
   useOauthClientUpdate,
 } from "@ogcloud/api-client/react";
 import { OauthClientUpdateBody } from "@ogcloud/api-client/zod";
-import {
-  Badge,
-  Button,
-  Card,
-  ConfirmDialog,
-  PageHeader,
-  Value,
-} from "@ogcloud/ui";
+import { Button, Card, ConfirmDialog } from "@ogcloud/ui";
 import { useParams } from "@tanstack/react-router";
-import { AppWindow, KeyRound, Plug } from "lucide-react";
+import { KeyRound, Plug } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { useDeleteAction } from "../../delete-action.tsx";
+import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { EditorForm, EditorPage, useListSave } from "../../editing.tsx";
-import { useConfirmFailure } from "../../errors.ts";
+import { RecordEditor, useListSave } from "../../editing.tsx";
+import { useSend } from "../../errors.ts";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
 import { useIsOwner } from "../../permissions.ts";
 import { placeholderClient } from "../../placeholders.ts";
 import { PermissionsCard } from "../roles/permission-picker.tsx";
+import { ClientBadge, useDeleteClient } from "./client-look.tsx";
 import { SecretDialog } from "./secret-dialog.tsx";
 
 type ClientSettings = Pick<UpdateOAuthClientRequest, "name" | "scopes">;
@@ -68,25 +60,15 @@ export function ClientPage() {
 
 function ClientEditor({ client }: { client: OAuthClientView }) {
   const { t } = useTranslation("web");
-  const keepOpen = useConfirmFailure();
   const isOwner = useIsOwner();
   const canWrite = isOwner && !client.firstParty;
   const [rotating, setRotating] = useState(false);
   const [rotated, setRotated] = useState<OAuthClientCredentials | null>(null);
-  const list = getOauthClientListQueryKey()[0];
   const update = useOauthClientUpdate();
-  const rotate = useOauthClientRotateSecret();
-  const remove = useOauthClientDelete();
-  const deletion = useDeleteAction({
-    label: t("clients.detail.delete"),
-    title: t("clients.detail.deleteTitle", { name: client.name }),
-    description: t("clients.detail.deleteDescription"),
-    typedName: client.clientId,
-    done: t("clients.detail.deleted", { name: client.name }),
-    remove: () => remove.mutateAsync({ clientId: client.clientId }),
-    list: "/clients",
-    listPath: list,
+  const rotate = useSend(useOauthClientRotateSecret().mutateAsync, {
+    onDone: (answer) => setRotated(answer.data),
   });
+  const remove = useDeleteClient(useLeaveDeleted("/clients"));
   const outcome = useListSave<OAuthClientView>(
     getOauthClientListQueryKey(),
     ({ clientId }) => clientId === client.clientId,
@@ -105,28 +87,19 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
   });
 
   return (
-    <EditorPage>
-      <PageHeader
-        title={<Value>{client.name}</Value>}
-        badges={
-          client.firstParty ? (
-            <Badge tone="neutral" icon={AppWindow}>
-              {t("clients.firstParty")}
-            </Badge>
-          ) : null
-        }
+    <>
+      <RecordEditor
+        title={client.name}
+        badges={<ClientBadge client={client} />}
+        record={client}
         actions={
           canWrite ? (
-            <>
-              <MoreMenu groups={[[deletion.item]]} />
-              <Button icon={KeyRound} onClick={() => setRotating(true)}>
-                {t("clients.detail.rotate")}
-              </Button>
-            </>
-          ) : undefined
+            <Button icon={KeyRound} onClick={() => setRotating(true)}>
+              {t("clients.detail.rotate")}
+            </Button>
+          ) : null
         }
-      />
-      <EditorForm
+        remove={remove}
         form={form}
         canWrite={canWrite}
         readOnlyNote={
@@ -160,7 +133,7 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
             )}
           </form.Field>
         )}
-      </EditorForm>
+      </RecordEditor>
       <ConfirmDialog
         open={rotating}
         onOpenChange={setRotating}
@@ -168,15 +141,10 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
         description={t("clients.detail.rotateDescription")}
         confirmLabel={t("clients.detail.rotate")}
         // The old secret stops working at once, which cannot be undone (D-0210).
-        typedName={client.clientId}
-        onConfirm={() =>
-          rotate
-            .mutateAsync({ clientId: client.clientId })
-            .then((answer) => setRotated(answer.data), keepOpen)
-        }
+        typedName={client.name}
+        onConfirm={() => rotate({ clientId: client.clientId })}
       />
-      {deletion.dialog}
       <SecretDialog credentials={rotated} onClose={() => setRotated(null)} />
-    </EditorPage>
+    </>
   );
 }

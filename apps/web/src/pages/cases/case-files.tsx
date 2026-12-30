@@ -22,7 +22,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { useConfirmFailure, useFailureToast } from "../../errors.ts";
+import { useFailureToast, useSend } from "../../errors.ts";
 import { uploadWithProgress } from "../../files.ts";
 import { useFormat } from "../../format.ts";
 import { useGoneSignal } from "../../leave-guard.tsx";
@@ -217,12 +217,14 @@ function Viewer({
   const { t } = useTranslation("web");
   const { t: ui } = useTranslation("ui");
   const format = useFormat();
-  const toast = useToast();
-  const keepOpen = useConfirmFailure();
   const moderatorName = useModeratorName();
   const mayDelete = useMayDelete();
   const reread = useRereadCases();
   const remove = useCaseDeleteFile({ mutation: { onSettled: reread } });
+  const send = useSend(remove.mutateAsync, {
+    done: t("cases.files.delete.done"),
+    onDone: onClose,
+  });
   const [deleting, setDeleting] = useState(false);
   // It stays in the dialog while that closes.
   const [last, setLast] = useState(file);
@@ -263,12 +265,7 @@ function Viewer({
         title={t("cases.files.delete.title")}
         description={t("cases.files.delete.description", { name: last.name })}
         confirmLabel={t("cases.files.delete.action")}
-        onConfirm={() =>
-          remove.mutateAsync({ id: caseId, file: last.id }).then(() => {
-            onClose();
-            toast({ message: t("cases.files.delete.done") });
-          }, keepOpen)
-        }
+        onConfirm={() => send({ id: caseId, file: last.id })}
       />
     </>
   );

@@ -1,13 +1,7 @@
-import {
-  ActionDialog,
-  CheckedField,
-  Input,
-  useOnOpen,
-  useToast,
-} from "@ogcloud/ui";
+import { ActionDialog, CheckedField, Input, useOnOpen } from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFailureToast } from "./errors.ts";
+import { useSend } from "./errors.ts";
 
 interface NameIdDialogProps {
   open: boolean;
@@ -44,26 +38,19 @@ export function NameIdDialog({
   onCreated,
 }: NameIdDialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
+  const send = useSend(
+    (sent: { id: string; name: string }) => create(sent.id, sent.name),
+    {
+      done: (_, sent) => done(sent.name),
+      onDone: (_, sent) => onCreated(sent.id),
+    },
+  );
   const [id, setId] = useState("");
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
   useOnOpen(open, () => {
     setId("");
     setName("");
   });
-  const submit = () => {
-    const trimmed = name.trim();
-    setBusy(true);
-    create(id, trimmed)
-      .then(() => {
-        toast({ message: done(trimmed) });
-        onOpenChange(false);
-        onCreated(id);
-      }, failed)
-      .finally(() => setBusy(false));
-  };
   return (
     <ActionDialog
       open={open}
@@ -71,7 +58,7 @@ export function NameIdDialog({
       title={title}
       description={description}
       submitLabel={submitLabel}
-      onSubmit={submit}
+      onSubmit={() => send({ id, name: name.trim() })}
       problems={{
         name: name.trim() === "" ? t("forms.required") : undefined,
         id:
@@ -81,7 +68,6 @@ export function NameIdDialog({
               ? undefined
               : t("forms.invalid"),
       }}
-      busy={busy}
     >
       <CheckedField name="name" label={nameField.label}>
         {(control) => (

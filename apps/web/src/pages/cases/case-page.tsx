@@ -6,19 +6,27 @@ import {
   usePlayerGet,
 } from "@ogcloud/api-client/react";
 import { caseCommentBodyTextMax } from "@ogcloud/api-client/zod";
-import { Badge, Button, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  Loading,
+  MoreMenu,
+  PageHeader,
+  Value,
+} from "@ogcloud/ui";
 import { Link, useParams } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { CircleCheck, CircleDashed, Flag, Gavel } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { RECORD_LINK } from "../../columns.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailFallback, isUnavailable } from "../../detail-page.tsx";
 import { DetailRow, Details } from "../../details.tsx";
-import { EditorPage, editorColumns } from "../../editing.tsx";
+import { EditorPage } from "../../editing.tsx";
 import { EventItem, EventsCard } from "../../event-item.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
+import { RECORD_LINK } from "../../links.tsx";
+import { PageColumns } from "../../page-columns.tsx";
 import { useCan, useCanOpen } from "../../permissions.ts";
 import { placeholderCaseDetails } from "../../placeholders.ts";
 import { LIVE_REFRESH_MS, RUNNING_REFRESH_MS } from "../../timing.ts";
@@ -96,13 +104,9 @@ export function CasePage() {
           actions={
             loading ? undefined : (
               <>
-                {others.length === 0 ? null : <MoreMenu groups={others} />}
+                <MoreMenu groups={others} />
                 {join === undefined ? null : (
-                  <Button
-                    icon={join.icon}
-                    onClick={join.onSelect}
-                    loading={actions.joining}
-                  >
+                  <Button icon={join.icon} onClick={join.onSelect}>
                     {join.label}
                   </Button>
                 )}
@@ -116,7 +120,6 @@ export function CasePage() {
                     kind="primary"
                     icon={next.icon}
                     onClick={next.onSelect}
-                    loading={actions.taking}
                   >
                     {next.label}
                   </Button>
@@ -126,46 +129,47 @@ export function CasePage() {
           }
         />
         <StandingNotes standing={standing} actions={punishments} />
-        <div className={editorColumns}>
-          <div className="flex min-w-0 flex-col gap-6">
-            <Reports reports={reports} />
-            <CaseChat details={details} />
-            <CaseFiles details={details} loading={loading} />
-            <Comments details={details} loading={loading} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-6">
-            <Card title={t("cases.facts.title")}>
-              <Details>
-                <DetailRow label={t("cases.columns.player")}>
-                  <PlayerLink uuid={view.playerUuid} name={view.playerName} />
-                </DetailRow>
-                {known.data === undefined ? null : (
-                  <DetailRow label={t("cases.facts.now")}>
-                    {online ? (
-                      <Badge tone="success" icon={CircleCheck}>
-                        {t("players.detail.onlineNow")}
-                      </Badge>
-                    ) : (
-                      <Badge tone="neutral" icon={CircleDashed}>
-                        {t("players.detail.offline")}
-                      </Badge>
-                    )}
+        <PageColumns
+          aside={
+            <>
+              <Card title={t("cases.facts.title")}>
+                <Details>
+                  <DetailRow label={t("cases.columns.player")}>
+                    <PlayerLink uuid={view.playerUuid} name={view.playerName} />
                   </DetailRow>
-                )}
-                <CaseFacts view={view} />
-              </Details>
-            </Card>
-            <PlayerHistory
-              uuid={view.playerUuid}
-              name={view.playerName}
-              enabled={!loading}
-              actions={punishments}
-              caseId={view.id}
-            />
-            <SecondAccounts uuid={view.playerUuid} enabled={!loading} />
-            <PlayerNotes uuid={view.playerUuid} enabled={!loading} readOnly />
-          </div>
-        </div>
+                  {known.data === undefined ? null : (
+                    <DetailRow label={t("cases.facts.now")}>
+                      {online ? (
+                        <Badge tone="success" icon={CircleCheck}>
+                          {t("players.detail.onlineNow")}
+                        </Badge>
+                      ) : (
+                        <Badge tone="neutral" icon={CircleDashed}>
+                          {t("players.detail.offline")}
+                        </Badge>
+                      )}
+                    </DetailRow>
+                  )}
+                  <CaseFacts view={view} />
+                </Details>
+              </Card>
+              <PlayerHistory
+                uuid={view.playerUuid}
+                name={view.playerName}
+                enabled={!loading}
+                actions={punishments}
+                caseId={view.id}
+              />
+              <SecondAccounts uuid={view.playerUuid} enabled={!loading} />
+              <PlayerNotes uuid={view.playerUuid} enabled={!loading} readOnly />
+            </>
+          }
+        >
+          <Reports reports={reports} />
+          <CaseChat details={details} />
+          <CaseFiles details={details} loading={loading} />
+          <Comments details={details} loading={loading} />
+        </PageColumns>
         <PunishDialog
           open={punishing}
           onOpenChange={setPunishing}

@@ -11,8 +11,8 @@ interface RollDialogProps
     ComponentProps<typeof ConfirmDialog>,
     "children" | "disabled" | "onConfirm"
   > {
-  /** Rejects to keep the dialog open, as ConfirmDialog's. */
-  onConfirm: (batchSize: number) => Promise<void>;
+  /** Answers false to keep the dialog open, as ConfirmDialog's. */
+  onConfirm: (batchSize: number) => Promise<boolean>;
 }
 
 /** Confirms a job that replaces servers batch by batch, and asks how many go at a time. */

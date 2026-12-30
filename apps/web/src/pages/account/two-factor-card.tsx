@@ -19,7 +19,7 @@ import {
   CopyField,
   Input,
   Loading,
-  useToast,
+  useOnOpen,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -34,7 +34,7 @@ import { type ReactNode, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { demoMode } from "../../demo/mode.ts";
-import { loadFailure, useFailureToast } from "../../errors.ts";
+import { loadFailure, useSend } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useMe } from "../../permissions.ts";
@@ -146,26 +146,10 @@ interface CodeDialogProps {
   onClose: () => void;
 }
 
-/** What both authenticator dialogs keep: the code typed so far, and how they finish. */
-function useCodeDialog(
-  onClose: () => void,
-  reset: () => void = () => undefined,
-) {
-  const toast = useToast();
+/** The profile says whether an authenticator is on. */
+function useRereadMe(): () => void {
   const queries = useQueryClient();
-  const [code, setCode] = useState("");
-  const close = () => {
-    setCode("");
-    reset();
-    onClose();
-  };
-  // The profile says whether an authenticator is on.
-  const finish = (message: string) => {
-    toast({ message });
-    void queries.invalidateQueries({ queryKey: getMeGetQueryKey() });
-    close();
-  };
-  return { code, setCode, close, finish };
+  return () => void queries.invalidateQueries({ queryKey: getMeGetQueryKey() });
 }
 
 /**
@@ -174,42 +158,26 @@ function useCodeDialog(
  */
 function TotpSetupDialog({ open, onClose }: CodeDialogProps) {
   const { t } = useTranslation("web");
-  const failed = useFailureToast();
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null);
-  const start = useMeStartTotp();
-  const forget = () => {
-    // An answer that comes after the dialog closed is dropped, or the next opening would skip the password.
-    start.reset();
+  useOnOpen(open, () => {
     setPassword("");
+    setCode("");
     setEnrollment(null);
-  };
-  const { code, setCode, close, finish } = useCodeDialog(onClose, forget);
-  const confirm = useMeConfirmTotp();
+  });
   // Each start makes a new secret; nothing is enrolled until a code confirms it.
-  const begin = () =>
-    start.mutate(
-      { data: { password } },
-      {
-        onSuccess: (answer) => {
-          setPassword("");
-          setEnrollment(answer.data);
-        },
-        onError: failed,
-      },
-    );
-  const confirmCode = () =>
-    confirm.mutate(
-      { data: { code } },
-      {
-        onSuccess: () => finish(t("account.totp.added")),
-        onError: failed,
-      },
-    );
+  const begin = useSend(useMeStartTotp().mutateAsync, {
+    onDone: ({ data }) => setEnrollment(data),
+  });
+  const confirm = useSend(useMeConfirmTotp().mutateAsync, {
+    done: t("account.totp.added"),
+    onDone: useRereadMe(),
+  });
   return (
     <ActionDialog
       open={open}
-      onOpenChange={(next) => (next ? undefined : close())}
+      onOpenChange={(next) => (next ? undefined : onClose())}
       title={t("account.totp.setUpTitle")}
       description={
         enrollment === null
@@ -226,8 +194,12 @@ function TotpSetupDialog({ open, onClose }: CodeDialogProps) {
           ? { password: password === "" ? t("forms.required") : undefined }
           : { code: codeProblem(code, t) }
       }
-      busy={enrollment === null ? start.isPending : confirm.isPending}
-      onSubmit={enrollment === null ? begin : confirmCode}
+      onSubmit={() =>
+        enrollment === null
+          ? // The dialog goes on to the code either way.
+            begin({ data: { password } }).then(() => false)
+          : confirm({ data: { code } })
+      }
     >
       {enrollment === null ? (
         <CurrentPasswordField value={password} onChange={setPassword} />
@@ -239,6 +211,7 @@ function TotpSetupDialog({ open, onClose }: CodeDialogProps) {
           <CopyField
             value={enrollment.secret}
             label={t("account.totp.secret")}
+            hideLabel
           />
           <CodeField
             label={t("account.totp.code")}
@@ -278,28 +251,22 @@ function CurrentPasswordField({
 /** Removing the authenticator needs a current code from it (D-0108). */
 function TotpRemoveDialog({ open, onClose }: CodeDialogProps) {
   const { t } = useTranslation("web");
-  const failed = useFailureToast();
-  const { code, setCode, close, finish } = useCodeDialog(onClose);
-  const remove = useMeRemoveTotp();
+  const [code, setCode] = useState("");
+  useOnOpen(open, () => setCode(""));
+  const remove = useSend(useMeRemoveTotp().mutateAsync, {
+    done: t("account.totp.removed"),
+    onDone: useRereadMe(),
+  });
   return (
     <ActionDialog
       open={open}
-      onOpenChange={(next) => (next ? undefined : close())}
+      onOpenChange={(next) => (next ? undefined : onClose())}
       title={t("account.totp.removeTitle")}
       description={t("account.totp.removeDescription")}
       kind="danger"
       submitLabel={t("account.totp.remove")}
       problems={{ code: codeProblem(code, t) }}
-      busy={remove.isPending}
-      onSubmit={() =>
-        remove.mutate(
-          { data: { code } },
-          {
-            onSuccess: () => finish(t("account.totp.removed")),
-            onError: failed,
-          },
-        )
-      }
+      onSubmit={() => remove({ data: { code } })}
     >
       <CodeField
         label={t("account.totp.code")}
@@ -383,58 +350,50 @@ function PasskeyRows() {
   );
 }
 
+interface PasskeyDialogProps {
+  passkey: PasskeyView | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+function useRereadPasskeys(): () => void {
+  const queries = useQueryClient();
+  return () =>
+    void queries.invalidateQueries({ queryKey: getMeListPasskeysQueryKey() });
+}
+
 function RenamePasskeyDialog({
   passkey,
   open,
   onOpenChange,
-}: {
-  passkey: PasskeyView | undefined;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+}: PasskeyDialogProps) {
   const { t } = useTranslation("web");
-  const failed = useFailureToast();
-  const queries = useQueryClient();
-  const [label, setLabel] = useState<string | null>(null);
-  const rename = useMeRenamePasskey();
-  const value = label ?? passkey?.label ?? "";
-  const close = () => {
-    setLabel(null);
-    onOpenChange(false);
-  };
+  const [label, setLabel] = useState("");
+  useOnOpen(open, () => setLabel(passkey?.label ?? ""));
+  const rename = useSend(useMeRenamePasskey().mutateAsync, {
+    onDone: useRereadPasskeys(),
+  });
   return (
     <ActionDialog
       open={open}
-      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
+      onOpenChange={onOpenChange}
       title={t("account.passkeys.renameTitle")}
       description={t("account.passkeys.renameDescription")}
       submitLabel={t("account.passkeys.rename")}
       problems={{
-        name: value.trim() === "" ? t("forms.required") : undefined,
+        name: label.trim() === "" ? t("forms.required") : undefined,
       }}
-      busy={rename.isPending}
       onSubmit={() =>
         passkey === undefined
           ? undefined
-          : rename.mutate(
-              { id: passkey.id, data: { label: value.trim() } },
-              {
-                onSuccess: () => {
-                  void queries.invalidateQueries({
-                    queryKey: getMeListPasskeysQueryKey(),
-                  });
-                  close();
-                },
-                onError: failed,
-              },
-            )
+          : rename({ id: passkey.id, data: { label: label.trim() } })
       }
     >
       <CheckedField name="name" label={t("account.passkeys.name")}>
         {(control) => (
           <Input
             {...control}
-            value={value}
+            value={label}
             onChange={(event) => setLabel(event.target.value)}
             maxLength={meRenamePasskeyBodyLabelMax}
           />
@@ -449,53 +408,30 @@ function RemovePasskeyDialog({
   passkey,
   open,
   onOpenChange,
-}: {
-  passkey: PasskeyView | undefined;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+}: PasskeyDialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
-  const queries = useQueryClient();
   const [password, setPassword] = useState("");
-  const remove = useMeRemovePasskey();
-  const close = () => {
-    setPassword("");
-    onOpenChange(false);
-  };
+  useOnOpen(open, () => setPassword(""));
+  const name = passkey?.label ?? "";
+  const remove = useSend(useMeRemovePasskey().mutateAsync, {
+    done: t("account.passkeys.removed", { name }),
+    onDone: useRereadPasskeys(),
+  });
   return (
     <ActionDialog
       open={open}
-      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
-      title={t("account.passkeys.removeTitle", { name: passkey?.label ?? "" })}
+      onOpenChange={onOpenChange}
+      title={t("account.passkeys.removeTitle", { name })}
       description={t("account.passkeys.removeDescription")}
       kind="danger"
       submitLabel={t("account.passkeys.remove")}
       problems={{
         password: password === "" ? t("forms.required") : undefined,
       }}
-      busy={remove.isPending}
       onSubmit={() =>
         passkey === undefined
           ? undefined
-          : remove.mutate(
-              { id: passkey.id, data: { password } },
-              {
-                onSuccess: () => {
-                  toast({
-                    message: t("account.passkeys.removed", {
-                      name: passkey.label,
-                    }),
-                  });
-                  void queries.invalidateQueries({
-                    queryKey: getMeListPasskeysQueryKey(),
-                  });
-                  close();
-                },
-                onError: failed,
-              },
-            )
+          : remove({ id: passkey.id, data: { password } })
       }
     >
       <CurrentPasswordField value={password} onChange={setPassword} />

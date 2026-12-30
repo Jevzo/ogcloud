@@ -26,3 +26,8 @@ export function DetailRow({
     </>
   );
 }
+
+/** An id, an address or another text of machines, in the mono face. */
+export function Mono({ children }: { children: ReactNode }) {
+  return <span className="font-mono text-mono">{children}</span>;
+}

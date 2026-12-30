@@ -498,10 +498,7 @@ function AuthenticatorSetup({
       <div className="flex justify-center">
         <QrCode value={setup.uri} label={t("enrol.scan")} />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="font-label">{t("enrol.secret")}</span>
-        <CopyField value={setup.secret} label={t("enrol.secret")} />
-      </div>
+      <CopyField value={setup.secret} label={t("enrol.secret")} />
       <CodeForm
         action="/login/mfa/totp-setup"
         csrf={csrf}

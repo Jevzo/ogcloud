@@ -16,8 +16,8 @@ interface KickMessageDialogProps {
   title: string;
   description: string;
   submitLabel: string;
-  busy: boolean;
-  onKick: (message: string) => void;
+  /** Answers whether it worked. */
+  onKick: (message: string) => Promise<boolean>;
 }
 
 /** Asks for the message, in the tag format (D-0206), that one player or everyone on a server is kicked with. */
@@ -27,7 +27,6 @@ export function KickMessageDialog({
   title,
   description,
   submitLabel,
-  busy,
   onKick,
 }: KickMessageDialogProps) {
   const { t } = useTranslation("web");
@@ -51,7 +50,6 @@ export function KickMessageDialog({
       problems={{
         message: message.trim() === "" ? t("forms.required") : problem,
       }}
-      busy={busy}
       kind="danger"
     >
       <CheckedField

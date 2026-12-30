@@ -114,12 +114,10 @@ export function useDeleteChatRule(onDeleted?: () => void) {
   const remove = useChatRuleDelete();
   return useDeleteRecord<ChatRuleView>({
     label: t("chatRules.delete.action"),
-    title: t("chatRules.delete.title"),
     description: t("chatRules.delete.description"),
-    done: t("chatRules.delete.done"),
-    typedName: ({ settings }) => settings.name,
+    name: ({ settings }) => settings.name,
     remove: ({ id }) => remove.mutateAsync({ id }),
-    listPath: getChatRuleListQueryKey()[0],
+    listPaths: [getChatRuleListQueryKey()[0]],
     onDeleted,
   });
 }

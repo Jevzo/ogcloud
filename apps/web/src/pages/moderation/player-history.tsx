@@ -1,10 +1,10 @@
 import { usePunishmentList } from "@ogcloud/api-client/react";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { loadFailure } from "../../errors.ts";
 import { ALL_LINK, EventItem, EventsCard } from "../../event-item.tsx";
 import { useCan } from "../../permissions.ts";
+import { useOpened } from "../../record-drawer.tsx";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
 import type { usePunishmentActions } from "./punishment-actions.tsx";
 import { PunishmentDrawer } from "./punishment-drawer.tsx";
@@ -44,9 +44,9 @@ export function PlayerHistory({
       query: { enabled: enabled && canRead, refetchInterval: LIVE_REFRESH_MS },
     },
   );
-  const [opened, setOpened] = useState<string | null>(null);
-  if (!canRead) return null;
   const punishments = history.data?.data.items ?? [];
+  const opened = useOpened(punishments, ({ id }) => id);
+  if (!canRead) return null;
   return (
     <>
       <EventsCard
@@ -85,14 +85,13 @@ export function PlayerHistory({
                 { name: moderatorName(issuedBy) },
               )}
               at={issuedAt}
-              onOpen={() => setOpened(id)}
+              onOpen={() => opened.show(punishment)}
             />
           );
         })}
       </EventsCard>
       <PunishmentDrawer
-        punishment={punishments.find(({ id }) => id === opened) ?? null}
-        onClose={() => setOpened(null)}
+        opened={opened}
         actions={actions}
         onPlayerPage
         onCasePage={ownCase}

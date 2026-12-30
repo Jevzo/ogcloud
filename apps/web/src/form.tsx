@@ -3,7 +3,6 @@ import {
   Combobox,
   Field,
   Input,
-  type ListOption,
   Select,
   type SelectOption,
   Switch,
@@ -222,7 +221,7 @@ function SelectField({
 interface ComboboxFieldProps {
   label: string;
   hint?: string;
-  options: readonly ListOption<string>[];
+  options: readonly SelectOption<string>[];
   placeholder: string;
 }
 

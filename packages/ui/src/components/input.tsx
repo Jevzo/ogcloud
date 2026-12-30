@@ -5,6 +5,12 @@ import { cn } from "../lib/cn.ts";
 export const controlFrame =
   "rounded-control border border-border-control bg-surface text-text focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/30 aria-invalid:border-danger aria-invalid:ring-3 aria-invalid:ring-danger-soft has-[[aria-invalid=true]]:border-danger has-[[aria-invalid=true]]:ring-3 has-[[aria-invalid=true]]:ring-danger-soft";
 
+/** A button that opens a picker and shows what is picked: a select, a combobox, a date. */
+export const controlTrigger = cn(
+  controlFrame,
+  "flex h-control w-full cursor-pointer items-center gap-2 px-2.5 text-left outline-none focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-45 aria-expanded:border-accent aria-expanded:ring-3 aria-expanded:ring-accent/30",
+);
+
 interface InputProps extends ComponentProps<"input"> {
   /** A unit or short text after the value, e.g. MiB. */
   suffix?: ReactNode;

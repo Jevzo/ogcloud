@@ -4,25 +4,14 @@ import {
   useMeListLogins,
   useMeRevokeLogin,
 } from "@ogcloud/api-client/react";
-import {
-  Badge,
-  Button,
-  Card,
-  ConfirmDialog,
-  Loading,
-  useToast,
-} from "@ogcloud/ui";
+import { Badge, Button, Card, ConfirmDialog, Loading } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppWindow, LogOut, MonitorSmartphone } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { WEB_CLIENT } from "../../auth.ts";
-import {
-  loadFailure,
-  useConfirmFailure,
-  useFailureToast,
-} from "../../errors.ts";
+import { loadFailure, useSend } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { placeholderLogin, placeholderRows } from "../../placeholders.ts";
 
@@ -46,9 +35,6 @@ const isApp = (clientId: string): clientId is keyof typeof APPS =>
  */
 export function LoginsCard() {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
-  const keepOpen = useConfirmFailure();
   const queries = useQueryClient();
   const logins = useMeListLogins();
   const revoke = useMeRevokeLogin();
@@ -58,18 +44,17 @@ export function LoginsCard() {
   const list = logins.data?.data ?? (loading ? PLACEHOLDER_LOGINS : []);
   const others = list.filter((login) => !login.current);
   const refresh = () =>
-    queries.invalidateQueries({ queryKey: getMeListLoginsQueryKey() });
+    void queries.invalidateQueries({ queryKey: getMeListLoginsQueryKey() });
   const appOf = (login: LoginView) =>
     isApp(login.clientId)
       ? t(`account.logins.apps.${APPS[login.clientId]}`)
       : login.clientId;
 
-  const signOut = (login: LoginView) =>
-    revoke.mutateAsync({ id: login.id }).then(
-      () => {
-        toast({
-          message: t("account.logins.signedOut", { app: appOf(login) }),
-        });
+  const signOut = useSend(
+    ({ id }: LoginView) => revoke.mutateAsync({ id }).finally(refresh),
+    {
+      done: (_, login) => t("account.logins.signedOut", { app: appOf(login) }),
+      onDone: (_, login) =>
         queries.setQueryData<{ data: LoginView[] }>(
           getMeListLoginsQueryKey(),
           (read) =>
@@ -77,15 +62,21 @@ export function LoginsCard() {
               ...read,
               data: read.data.filter(({ id }) => id !== login.id),
             },
-        );
-        void refresh();
-      },
-      (error: unknown) => {
-        failed(error);
-        // It may be gone already, such as signed out there.
-        void refresh();
-      },
-    );
+        ),
+    },
+  );
+  // Every device is tried, and the list shows what is left even when one sign-out failed.
+  const signOutOthers = useSend(
+    async (them: readonly LoginView[]) => {
+      const outcomes = await Promise.allSettled(
+        them.map(({ id }) => revoke.mutateAsync({ id })),
+      );
+      refresh();
+      const refused = outcomes.find(({ status }) => status === "rejected");
+      if (refused?.status === "rejected") throw refused.reason;
+    },
+    { done: t("account.logins.othersSignedOut") },
+  );
 
   return (
     <Card
@@ -150,11 +141,7 @@ export function LoginsCard() {
                 </span>
               </span>
               {login.current ? null : (
-                <Button
-                  size="sm"
-                  loading={revoke.isPending && revoke.variables.id === login.id}
-                  onClick={() => void signOut(login)}
-                >
+                <Button size="sm" onClick={() => signOut(login)}>
                   {t("account.logins.signOut")}
                 </Button>
               )}
@@ -171,21 +158,7 @@ export function LoginsCard() {
         })}
         confirmLabel={t("account.logins.signOutOthers")}
         danger
-        onConfirm={async () => {
-          // Every device is tried, and the list shows what is left even when one sign-out failed.
-          const outcomes = await Promise.allSettled(
-            others.map((login) => revoke.mutateAsync({ id: login.id })),
-          );
-          void refresh();
-          const refused = outcomes.find(
-            (outcome) => outcome.status === "rejected",
-          );
-          if (refused === undefined) {
-            toast({ message: t("account.logins.othersSignedOut") });
-          } else {
-            keepOpen(refused.reason);
-          }
-        }}
+        onConfirm={() => signOutOthers(others)}
       />
     </Card>
   );

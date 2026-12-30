@@ -13,12 +13,11 @@ import {
   PERMANENT,
   Select,
   useOnOpen,
-  useToast,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { loadFailure, useFailureToast } from "../../errors.ts";
+import { loadFailure, useSend } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { invalidatePaths } from "../../queries.ts";
 import { SESSION_FOLLOWS_MS } from "../../timing.ts";
@@ -47,8 +46,6 @@ interface RankDialogProps {
 /** Gives a player a permission group, permanently or until a time; online players get it at once. */
 export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const client = useQueryClient();
   const groups = usePermissionGroupList();
   // Starts from the rank as it is, end included, or confirming would make a temporary one permanent.
@@ -78,25 +75,9 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
     },
   });
 
-  const submit = () =>
-    setRank.mutate(
-      {
-        uuid: player.uuid,
-        data: {
-          permissionGroupId: group,
-          duration: durationUntil(until, Date.now()),
-        },
-      },
-      {
-        onSuccess: () => {
-          toast({
-            message: t("players.rank.done", { name: player.name, group }),
-          });
-          onOpenChange(false);
-        },
-        onError: failed,
-      },
-    );
+  const send = useSend(setRank.mutateAsync, {
+    done: t("players.rank.done", { name: player.name, group }),
+  });
 
   return (
     <ActionDialog
@@ -105,9 +86,16 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
       title={t("players.rank.title", { name: player.name })}
       description={t("players.rank.description")}
       submitLabel={t("players.rank.submit")}
-      onSubmit={submit}
+      onSubmit={() =>
+        send({
+          uuid: player.uuid,
+          data: {
+            permissionGroupId: group,
+            duration: durationUntil(until, Date.now()),
+          },
+        })
+      }
       disabled={known === undefined}
-      busy={setRank.isPending}
     >
       {failure === undefined ? null : <LoadFailed failure={failure} />}
       <Field label={t("players.rank.group")}>

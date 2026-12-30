@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { Press } from "../lib/pending.ts";
 import { Button } from "./button.tsx";
 import { CheckedFields, type Problems, useCheck } from "./check.tsx";
-import { Dialog } from "./dialog.tsx";
+import { Dialog, useSending } from "./dialog.tsx";
 
 interface ActionDialogProps {
   open: boolean;
@@ -13,12 +14,14 @@ interface ActionDialogProps {
   /** For a dialog that holds a list to pick from. */
   size?: "regular" | "wide";
   submitLabel: string;
-  onSubmit: () => void;
+  /** Its promise keeps the dialog open and busy; the dialog closes once it worked, and stays when it answers false. */
+  onSubmit: Press;
   /** What keeps it from acting, by CheckedField's name: pressing the button marks those fields. */
   problems?: Problems;
   /** Only while something it needs still loads, or a name must be typed; anything else is a problem. */
   disabled?: boolean;
-  busy: boolean;
+  /** Can still be closed while it sends, for what may be given up: `onOpenChange` then ends it. */
+  interruptible?: boolean;
   kind?: "primary" | "danger";
   children: ReactNode;
 }
@@ -34,12 +37,14 @@ export function ActionDialog({
   onSubmit,
   problems = {},
   disabled = false,
-  busy,
+  interruptible = false,
   kind = "primary",
   children,
 }: ActionDialogProps) {
   const { t } = useTranslation("ui");
-  const check = useCheck(problems, onSubmit);
+  const { sending, send } = useSending(onSubmit, () => onOpenChange(false));
+  const check = useCheck(problems, send);
+  const held = sending && !interruptible;
   useOnOpen(open, check.reset);
   return (
     <Dialog
@@ -48,13 +53,23 @@ export function ActionDialog({
       title={title}
       description={description}
       size={size}
+      dismissible={!held}
       onSubmit={check.submit}
       footer={
         <>
-          <Button kind="secondary" onClick={() => onOpenChange(false)}>
+          <Button
+            kind="secondary"
+            onClick={() => onOpenChange(false)}
+            disabled={held}
+          >
             {t("actions.cancel")}
           </Button>
-          <Button kind={kind} type="submit" disabled={disabled} loading={busy}>
+          <Button
+            kind={kind}
+            type="submit"
+            disabled={disabled}
+            loading={sending}
+          >
             {submitLabel}
           </Button>
         </>

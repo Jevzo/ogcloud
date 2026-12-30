@@ -16,10 +16,10 @@ import { DetailRow, Details } from "../../details.tsx";
 import { RecordEditor, useRecordForm } from "../../editing.tsx";
 import { settingsSchema } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
+import { GroupLink } from "../../links.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPortal } from "../../placeholders.ts";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
-import { GroupLink } from "../groups/group-status.tsx";
 import { StrategySelect } from "../network/strategy-select.tsx";
 import { useDeletePortal } from "./portal-delete.tsx";
 import { blocksOf, PortalPreview, placeOf } from "./portal-look.tsx";
@@ -149,13 +149,11 @@ function InGameCard({ name }: { name: string }) {
         <p className="text-small text-text-3">{t("portals.game.hint")}</p>
         <div className="flex flex-col gap-3">
           {(["teleport", "edit"] as const).map((command) => (
-            <div key={command} className="flex flex-col gap-1.5">
-              <span className="font-label">{t(`portals.game.${command}`)}</span>
-              <CopyField
-                value={`/ogcloud portal ${command} ${name}`}
-                label={t(`portals.game.${command}`)}
-              />
-            </div>
+            <CopyField
+              key={command}
+              value={`/ogcloud portal ${command} ${name}`}
+              label={t(`portals.game.${command}`)}
+            />
           ))}
         </div>
       </div>

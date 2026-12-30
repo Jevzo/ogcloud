@@ -181,7 +181,8 @@
   "actions": {
     "loadMore": "Load more",
     "more": "More actions",
-    "openPage": "Open page"
+    "openPage": "Open page",
+    "readEula": "Read the Minecraft EULA"
   },
   "activity": {
     "actions": {
@@ -575,8 +576,6 @@
       "back": "Back to OAuth clients",
       "delete": "Delete client",
       "deleteDescription": "The client and its tokens stop working for good.",
-      "deleteTitle": "Delete {{name}}?",
-      "deleted": "Deleted {{name}}",
       "failed": "The client could not be loaded",
       "firstPartyNote": "One of OgCloud's own apps. It acts with the signed-in user's permissions, so it cannot be changed here.",
       "gone": "This client does not exist",
@@ -597,7 +596,6 @@
     },
     "fromUser": "Signs users in",
     "machine": "Machine",
-    "open": "Open",
     "secret": {
       "description": "The client signs in with its id and this secret through the client credentials grant.",
       "done": "Done",
@@ -619,6 +617,10 @@
     "new": "New comment",
     "none": "Nobody wrote anything yet.",
     "title": "Comments"
+  },
+  "delete": {
+    "done": "Deleted {{name}}",
+    "title": "Delete {{name}}?"
   },
   "demo": {
     "badge": "Demo",
@@ -905,9 +907,7 @@
       "created": "Template created",
       "delete": {
         "action": "Delete template",
-        "description": "Nobody can be punished by it any more, and chat rules that punish by it only hold messages back from then on. What was given by it stays as it is.",
-        "done": "Template deleted",
-        "title": "Delete this template?"
+        "description": "Nobody can be punished by it any more, and chat rules that punish by it only hold messages back from then on. What was given by it stays as it is."
       },
       "empty": "No templates yet",
       "emptyDescription": "With a template, the same offence costs everybody the same, and more each time.",
@@ -974,7 +974,6 @@
       "accept": "Accept the EULA",
       "acceptedAt": "Accepted",
       "description": "Accepting it is up to an owner and cannot be taken back.",
-      "read": "Read the EULA",
       "title": "Minecraft EULA"
     },
     "form": {
@@ -1139,8 +1138,7 @@
     "look": {
       "over": "Over the NPC"
     },
-    "noMatch": "No NPC in this group",
-    "open": "Open"
+    "noMatch": "No NPC in this group"
   },
   "overview": {
     "endMaintenance": "End maintenance",
@@ -1239,8 +1237,6 @@
       "back": "Back to permission groups",
       "delete": "Delete group",
       "deleteDescription": "Its players move to the default group for good, and its look and nodes are gone.",
-      "deleteTitle": "Delete {{name}}?",
-      "deleted": "Deleted {{name}}",
       "failed": "This permission group could not be loaded",
       "gone": "This permission group does not exist",
       "goneDescription": "It may have been deleted; its players then hold the default group."
@@ -1284,8 +1280,7 @@
       "note": "What it allows",
       "noteFor": "What {{node}} allows",
       "remove": "Remove {{node}}"
-    },
-    "open": "Open"
+    }
   },
   "players": {
     "actions": {
@@ -1404,7 +1399,6 @@
       "title": "In game"
     },
     "noMatch": "No portal in this group",
-    "open": "Open",
     "shape": {
       "blocks_one": "{{count}} block",
       "blocks_other": "{{count}} blocks",
@@ -1679,8 +1673,6 @@
       "builtInNote": "Built-in roles keep their permissions in OgCloud's code. Create a role to choose your own.",
       "delete": "Delete role",
       "deleteDescription": "The role goes for good. A role that users still hold cannot be deleted.",
-      "deleteTitle": "Delete {{name}}?",
-      "deleted": "Deleted {{name}}",
       "failed": "The role could not be loaded",
       "gone": "This role does not exist",
       "goneDescription": "It may have been deleted.",
@@ -1698,8 +1690,7 @@
       "idHint": "Lowercase letters, digits and dashes, starting with a letter. It cannot change later.",
       "name": "Name",
       "namePlaceholder": "Support"
-    },
-    "open": "Open"
+    }
   },
   "roll": {
     "batch": "Servers at a time",
@@ -1842,7 +1833,6 @@
       "agree": "I accept the Minecraft EULA for this network",
       "agreeHint": "It is recorded with your name and cannot be withdrawn here.",
       "description": "Minecraft servers start only after the network's owner accepts Mojang's end user licence agreement.",
-      "read": "Read the Minecraft EULA",
       "title": "Accept the Minecraft EULA"
     },
     "groups": {
@@ -1953,8 +1943,6 @@
     },
     "delete": "Delete version",
     "deleteDescription": "The version is deleted for good. The active version cannot be deleted.",
-    "deleteTitle": "Delete this version?",
-    "deleted": "Version deleted",
     "descriptionDynamic": "Each server starts from the active version. An upload becomes a new version you make active when you are ready.",
     "descriptionStatic": "The server starts from the active version. It saves its files every so often while it runs and when it stops, and each save becomes active, as an upload does.",
     "download": "Download",
@@ -2086,7 +2074,6 @@
       "usernameHint": "Follows the Minecraft name once the account is linked."
     },
     "notLinked": "Not linked",
-    "open": "Open",
     "password": {
       "generate": "Generate",
       "hint": "At least 12 characters.",

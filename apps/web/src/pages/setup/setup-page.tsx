@@ -157,7 +157,11 @@ function TokenStep({
       ) : null}
       <div className="flex flex-col gap-1.5">
         <span className="font-label">{t("setup.token.where")}</span>
-        <CopyField value={TOKEN_COMMAND} label={t("setup.token.command")} />
+        <CopyField
+          value={TOKEN_COMMAND}
+          label={t("setup.token.command")}
+          hideLabel
+        />
         <span className="text-small text-text-3">
           {t("setup.token.infisical")}
         </span>

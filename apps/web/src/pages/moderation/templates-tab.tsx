@@ -1,15 +1,17 @@
 import type { PunishmentTemplateView } from "@ogcloud/api-client";
 import { usePunishmentTemplateList } from "@ogcloud/api-client/react";
-import { columnsFor } from "@ogcloud/ui";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Card, columnsFor } from "@ogcloud/ui";
+import { Link } from "@tanstack/react-router";
 import { ScrollText } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { RECORD_LINK } from "../../columns.tsx";
 import { DetailRow } from "../../details.tsx";
+import { RECORD_LINK } from "../../links.tsx";
+import { inFull } from "../../paged.ts";
 import { placeholderPunishmentTemplate } from "../../placeholders.ts";
+import { RecordTable } from "../../record-list.tsx";
+import type { SettingsTabProps } from "./moderation-page.tsx";
 import { PunishmentKindBadge } from "./punishment-look.tsx";
-import { RecordsTab } from "./records-tab.tsx";
 import {
   TemplateText,
   useDeleteTemplate,
@@ -19,17 +21,11 @@ import {
 const columns = columnsFor<PunishmentTemplateView>();
 
 /** What moderators choose from: for what, how, and how long each time. */
-export function TemplatesTab() {
+export function TemplatesTab({ createButton, canConfigure }: SettingsTabProps) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
   const templates = usePunishmentTemplateList();
   const stepsText = useStepsText();
   const remove = useDeleteTemplate();
-  const open = (id: string) =>
-    void navigate({
-      to: "/moderation/templates/$templateId",
-      params: { templateId: id },
-    });
 
   const templateColumns = useMemo(
     () =>
@@ -74,24 +70,35 @@ export function TemplatesTab() {
   );
 
   return (
-    <RecordsTab
-      label={t("moderation.tabs.templates")}
-      icon={ScrollText}
-      records={templates}
-      columns={templateColumns}
-      placeholder={placeholderPunishmentTemplate}
-      empty={t("moderation.templates.empty")}
-      emptyDescription={t("moderation.templates.emptyDescription")}
-      remove={remove}
-      onOpenPage={open}
-      badges={({ settings }) => <PunishmentKindBadge kind={settings.kind} />}
-      picture={({ settings }) => <TemplateText settings={settings} />}
-    >
-      {({ settings }) => (
-        <DetailRow label={t("moderation.templates.steps")}>
-          {stepsText(settings)}
-        </DetailRow>
-      )}
-    </RecordsTab>
+    <Card flush>
+      <RecordTable
+        label={t("moderation.tabs.templates")}
+        list={inFull(templates)}
+        columns={templateColumns}
+        getRowId={({ id }) => id}
+        placeholder={placeholderPunishmentTemplate}
+        empty={{
+          icon: ScrollText,
+          title: t("moderation.templates.empty"),
+          description: t("moderation.templates.emptyDescription"),
+          action: createButton,
+        }}
+        page={({ id }) => ({
+          to: "/moderation/templates/$templateId",
+          params: { templateId: id },
+        })}
+        remove={canConfigure ? remove : undefined}
+        drawer={({ settings }) => ({
+          title: settings.name,
+          badges: <PunishmentKindBadge kind={settings.kind} />,
+          picture: <TemplateText settings={settings} />,
+          facts: (
+            <DetailRow label={t("moderation.templates.steps")}>
+              {stepsText(settings)}
+            </DetailRow>
+          ),
+        })}
+      />
+    </Card>
   );
 }

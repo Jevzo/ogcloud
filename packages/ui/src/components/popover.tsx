@@ -6,6 +6,14 @@ import { cn } from "../lib/cn.ts";
 export const popoverSurface =
   "z-50 max-h-(--radix-popper-available-height) overflow-y-auto glass rounded-popover border border-border text-text shadow-popover outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in";
 
+/** One entry of a menu or a list: Radix marks the one the keys or the pointer are on as highlighted, cmdk as selected. */
+export const optionRow =
+  "flex h-row cursor-pointer select-none items-center gap-2.5 rounded-[calc(var(--radius-popover)-8px)] px-2 outline-none data-highlighted:bg-surface-3 data-[selected=true]:bg-surface-3";
+
+/** What dims the page behind a dialog, a drawer or ⌘K. */
+export const overlayLook =
+  "fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in";
+
 interface PopoverProps
   extends Omit<ComponentProps<typeof Primitive.Root>, "children"> {
   trigger: ReactElement;

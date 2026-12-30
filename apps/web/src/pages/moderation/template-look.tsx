@@ -70,13 +70,13 @@ export function useDeleteTemplate(onDeleted?: () => void) {
   const remove = usePunishmentTemplateDelete();
   return useDeleteRecord<PunishmentTemplateView>({
     label: t("moderation.templates.delete.action"),
-    title: t("moderation.templates.delete.title"),
     description: t("moderation.templates.delete.description"),
-    done: t("moderation.templates.delete.done"),
-    typedName: ({ settings }) => settings.name,
+    name: ({ settings }) => settings.name,
     remove: ({ id }) => remove.mutateAsync({ id }),
-    listPath: getPunishmentTemplateListQueryKey()[0],
-    mentionedUnder: getChatRuleListQueryKey()[0],
+    listPaths: [
+      getPunishmentTemplateListQueryKey()[0],
+      getChatRuleListQueryKey()[0],
+    ],
     onDeleted,
   });
 }

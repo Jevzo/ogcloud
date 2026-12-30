@@ -1,18 +1,40 @@
-import type { LucideIcon } from "lucide-react";
+import { Ellipsis, type LucideIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import type { ReactElement, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
-import { popoverSurface } from "./popover.tsx";
+import { type Press, usePending } from "../lib/pending.ts";
+import { Button } from "./button.tsx";
+import { optionRow, popoverSurface } from "./popover.tsx";
 
-export interface MenuItem {
+interface Action {
   label: string;
-  icon?: LucideIcon;
-  onSelect: () => void;
+  /** One that answers a promise keeps the control it was chosen from busy until it settles. */
+  onSelect: Press;
   danger?: boolean;
   disabled?: boolean;
 }
 
+export type MenuItem = Action &
+  (
+    | {
+        icon: LucideIcon;
+        /** One of a record's few most frequent actions (D-0210): an icon in its row, a button in its drawer. */
+        inline?: boolean;
+      }
+    | { icon?: LucideIcon; inline?: false }
+  );
+
 export type MenuGroup = readonly MenuItem[];
+
+type InlineItem = MenuItem & { icon: LucideIcon };
+
+/** The entries that stand outside the menu as well, in the menu's order. */
+export function inlineItems(groups: readonly MenuGroup[]): InlineItem[] {
+  return groups
+    .flat()
+    .filter((item): item is InlineItem => item.inline === true);
+}
 
 interface MenuProps {
   trigger: ReactElement;
@@ -22,24 +44,25 @@ interface MenuProps {
   side?: "top" | "right" | "bottom" | "left";
   /** Shown above the groups, e.g. who is signed in. */
   header?: ReactNode;
+  /** Runs a chosen entry in place of the menu, whose trigger then shows that it runs. */
+  run?: (press: Press) => void;
 }
-
-const itemLook =
-  "flex h-row cursor-pointer select-none items-center gap-2.5 rounded-[calc(var(--radius-popover)-8px)] px-2 outline-none data-disabled:cursor-not-allowed data-disabled:opacity-45 data-highlighted:bg-surface-3";
 
 function groupKey(group: MenuGroup): string {
   return group.map((item) => item.label).join("|");
 }
 
-/** A menu that would hold nothing is not drawn, its trigger included. */
+/** Groups without entries are left out, and a menu that would hold nothing is not drawn, its trigger included. */
 export function Menu({
   trigger,
   groups,
   align = "end",
   side = "bottom",
   header,
+  run = (press) => void press(),
 }: MenuProps) {
-  if (groups.every((group) => group.length === 0)) return null;
+  const filled = groups.filter((group) => group.length > 0);
+  if (filled.length === 0) return null;
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
@@ -54,7 +77,7 @@ export function Menu({
           {header === undefined ? null : (
             <div className="px-2 pt-1.5 pb-2">{header}</div>
           )}
-          {groups.map((group, index) => (
+          {filled.map((group, index) => (
             <DropdownMenu.Group key={groupKey(group)}>
               {index > 0 || header !== undefined ? (
                 <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
@@ -70,9 +93,10 @@ export function Menu({
                   <DropdownMenu.Item
                     key={label}
                     disabled={disabled}
-                    onSelect={onSelect}
+                    onSelect={() => run(onSelect)}
                     className={cn(
-                      itemLook,
+                      optionRow,
+                      "data-disabled:cursor-not-allowed data-disabled:opacity-45",
                       danger && "text-danger data-highlighted:bg-danger-soft",
                     )}
                   >
@@ -88,5 +112,35 @@ export function Menu({
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
+  );
+}
+
+/** Everything else that can be done, behind ⋯; nothing is drawn when there is nothing. */
+export function MoreMenu({
+  groups,
+  inRow = false,
+}: {
+  groups: readonly MenuGroup[];
+  /** Small and without a frame, at the end of a table's row; a page's header has it as a button among its others. */
+  inRow?: boolean;
+}) {
+  const { t } = useTranslation("ui");
+  const { busy, run } = usePending();
+  return (
+    <Menu
+      groups={groups}
+      run={run}
+      trigger={
+        <Button
+          kind={inRow ? "ghost" : "secondary"}
+          size={inRow ? "sm" : "md"}
+          icon={Ellipsis}
+          iconOnly
+          loading={busy}
+        >
+          {t("actions.more")}
+        </Button>
+      }
+    />
   );
 }

@@ -12,12 +12,10 @@ export function useDeletePortal(onDeleted?: () => void) {
   const remove = usePortalDelete();
   return useDeleteRecord<PortalView>({
     label: t("portals.delete.action"),
-    title: t("portals.delete.title"),
     description: t("portals.delete.description"),
-    done: t("portals.delete.done"),
-    typedName: ({ settings }) => settings.name,
+    name: ({ settings }) => settings.name,
     remove: ({ id }) => remove.mutateAsync({ id }),
-    listPath: getPortalListQueryKey()[0],
+    listPaths: [getPortalListQueryKey()[0]],
     onDeleted,
   });
 }

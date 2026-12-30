@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { cn } from "../lib/cn.ts";
-import type { Tone } from "./badge.tsx";
+import { type Tone, toneSoft } from "./badge.tsx";
 import { useLoading } from "./loading.tsx";
 
 interface PageHeaderProps {
@@ -114,7 +114,7 @@ export function Card({
 interface EmptyStateProps {
   icon: LucideIcon;
   title: ReactNode;
-  description: ReactNode;
+  description?: ReactNode;
   action?: ReactNode;
   /** It stands in for the whole page, so its title is the page's. */
   wholePage?: boolean;
@@ -141,21 +141,16 @@ export function EmptyState({
       ) : (
         <span className="text-heading">{title}</span>
       )}
-      <span className="max-w-sm text-text-2">{description}</span>
+      {description === undefined ? null : (
+        <span className="max-w-sm text-text-2">{description}</span>
+      )}
       {action === undefined ? null : <div className="mt-1.5">{action}</div>}
     </div>
   );
 }
 
-const NOTE_TONES = {
-  success: { ground: "bg-success-soft", icon: "text-success" },
-  warning: { ground: "bg-warning-soft", icon: "text-warning" },
-  danger: { ground: "bg-danger-soft", icon: "text-danger" },
-  info: { ground: "bg-info-soft", icon: "text-info" },
-} satisfies Partial<Record<Tone, { ground: string; icon: string }>>;
-
 interface NoteProps {
-  tone: keyof typeof NOTE_TONES;
+  tone: Exclude<Tone, "neutral" | "highlight">;
   icon: LucideIcon;
   children: ReactNode;
   action?: ReactNode;
@@ -168,7 +163,7 @@ export function Note({ tone, icon: Icon, children, action }: NoteProps) {
       role="note"
       className={cn(
         "flex flex-wrap items-center gap-2.5 rounded-control px-3.5 py-3",
-        NOTE_TONES[tone].ground,
+        toneSoft[tone],
       )}
     >
       {/* The icon stays by the message's first line, and both stand level with the button; in a narrow card it goes below. */}
@@ -177,9 +172,9 @@ export function Note({ tone, icon: Icon, children, action }: NoteProps) {
           aria-hidden="true"
           size={16}
           strokeWidth={1.75}
-          className={cn("mt-0.5 shrink-0", NOTE_TONES[tone].icon)}
+          className="mt-0.5 shrink-0"
         />
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="min-w-0 flex-1 text-text">{children}</div>
       </div>
       {action === undefined ? null : <div className="ml-auto">{action}</div>}
     </div>

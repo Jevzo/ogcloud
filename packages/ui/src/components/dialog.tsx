@@ -1,10 +1,19 @@
 import { Dialog as Primitive } from "radix-ui";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  type SyntheticEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
+import { type Press, usePending } from "../lib/pending.ts";
 import { useReturnFocus } from "../lib/return-focus.ts";
 import { Button } from "./button.tsx";
 import { Input } from "./input.tsx";
+import { overlayLook } from "./popover.tsx";
 
 const WIDTHS = {
   regular: "w-dialog",
@@ -22,14 +31,35 @@ interface DialogProps {
   footer: ReactNode;
   /** Wide for one that holds a list to pick from, wider still for one that shows a picture. */
   size?: keyof typeof WIDTHS;
-  /** False keeps Escape and clicks outside from closing it, e.g. while it shows something only once. */
+  /** False keeps Escape and clicks outside from closing it: while it shows something only once, or something is sent. */
   dismissible?: boolean;
-  /** Makes the dialog a form, which the footer's submit button and Enter in a field send. */
+  /**
+   * Makes the dialog a form, which the footer's submit button and Enter in a field send. Once something in it was
+   * changed, a click beside it no longer closes it.
+   */
   onSubmit?: (() => void) | undefined;
 }
 
 // Radix closes on Escape and outside clicks unless their events are stopped.
 const stay = (event: Event) => event.preventDefault();
+
+const CONTROLS = "a, button, input:not([type=file]), textarea";
+
+/** Starts in the first field rather than on a text's formatting buttons, and never on Cancel while a field still loads. */
+function focusFirstField(event: Event, fields: HTMLElement | null) {
+  const controls = [
+    ...(fields?.querySelectorAll<HTMLElement>(CONTROLS) ?? []),
+  ].filter((control) => control.closest("[role=toolbar]") === null);
+  // A question without fields starts on Cancel, as Radix does by itself.
+  if (controls.length === 0) return;
+  event.preventDefault();
+  const first =
+    controls.find(
+      (control) => !control.matches(":disabled") && control.tabIndex >= 0,
+    ) ?? event.currentTarget;
+  if (first instanceof HTMLElement) first.focus();
+  if (first instanceof HTMLInputElement) first.select();
+}
 
 export function Dialog({
   open,
@@ -43,11 +73,22 @@ export function Dialog({
   onSubmit,
 }: DialogProps) {
   const returnFocus = useReturnFocus(open);
+  const fields = useRef<HTMLDivElement>(null);
+  const changed = useRef(false);
+  const remember = ({ target }: SyntheticEvent) => {
+    if (target instanceof Element && target.closest(CONTROLS) !== null)
+      changed.current = true;
+  };
   const content = (
     <>
       {/* Long content scrolls between the title and the actions; the padding keeps focus rings unclipped. */}
       {children == null ? null : (
-        <div className="-mx-5 -my-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-1">
+        <div
+          ref={fields}
+          onInputCapture={remember}
+          onClickCapture={remember}
+          className="-mx-5 -my-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-1"
+        >
           {children}
         </div>
       )}
@@ -63,12 +104,18 @@ export function Dialog({
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Portal>
-        <Primitive.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
+        <Primitive.Overlay className={overlayLook} />
         <Primitive.Content
+          onOpenAutoFocus={(event) => {
+            changed.current = false;
+            focusFirstField(event, fields.current);
+          }}
           onCloseAutoFocus={returnFocus}
-          {...(dismissible
-            ? {}
-            : { onEscapeKeyDown: stay, onInteractOutside: stay })}
+          onEscapeKeyDown={dismissible ? undefined : stay}
+          onInteractOutside={(event) => {
+            if (!dismissible || (onSubmit !== undefined && changed.current))
+              stay(event);
+          }}
           className={cn(
             "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-(--spacing(8)))] max-w-[calc(100vw-(--spacing(8)))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-popover border border-border bg-floating p-5 shadow-overlay outline-none data-[state=closed]:animate-dialog-out data-[state=open]:animate-dialog-in",
             WIDTHS[size],
@@ -108,8 +155,30 @@ interface ConfirmDialogProps {
   children?: ReactNode;
   /** While what `children` asks for is missing or wrong. */
   disabled?: boolean;
-  /** Rejects to keep the dialog open, e.g. to try again; reporting why is the action's own job. */
-  onConfirm: () => Promise<void> | void;
+  /** Answers false, or rejects, to keep the dialog open to try again; reporting why is the action's own job. */
+  onConfirm: Press;
+}
+
+/** Runs a dialog's action: nothing closes the dialog meanwhile, and only what worked closes it afterwards. */
+export function useSending(
+  action: Press,
+  close: () => void,
+): { sending: boolean; send: () => void } {
+  const { busy, run } = usePending();
+  const send = () =>
+    run(() => {
+      const answer = action();
+      if (!(answer instanceof Promise)) {
+        close();
+        return;
+      }
+      return answer.then(
+        (worked) => (worked === false ? undefined : close()),
+        (error: unknown) =>
+          console.error("A dialog's action failed; it stays open", error),
+      );
+    });
+  return { sending: busy, send };
 }
 
 /** The last step before something that cannot be undone or reaches the whole network: its name, typed (D-0210). */
@@ -156,24 +225,13 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const { t } = useTranslation("ui");
   const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
   const ready = !disabled && (typedName === undefined || typed === typedName);
 
   const close = (next: boolean) => {
     if (!next) setTyped("");
     onOpenChange(next);
   };
-  const confirm = async () => {
-    setBusy(true);
-    try {
-      await onConfirm();
-      close(false);
-    } catch (error) {
-      console.error("A confirmed action failed; the dialog stays open", error);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { sending, send } = useSending(onConfirm, () => close(false));
 
   return (
     <Dialog
@@ -181,17 +239,22 @@ export function ConfirmDialog({
       onOpenChange={close}
       title={title}
       description={description}
-      onSubmit={() => void (ready && !busy ? confirm() : undefined)}
+      dismissible={!sending}
+      onSubmit={() => (ready ? send() : undefined)}
       footer={
         <>
-          <Button kind="secondary" onClick={() => close(false)} disabled={busy}>
+          <Button
+            kind="secondary"
+            onClick={() => close(false)}
+            disabled={sending}
+          >
             {t("actions.cancel")}
           </Button>
           <Button
             kind={danger || typedName !== undefined ? "danger" : "primary"}
             type="submit"
             disabled={!ready}
-            loading={busy}
+            loading={sending}
           >
             {confirmLabel}
           </Button>

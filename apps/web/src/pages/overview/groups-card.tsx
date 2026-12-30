@@ -4,26 +4,28 @@ import {
   columnsFor,
   DataTable,
   EmptyState,
-  type RowActions,
+  type MenuGroup,
 } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { GroupLink } from "../../links.tsx";
 import { Load, ServerCount } from "../../load.tsx";
 import { useCanOpen } from "../../permissions.ts";
 import { placeholderGroupOverview } from "../../placeholders.ts";
-import { GroupLink, GroupStatusBadge } from "../groups/group-status.tsx";
+import { GroupStatusBadge } from "../groups/group-status.tsx";
 
 const columns = columnsFor<GroupOverview>();
 
 interface GroupsCardProps {
   groups: readonly GroupOverview[];
-  actionsFor: (group: GroupOverview) => RowActions;
+  /** Its whole menu, the way to its page first. */
+  menuOf: (group: GroupOverview) => readonly MenuGroup[];
 }
 
 /** Every group with its servers, players against capacity, and state. */
-export function GroupsCard({ groups, actionsFor }: GroupsCardProps) {
+export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
   const { t } = useTranslation("web");
   const canOpen = useCanOpen("/groups");
 
@@ -33,7 +35,7 @@ export function GroupsCard({ groups, actionsFor }: GroupsCardProps) {
         columns.accessor("id", {
           header: () => t("groups.columns.group"),
           meta: { text: "short" },
-          cell: (cell) => <GroupLink id={cell.getValue()} />,
+          cell: (cell) => <GroupLink own id={cell.getValue()} />,
         }),
         columns.display({
           id: "status",
@@ -86,7 +88,7 @@ export function GroupsCard({ groups, actionsFor }: GroupsCardProps) {
         columns={groupColumns}
         getRowId={(group) => group.id}
         placeholder={placeholderGroupOverview}
-        actions={actionsFor}
+        actions={menuOf}
         empty={
           <EmptyState
             icon={Layers}

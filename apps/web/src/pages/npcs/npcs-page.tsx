@@ -1,19 +1,20 @@
 import type { NpcView } from "@ogcloud/api-client";
 import { useNpcList } from "@ogcloud/api-client/react";
-import { Button, columnsFor } from "@ogcloud/ui";
+import { Button, columnsFor, PageHeader } from "@ogcloud/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { Bot, Plus } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { DetailRow } from "../../details.tsx";
+import { DetailRow, Mono } from "../../details.tsx";
+import { GroupLink } from "../../links.tsx";
+import { ListPage } from "../../list-page.tsx";
+import { inFull } from "../../paged.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderNpc } from "../../placeholders.ts";
-import {
-  GroupRecordsPage,
-  useGroupRecords,
-} from "../groups/group-records-page.tsx";
-import { GroupLink } from "../groups/group-status.tsx";
+import { RecordList } from "../../record-list.tsx";
+import { GroupFilterBar, useGroupRecords } from "../groups/group-filter.tsx";
+import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { useDeleteNpc } from "./npc-delete.tsx";
 import { NpcTitleChip } from "./npc-look.tsx";
 
@@ -27,6 +28,7 @@ export function NpcsPage() {
   const navigate = useNavigate();
   const canWrite = useCan("npcs:write");
   const { list, query } = useGroupRecords();
+  const groupIds = useBackendGroupIds();
   const npcs = useNpcList(query);
   const remove = useDeleteNpc();
 
@@ -39,7 +41,9 @@ export function NpcsPage() {
             <Link
               to="/npcs/$npcId"
               params={{ npcId: cell.row.original.id }}
-              aria-label={cell.getValue() === "" ? t("npcs.open") : undefined}
+              aria-label={
+                cell.getValue() === "" ? t("actions.openPage") : undefined
+              }
             >
               <NpcTitleChip title={cell.getValue()} />
             </Link>
@@ -69,54 +73,58 @@ export function NpcsPage() {
     [t],
   );
 
+  const createButton = canWrite ? (
+    <Button
+      kind="primary"
+      icon={Plus}
+      onClick={() => void navigate({ to: "/npcs/new" })}
+    >
+      {t("npcs.create.title")}
+    </Button>
+  ) : undefined;
+
   return (
-    <>
-      <GroupRecordsPage
-        area="npcs"
-        icon={Bot}
-        actions={
-          canWrite ? (
-            <Button
-              kind="primary"
-              icon={Plus}
-              onClick={() => navigate({ to: "/npcs/new" })}
-            >
-              {t("npcs.create.title")}
-            </Button>
-          ) : undefined
-        }
-        list={list}
-        records={npcs}
+    <ListPage>
+      <PageHeader title={t("nav.npcs")} actions={createButton} />
+      <GroupFilterBar groupIds={groupIds} list={list} />
+      <RecordList
+        label={t("nav.npcs")}
+        list={inFull(npcs)}
         columns={npcColumns}
+        getRowId={({ id }) => id}
         placeholder={placeholderNpc}
-        onOpenPage={({ id }) =>
-          void navigate({ to: "/npcs/$npcId", params: { npcId: id } })
-        }
-        deleteItem={canWrite ? remove.itemFor : undefined}
-        drawerTitle={({ settings }) =>
-          t("npcs.detail.title", { group: settings.groupId })
-        }
-        facts={(npc) => (
-          <>
-            <DetailRow label={t("npcs.columns.title")}>
-              <NpcTitleChip title={npc.settings.title} />
-            </DetailRow>
-            <DetailRow label={t("npcs.columns.group")}>
-              <GroupLink id={npc.settings.groupId} />
-            </DetailRow>
-            <DetailRow label={t("npcs.columns.location")}>
-              <span className="font-mono text-mono">
-                {placeOf(npc.settings.location)}
-              </span>
-            </DetailRow>
-            <DetailRow label={t("npcs.columns.click")}>
-              {clicksOf(npc, t)}
-            </DetailRow>
-          </>
-        )}
+        empty={{
+          icon: Bot,
+          title: t("npcs.empty"),
+          description: t("npcs.emptyDescription"),
+          action: createButton,
+          narrowed: list.active
+            ? { title: t("npcs.noMatch"), clear: list.clear }
+            : undefined,
+        }}
+        page={({ id }) => ({ to: "/npcs/$npcId", params: { npcId: id } })}
+        remove={canWrite ? remove : undefined}
+        drawer={(npc) => ({
+          title: t("npcs.detail.title", { group: npc.settings.groupId }),
+          facts: (
+            <>
+              <DetailRow label={t("npcs.columns.title")}>
+                <NpcTitleChip title={npc.settings.title} />
+              </DetailRow>
+              <DetailRow label={t("npcs.columns.group")}>
+                <GroupLink id={npc.settings.groupId} />
+              </DetailRow>
+              <DetailRow label={t("npcs.columns.location")}>
+                <Mono>{placeOf(npc.settings.location)}</Mono>
+              </DetailRow>
+              <DetailRow label={t("npcs.columns.click")}>
+                {clicksOf(npc, t)}
+              </DetailRow>
+            </>
+          ),
+        })}
       />
-      {remove.dialog}
-    </>
+    </ListPage>
   );
 }
 

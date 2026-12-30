@@ -6,17 +6,10 @@ import {
   useServerPushTemplate,
   useServerStop,
 } from "@ogcloud/api-client/react";
-import {
-  ConfirmDialog,
-  type MenuItem,
-  type RowActions,
-  useToast,
-} from "@ogcloud/ui";
+import { ConfirmDialog, type MenuGroup, type MenuItem } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowRightLeft,
-  ArrowUpRight,
   LogOut,
   type LucideIcon,
   OctagonX,
@@ -26,7 +19,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useConfirmFailure } from "../../errors.ts";
+import { useSend } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
@@ -56,6 +49,8 @@ export const SERVER_ACTION_ICONS: Record<ServerAction, LucideIcon> = {
   kill: OctagonX,
 };
 const DANGEROUS: readonly ServerAction[] = ["kick", "kill"];
+/** Those a server's row and drawer show beside the menu. */
+const EVERYDAY: readonly ServerAction[] = ["move", "stop"];
 
 // Only these have players, a console and files to push.
 const IN_SERVICE: readonly ServerViewState[] = ["RUNNING", "DRAINING"];
@@ -66,7 +61,7 @@ const ENDING: readonly ServerViewState[] = ["STOPPING", "STOPPED"];
  * its files makes a new template version. The servers list and a server's page share them.
  */
 export function useServerActions(): {
-  actionsFor: (server: ServerRef) => RowActions;
+  actionsFor: (server: ServerRef) => MenuGroup[];
   /** Those of the named actions that `can` allows, as menu items. */
   itemsFor: (server: ServerRef, actions: readonly ServerAction[]) => MenuItem[];
   open: (action: ServerAction, server: ServerRef) => void;
@@ -77,9 +72,6 @@ export function useServerActions(): {
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const keepOpen = useConfirmFailure();
-  const navigate = useNavigate();
   const client = useQueryClient();
   const backendGroupIds = useBackendGroupIds();
   const mayCommand = useCan("servers:command");
@@ -108,53 +100,39 @@ export function useServerActions(): {
   const stop = useServerStop({ mutation: { onSettled: refresh } });
   const kill = useServerKill({ mutation: { onSettled: refresh } });
   const push = useServerPushTemplate();
+  const name = pending.target?.displayName ?? "";
+  const sendStop = useSend(stop.mutateAsync, {
+    done: t("servers.actions.stopping", { name }),
+  });
+  const sendKill = useSend(kill.mutateAsync, {
+    done: t("servers.actions.killed", { name }),
+  });
+  const sendPush = useSend(push.mutateAsync, {
+    done: t("servers.actions.pushing", { name }),
+  });
 
   const { open, onOpenChange: close, isOpen } = pending;
-  const allowed = (server: ServerRef, actions: readonly ServerAction[]) =>
-    actions.filter((action) => can(action, server));
-  const lookOf = (action: ServerAction) => ({
-    label: t(`servers.actions.${action}`),
-    icon: SERVER_ACTION_ICONS[action],
-  });
   const itemsFor = (
     server: ServerRef,
     actions: readonly ServerAction[],
   ): MenuItem[] =>
-    allowed(server, actions).map((action) => ({
-      ...lookOf(action),
-      danger: DANGEROUS.includes(action),
-      onSelect: () => open(action, server),
-    }));
+    actions
+      .filter((action) => can(action, server))
+      .map((action) => ({
+        label: t(`servers.actions.${action}`),
+        icon: SERVER_ACTION_ICONS[action],
+        danger: DANGEROUS.includes(action),
+        inline: EVERYDAY.includes(action),
+        onSelect: () => open(action, server),
+      }));
 
-  const actionsFor = (server: ServerRef): RowActions => ({
-    inline: allowed(server, ["move", "stop"]).map((action) => ({
-      ...lookOf(action),
-      onPress: () => open(action, server),
-    })),
-    menu: [
-      [
-        {
-          label: t("servers.actions.open"),
-          icon: ArrowUpRight,
-          onSelect: () =>
-            navigate({
-              to: "/servers/$serverId",
-              params: { serverId: server.id },
-            }),
-        },
-        ...itemsFor(server, ["command", "move"]),
-      ],
-      itemsFor(server, ["push"]),
-      itemsFor(server, ["stop", "kick", "kill"]),
-    ].filter((group) => group.length > 0),
-  });
+  const actionsFor = (server: ServerRef): MenuGroup[] => [
+    itemsFor(server, ["command", "move"]),
+    itemsFor(server, ["push"]),
+    itemsFor(server, ["stop", "kick", "kill"]),
+  ];
 
   const server = pending.target;
-  const name = server?.displayName ?? "";
-  const confirmed =
-    (message: string) =>
-    (call: Promise<unknown>): Promise<void> =>
-      call.then(() => toast({ message }), keepOpen);
 
   const dialogs =
     server === undefined ? null : (
@@ -170,11 +148,7 @@ export function useServerActions(): {
           }
           confirmLabel={t("servers.actions.stop")}
           danger
-          onConfirm={() =>
-            confirmed(t("servers.actions.stopping", { name }))(
-              stop.mutateAsync({ id: server.id }),
-            )
-          }
+          onConfirm={() => sendStop({ id: server.id })}
         />
         <ConfirmDialog
           open={isOpen("kill")}
@@ -183,11 +157,7 @@ export function useServerActions(): {
           description={t("servers.confirm.killDescription")}
           confirmLabel={t("servers.actions.kill")}
           typedName={name}
-          onConfirm={() =>
-            confirmed(t("servers.actions.killed", { name }))(
-              kill.mutateAsync({ id: server.id }),
-            )
-          }
+          onConfirm={() => sendKill({ id: server.id })}
         />
         <ConfirmDialog
           open={isOpen("push")}
@@ -199,11 +169,7 @@ export function useServerActions(): {
               : t("servers.confirm.pushDynamic", { group: server.groupId })
           }
           confirmLabel={t("servers.actions.push")}
-          onConfirm={() =>
-            confirmed(t("servers.actions.pushing", { name }))(
-              push.mutateAsync({ id: server.id }),
-            )
-          }
+          onConfirm={() => sendPush({ id: server.id })}
         />
         <MovePlayersDialog
           open={isOpen("move")}

@@ -21,6 +21,7 @@ import {
   isNearlyFull,
   KpiTile,
   Loading,
+  MoreMenu,
   Note,
   PageHeader,
   type TableFailure,
@@ -51,7 +52,6 @@ import { keepingMaintenance } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
 import { useHourlyChange } from "../../history.ts";
 import { LoadFailed } from "../../load-failed.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import {
   placeholderGroup,

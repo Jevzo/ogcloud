@@ -6,7 +6,6 @@ import {
   ConfirmDialog,
   CopyField,
   Segmented,
-  useToast,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, KeyRound, Unlink } from "lucide-react";
@@ -14,7 +13,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Initials, PlayerHead } from "../../avatar.tsx";
 import { DetailRow, Details } from "../../details.tsx";
-import { useConfirmFailure } from "../../errors.ts";
+import { useSend } from "../../errors.ts";
 import { isOwner, useMe } from "../../permissions.ts";
 import { type ThemeChoice, usePreferences } from "../../preferences.ts";
 import { useSession } from "../../session-context.ts";
@@ -43,10 +42,7 @@ export function ProfileCard() {
             {roles.nameOf(me.roleId)}
           </Badge>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="font-label">{t("account.profile.userId")}</span>
-          <CopyField value={me.id} label={t("account.profile.userId")} />
-        </div>
+        <CopyField value={me.id} label={t("account.profile.userId")} />
         {isOwner(me) ? null : (
           <p className="text-small text-text-3">
             {t("account.profile.byAdmin")}
@@ -98,12 +94,18 @@ export function AccessCard() {
 export function MinecraftCard() {
   const { t } = useTranslation("web");
   const me = useMe();
-  const toast = useToast();
-  const keepOpen = useConfirmFailure();
   const session = useSession();
   const queries = useQueryClient();
   const [unlinking, setUnlinking] = useState(false);
   const unlink = useMeUnlinkMinecraft();
+  const send = useSend(() => unlink.mutateAsync(), {
+    done: t("account.minecraft.unlinkDone"),
+    onDone: () => {
+      // Permissions that depend on the link change with the next token (D-0106).
+      session?.forgetAccessToken();
+      void queries.invalidateQueries();
+    },
+  });
   return (
     <Card title={t("account.minecraft.title")}>
       {me.linkedPlayerUuid == null ? (
@@ -127,13 +129,10 @@ export function MinecraftCard() {
               {t("account.minecraft.unlink")}
             </Button>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="font-label">{t("account.minecraft.uuid")}</span>
-            <CopyField
-              value={me.linkedPlayerUuid}
-              label={t("account.minecraft.uuid")}
-            />
-          </div>
+          <CopyField
+            value={me.linkedPlayerUuid}
+            label={t("account.minecraft.uuid")}
+          />
         </div>
       )}
       <ConfirmDialog
@@ -143,14 +142,7 @@ export function MinecraftCard() {
         description={t("account.minecraft.unlinkDescription")}
         confirmLabel={t("account.minecraft.unlink")}
         danger
-        onConfirm={() =>
-          unlink.mutateAsync().then(() => {
-            toast({ message: t("account.minecraft.unlinkDone") });
-            // Permissions that depend on the link change with the next token (D-0106).
-            session?.forgetAccessToken();
-            void queries.invalidateQueries();
-          }, keepOpen)
-        }
+        onConfirm={() => send(undefined)}
       />
     </Card>
   );

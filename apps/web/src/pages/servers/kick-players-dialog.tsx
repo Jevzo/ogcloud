@@ -1,7 +1,6 @@
 import { useServerTransferAll } from "@ogcloud/api-client/react";
-import { useToast } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
-import { useFailureToast } from "../../errors.ts";
+import { useSend } from "../../errors.ts";
 import { KickMessageDialog } from "../players/kick-message-dialog.tsx";
 
 interface KickPlayersDialogProps {
@@ -17,9 +16,9 @@ export function KickPlayersDialog({
   server,
 }: KickPlayersDialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
-  const kick = useServerTransferAll();
+  const kick = useSend(useServerTransferAll().mutateAsync, {
+    done: t("servers.kick.done", { name: server.name }),
+  });
 
   return (
     <KickMessageDialog
@@ -28,19 +27,7 @@ export function KickPlayersDialog({
       title={t("servers.kick.title", { name: server.name })}
       description={t("servers.kick.description")}
       submitLabel={t("servers.kick.submit")}
-      busy={kick.isPending}
-      onKick={(kickMessage) =>
-        kick.mutate(
-          { id: server.id, data: { kickMessage } },
-          {
-            onSuccess: () => {
-              toast({ message: t("servers.kick.done", { name: server.name }) });
-              onOpenChange(false);
-            },
-            onError: failed,
-          },
-        )
-      }
+      onKick={(kickMessage) => kick({ id: server.id, data: { kickMessage } })}
     />
   );
 }

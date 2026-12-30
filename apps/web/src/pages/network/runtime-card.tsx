@@ -1,11 +1,11 @@
 import type { RuntimeProfileView } from "@ogcloud/api-client";
 import { useRuntimeList, useRuntimeRollout } from "@ogcloud/api-client/react";
-import { Card, columnsFor, DataTable, EmptyState, useToast } from "@ogcloud/ui";
+import { Card, columnsFor, DataTable, EmptyState } from "@ogcloud/ui";
 import { Package, RefreshCw } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { loadFailure, useConfirmFailure } from "../../errors.ts";
+import { loadFailure, useSend } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderRuntime } from "../../placeholders.ts";
@@ -16,13 +16,14 @@ const columns = columnsFor<RuntimeProfileView>();
 /** The runtimes groups can run, with their bundles; a rollout replaces the profile's servers onto a fresh bundle. */
 export function RuntimeCard({ anchor }: { anchor: string }) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const keepOpen = useConfirmFailure();
   const canWrite = useCan("network:write");
   const runtime = useRuntimeList();
   const rollout = useRuntimeRollout();
   const pending = usePendingAction<"rollout", RuntimeProfileView>();
   const name = pending.target?.name ?? "";
+  const send = useSend(rollout.mutateAsync, {
+    done: t("network.runtime.started", { name }),
+  });
 
   const profileColumns = useMemo(
     () =>
@@ -71,24 +72,16 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
         placeholder={placeholderRuntime}
         actions={
           canWrite
-            ? (profile) => ({
-                inline: [
+            ? (profile) => [
+                [
                   {
                     label: t("network.runtime.rollout"),
                     icon: RefreshCw,
-                    onPress: () => pending.open("rollout", profile),
+                    inline: true,
+                    onSelect: () => pending.open("rollout", profile),
                   },
                 ],
-                menu: [
-                  [
-                    {
-                      label: t("network.runtime.rollout"),
-                      icon: RefreshCw,
-                      onSelect: () => pending.open("rollout", profile),
-                    },
-                  ],
-                ],
-              })
+              ]
             : undefined
         }
         loading={runtime.isPending}
@@ -107,15 +100,7 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
         description={t("network.runtime.confirmDescription")}
         confirmLabel={t("network.runtime.rollout")}
         onConfirm={(batchSize) =>
-          rollout
-            .mutateAsync({
-              profileId: pending.target?.id ?? "",
-              data: { batchSize },
-            })
-            .then(
-              () => toast({ message: t("network.runtime.started", { name }) }),
-              keepOpen,
-            )
+          send({ profileId: pending.target?.id ?? "", data: { batchSize } })
         }
       />
     </Card>

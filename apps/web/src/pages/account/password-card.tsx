@@ -7,46 +7,36 @@ import {
   Input,
   Note,
   useCheck,
-  useToast,
 } from "@ogcloud/ui";
 import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFailureToast } from "../../errors.ts";
+import { useSend } from "../../errors.ts";
 import { useSignOut } from "../../session-context.ts";
 import { passwordProblem } from "../users/new-password-field.tsx";
 
 /** Changes the user's own password; that ends every login, this one too, so the dashboard signs in again. */
 export function PasswordCard() {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const signOut = useSignOut();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeated, setRepeated] = useState("");
   const change = useMeChangePassword();
+  const send = useSend(change.mutateAsync, {
+    done: t("account.password.changed"),
+    onDone: () => void signOut(),
+  });
   const mismatch =
     repeated === next ? undefined : t("account.password.mismatch");
 
-  const submit = () =>
-    change.mutate(
-      { data: { currentPassword: current, newPassword: next } },
-      {
-        onSuccess: () => {
-          toast({ message: t("account.password.changed") });
-          void signOut();
-        },
-        onError: failed,
-      },
-    );
   const check = useCheck(
     {
       current: current === "" ? t("forms.required") : undefined,
       next: passwordProblem(next, t),
       repeated: mismatch,
     },
-    submit,
+    () => void send({ data: { currentPassword: current, newPassword: next } }),
   );
 
   return (

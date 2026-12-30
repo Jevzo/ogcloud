@@ -4,12 +4,12 @@ import {
   useOverviewGet,
   useServerRequest,
 } from "@ogcloud/api-client/react";
-import { ActionDialog, Note, useOnOpen, useToast } from "@ogcloud/ui";
+import { ActionDialog, Note, useOnOpen } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { OctagonPause } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFailureToast } from "../../errors.ts";
+import { useSend } from "../../errors.ts";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { GroupSelectField } from "../groups/group-select-field.tsx";
@@ -28,8 +28,6 @@ export function RequestServerDialog({
   groupIds,
 }: RequestServerDialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const client = useQueryClient();
   const only = groupIds.length === 1 ? groupIds[0] : undefined;
   const [picked, setGroup] = useState<string>();
@@ -55,19 +53,9 @@ export function RequestServerDialog({
     },
   });
 
-  const submit = () => {
-    if (group === undefined) return;
-    request.mutate(
-      { data: { groupId: group } },
-      {
-        onSuccess: () => {
-          toast({ message: t("servers.request.done", { group }) });
-          onOpenChange(false);
-        },
-        onError: failed,
-      },
-    );
-  };
+  const send = useSend(request.mutateAsync, {
+    done: (_, { data }) => t("servers.request.done", { group: data.groupId }),
+  });
 
   return (
     <ActionDialog
@@ -76,11 +64,12 @@ export function RequestServerDialog({
       title={t("servers.request.title")}
       description={t("servers.request.description")}
       submitLabel={t("servers.request.submit")}
-      onSubmit={submit}
+      onSubmit={() =>
+        group === undefined ? undefined : send({ data: { groupId: group } })
+      }
       problems={{
         group: group === undefined ? t("forms.choose") : taken,
       }}
-      busy={request.isPending}
     >
       <GroupSelectField
         name="group"

@@ -316,8 +316,6 @@ export const containers = {
   colourPicker: 284,
   /** The narrowest the side panel beside a settings form gets; it takes a third of the width (D-0235). */
   asideMin: 280,
-  /** The narrower column of a detail page or the overview. */
-  sideMin: 320,
   /** A record's drawer beside its list. */
   drawer: 480,
   /** A dialog, one that holds a list to pick from, and one that shows a picture as large as the smallest layout has room for. */

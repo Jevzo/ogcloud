@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
+import { GroupLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListCard } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
@@ -19,7 +20,6 @@ import {
   GroupFilterBar,
 } from "../groups/group-filter.tsx";
 import { useGroupIds } from "../groups/group-ids.ts";
-import { GroupLink } from "../groups/group-status.tsx";
 
 const columns = columnsFor<ScalingLogView>();
 

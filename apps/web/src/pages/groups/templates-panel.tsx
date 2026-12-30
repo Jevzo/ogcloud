@@ -32,7 +32,6 @@ import {
   Download,
   FileArchive,
   PackagePlus,
-  Trash2,
   TriangleAlert,
   Undo2,
   Upload,
@@ -40,11 +39,8 @@ import {
 import { useCallback, useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn, monoColumn } from "../../columns.tsx";
-import {
-  loadFailure,
-  useConfirmFailure,
-  useFailureToast,
-} from "../../errors.ts";
+import { useDeleteRecord } from "../../delete-action.tsx";
+import { loadFailure, useFailureToast, useSend } from "../../errors.ts";
 import { openDownload, uploadWithProgress } from "../../files.ts";
 import { useFormat } from "../../format.ts";
 import { useGoneSignal } from "../../leave-guard.tsx";
@@ -61,6 +57,10 @@ import { takesPacks } from "./pack-import.ts";
 const GZIP = "application/gzip";
 const SHORT_HASH = 12;
 const columns = columnsFor<TemplateVersionView>();
+
+/** What a version goes by, since it has no name. */
+const shortHash = ({ sha256 }: TemplateVersionView) =>
+  sha256.slice(0, SHORT_HASH);
 
 interface TemplatesPanelProps {
   groupId: string;
@@ -84,7 +84,6 @@ export function TemplatesPanel({
   const { t } = useTranslation("web");
   const toast = useToast();
   const failed = useFailureToast();
-  const keepOpen = useConfirmFailure();
   const format = useFormat();
   const client = useQueryClient();
   const connection = useContext(ApiConnectionContext);
@@ -94,10 +93,7 @@ export function TemplatesPanel({
     query: { refetchInterval: open ? LIVE_REFRESH_MS : false },
   });
   const [progress, setProgress] = useState<number | null>(null);
-  const pending = usePendingAction<
-    "activate" | "delete",
-    TemplateVersionView
-  >();
+  const pending = usePendingAction<"activate", TemplateVersionView>();
   const refresh = useCallback(
     () =>
       invalidatePaths(client, [
@@ -113,13 +109,21 @@ export function TemplatesPanel({
     progress !== null || typeof imports.starting?.sent === "number";
   const ticket = useTemplateDownloadTicket();
   const promote = useTemplatePromote({ mutation: { onSettled: refresh } });
-  const remove = useTemplateDelete({ mutation: { onSettled: refresh } });
+  const deleteVersion = useTemplateDelete();
+  const remove = useDeleteRecord<TemplateVersionView>({
+    label: t("templates.delete"),
+    name: shortHash,
+    description: t("templates.deleteDescription"),
+    remove: ({ id }) => deleteVersion.mutateAsync({ groupId, versionId: id }),
+    listPaths: [
+      getTemplateListQueryKey(groupId)[0],
+      getGroupGetQueryKey(groupId)[0],
+    ],
+  });
   const rows = [...(versions.data?.data ?? [])].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
   const active = rows.find((version) => version.active);
-  const short = (version: TemplateVersionView) =>
-    version.sha256.slice(0, SHORT_HASH);
 
   const upload = (file: File) => {
     if (connection === null) return;
@@ -151,16 +155,17 @@ export function TemplatesPanel({
         void refresh();
       });
   };
-  const download = (version: TemplateVersionView) => {
-    // Not through callbacks of mutate, which only the last of several downloads would get.
-    ticket
-      .mutateAsync({ groupId, versionId: version.id })
-      .then(
-        ({ data }) =>
-          openDownload(getTemplateDownloadGetUrl({ ticket: data.ticket })),
-        failed,
-      );
-  };
+  const download = useSend(
+    ({ id }: TemplateVersionView) =>
+      ticket.mutateAsync({ groupId, versionId: id }),
+    {
+      onDone: ({ data }) =>
+        openDownload(getTemplateDownloadGetUrl({ ticket: data.ticket })),
+    },
+  );
+  const activate = useSend(promote.mutateAsync, {
+    done: t("templates.activated"),
+  });
 
   const versionColumns = useMemo(
     () =>
@@ -274,54 +279,27 @@ export function TemplatesPanel({
           columns={versionColumns}
           getRowId={(version) => version.id}
           placeholder={placeholderTemplate}
-          actions={(version) => ({
-            inline: [
+          actions={(version) => [
+            [
               {
                 label: t("templates.download"),
                 icon: Download,
-                onPress: () => download(version),
+                inline: true,
+                onSelect: () => download(version),
               },
               ...(canWrite && !version.active
                 ? [
                     {
                       label: t("templates.activate"),
                       icon: Undo2,
-                      onPress: () => pending.open("activate", version),
+                      inline: true,
+                      onSelect: () => pending.open("activate", version),
                     },
                   ]
                 : []),
             ],
-            menu: [
-              [
-                {
-                  label: t("templates.download"),
-                  icon: Download,
-                  onSelect: () => download(version),
-                },
-                ...(canWrite && !version.active
-                  ? [
-                      {
-                        label: t("templates.activate"),
-                        icon: Undo2,
-                        onSelect: () => pending.open("activate", version),
-                      },
-                    ]
-                  : []),
-              ],
-              ...(canWrite && !version.active
-                ? [
-                    [
-                      {
-                        label: t("templates.delete"),
-                        icon: Trash2,
-                        danger: true,
-                        onSelect: () => pending.open("delete", version),
-                      },
-                    ],
-                  ]
-                : []),
-            ],
-          })}
+            canWrite && !version.active ? [remove.itemFor(version)] : [],
+          ]}
           loading={versions.isPending}
           empty={
             <EmptyState
@@ -356,7 +334,8 @@ export function TemplatesPanel({
         open={pending.isOpen("activate")}
         onOpenChange={pending.onOpenChange}
         title={t("templates.activateTitle", {
-          version: pending.target === undefined ? "" : short(pending.target),
+          version:
+            pending.target === undefined ? "" : shortHash(pending.target),
         })}
         description={
           active !== undefined &&
@@ -369,35 +348,10 @@ export function TemplatesPanel({
         onConfirm={() =>
           pending.target === undefined
             ? undefined
-            : promote
-                .mutateAsync({
-                  groupId,
-                  data: { versionId: pending.target.id },
-                })
-                .then(
-                  () => toast({ message: t("templates.activated") }),
-                  keepOpen,
-                )
+            : activate({ groupId, data: { versionId: pending.target.id } })
         }
       />
-      <ConfirmDialog
-        open={pending.isOpen("delete")}
-        onOpenChange={pending.onOpenChange}
-        title={t("templates.deleteTitle")}
-        description={t("templates.deleteDescription")}
-        confirmLabel={t("templates.delete")}
-        typedName={pending.target === undefined ? "" : short(pending.target)}
-        onConfirm={() =>
-          pending.target === undefined
-            ? undefined
-            : remove
-                .mutateAsync({ groupId, versionId: pending.target.id })
-                .then(
-                  () => toast({ message: t("templates.deleted") }),
-                  keepOpen,
-                )
-        }
-      />
+      {remove.dialog}
     </div>
   );
 }

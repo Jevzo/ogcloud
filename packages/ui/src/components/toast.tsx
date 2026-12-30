@@ -7,6 +7,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -23,6 +24,8 @@ export interface ToastOptions {
   tone?: ToastTone;
   /** One action, typically Undo; its label names it. */
   action?: { label: string; onPress: () => void };
+  /** What it is about: the next toast about the same takes its place, such as a success that of the failure before. */
+  about?: string;
 }
 
 interface QueuedToast extends ToastOptions {
@@ -42,8 +45,11 @@ const LIFETIME_MS: Record<ToastTone, number | null> = {
 const MAX_TOASTS = 3;
 
 /** The same news again replaces the toast that already shows it, or repeated failures would fill the screen. */
-function isEqual(one: ToastOptions, other: ToastOptions): boolean {
-  return one.message === other.message && one.tone === other.tone;
+function isReplaced(shown: ToastOptions, by: ToastOptions): boolean {
+  return (
+    (shown.message === by.message && shown.tone === by.tone) ||
+    (shown.about !== undefined && shown.about === by.about)
+  );
 }
 
 function withinCap(toasts: QueuedToast[]): QueuedToast[] {
@@ -69,17 +75,27 @@ const ICON_COLOURS: Record<ToastTone, string> = {
   danger: "text-danger",
 };
 
-const ToastContext = createContext<((toast: ToastOptions) => void) | null>(
-  null,
-);
+interface Toaster {
+  show: (toast: ToastOptions) => void;
+  clear: (about: string) => void;
+}
+
+const ToastContext = createContext<Toaster | null>(null);
+
+function useToaster(): Toaster {
+  const toaster = useContext(ToastContext);
+  if (toaster === null) throw new Error("Toasts need a UiProvider");
+  return toaster;
+}
 
 /** Shows a short message at the bottom right, with at most one action. */
-export function useToast(): (toast: ToastOptions) => void {
-  const show = useContext(ToastContext);
-  if (show === null) {
-    throw new Error("useToast needs a UiProvider");
-  }
-  return show;
+export function useToast(): Toaster["show"] {
+  return useToaster().show;
+}
+
+/** Takes away what was said about something, as an action does with its last failure when it is tried again. */
+export function useClearToast(): Toaster["clear"] {
+  return useToaster().clear;
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -87,15 +103,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<QueuedToast[]>([]);
   const nextId = useRef(0);
 
-  const show = useCallback((toast: ToastOptions) => {
-    const id = nextId.current++;
-    setToasts((current) =>
-      withinCap([
-        ...current.filter((shown) => !isEqual(shown, toast)),
-        { ...toast, id },
-      ]),
-    );
-  }, []);
+  const toaster = useMemo<Toaster>(
+    () => ({
+      show: (toast) => {
+        const id = nextId.current++;
+        setToasts((current) =>
+          withinCap([
+            ...current.filter((shown) => !isReplaced(shown, toast)),
+            { ...toast, id },
+          ]),
+        );
+      },
+      clear: (about) =>
+        setToasts((current) =>
+          current.filter((shown) => shown.about !== about),
+        ),
+    }),
+    [],
+  );
   const dismiss = useCallback(
     (id: number) =>
       setToasts((current) => current.filter((toast) => toast.id !== id)),
@@ -103,7 +128,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ToastContext.Provider value={show}>
+    <ToastContext.Provider value={toaster}>
       <Primitive.Provider swipeDirection="right">
         {children}
         {toasts.map((toast) => (

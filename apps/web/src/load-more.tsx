@@ -1,9 +1,9 @@
 import { Button } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
-import type { usePaged } from "./paged.ts";
+import type { Loaded } from "./paged.ts";
 
 export type Paged = Pick<
-  ReturnType<typeof usePaged>,
+  Loaded<unknown>,
   "hasMore" | "loadMore" | "loadingMore"
 >;
 

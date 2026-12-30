@@ -1,3 +1,4 @@
+import type { Press } from "@ogcloud/ui";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
 /** The API's largest page (D-0101); lists load more as the reader asks. */
@@ -26,7 +27,7 @@ export function usePaged<T>(
     cursor?: string;
   }) => Promise<{ data: Page<T> }>,
   { refetchInterval, enabled = true }: PagedOptions<T> = {},
-) {
+): Loaded<T> {
   const query = useInfiniteQuery({
     // The path stays first, so invalidatePaths reaches the pages too; the marker keeps them apart from plain reads.
     queryKey: [...queryKey, "paged"],
@@ -57,6 +58,45 @@ export function usePaged<T>(
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
     loadMore: () => void query.fetchNextPage(),
-    refetch: () => void query.refetch(),
+    refetch: () => query.refetch(),
+  };
+}
+
+/** A list as its page shows it, read page by page or in full. */
+export interface Loaded<T> {
+  items: readonly T[];
+  pending: boolean;
+  error: unknown;
+  refetch: Press;
+  hasMore: boolean;
+  loadingMore: boolean;
+  loadMore: () => void;
+}
+
+interface FullQuery<T> {
+  data: { data: readonly T[] } | undefined;
+  isPending: boolean;
+  error: unknown;
+  refetch: Press;
+}
+
+/** A list the API answers in one piece; with `items` where the page sorts, narrows or joins it itself. */
+export function inFull<T>(query: FullQuery<T>): Loaded<T>;
+export function inFull<T>(
+  query: FullQuery<unknown>,
+  items: readonly T[],
+): Loaded<T>;
+export function inFull(
+  { data, isPending, error, refetch }: FullQuery<unknown>,
+  items: readonly unknown[] = data?.data ?? [],
+): Loaded<unknown> {
+  return {
+    items,
+    pending: isPending,
+    error,
+    refetch,
+    hasMore: false,
+    loadingMore: false,
+    loadMore: () => undefined,
   };
 }

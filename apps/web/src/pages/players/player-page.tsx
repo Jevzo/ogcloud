@@ -14,6 +14,7 @@ import {
   cn,
   FactTile,
   Loading,
+  MoreMenu,
   PageHeader,
   Value,
 } from "@ogcloud/ui";
@@ -33,15 +34,14 @@ import {
 import { useTranslation } from "react-i18next";
 import { useActionName } from "../../audit-action.ts";
 import { PlayerBody } from "../../avatar.tsx";
-import { RECORD_LINK } from "../../columns.tsx";
 import { DetailFallback, isUnavailable } from "../../detail-page.tsx";
 import { DetailRow } from "../../details.tsx";
-import { editorColumns } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
 import { useFormat } from "../../format.ts";
 import { IdentityCard } from "../../identity-card.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
+import { RECORD_LINK } from "../../links.tsx";
+import { PageColumns } from "../../page-columns.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPlayer } from "../../placeholders.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
@@ -165,23 +165,24 @@ export function PlayerPage() {
           </figure>
           <PlayerFacts view={view} />
         </section>
-        <div className={editorColumns}>
-          <div className="flex min-w-0 flex-col gap-6">
-            <PlayerHistory
-              uuid={view.uuid}
-              name={view.name}
-              enabled={!loading}
-              actions={punishments}
-            />
-            <PlayerCases uuid={view.uuid} name={view.name} enabled={!loading} />
-            <RecentChanges uuid={view.uuid} enabled={!loading} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-6">
-            <SecondAccounts uuid={view.uuid} enabled={!loading} />
-            <PlayerNotes uuid={view.uuid} enabled={!loading} />
-            <PlayerIdentity view={view} />
-          </div>
-        </div>
+        <PageColumns
+          aside={
+            <>
+              <SecondAccounts uuid={view.uuid} enabled={!loading} />
+              <PlayerNotes uuid={view.uuid} enabled={!loading} />
+              <PlayerIdentity view={view} />
+            </>
+          }
+        >
+          <PlayerHistory
+            uuid={view.uuid}
+            name={view.name}
+            enabled={!loading}
+            actions={punishments}
+          />
+          <PlayerCases uuid={view.uuid} name={view.name} enabled={!loading} />
+          <RecentChanges uuid={view.uuid} enabled={!loading} />
+        </PageColumns>
         {actions.dialogs}
         {punishments.dialogs}
         {privacy.dialogs}

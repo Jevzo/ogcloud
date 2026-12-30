@@ -3,20 +3,17 @@ import { Check, ChevronDown } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
-import { controlFrame } from "./input.tsx";
-import { Popover } from "./popover.tsx";
-
-export interface ListOption<T extends string> {
-  value: T;
-  label: string;
-  hint?: ReactNode;
-}
+import { controlTrigger } from "./input.tsx";
+import { optionRow, Popover } from "./popover.tsx";
+import { ListNote, type SelectOption } from "./select.tsx";
 
 interface OptionListProps<T extends string> {
-  options: readonly ListOption<T>[];
+  options: readonly SelectOption<T>[];
   selected: T | undefined;
   onPick: (value: T) => void;
   mono: boolean;
+  allowOther: boolean;
+  empty: ReactNode;
 }
 
 /** Whether an option holds what was typed; cmdk's own matching also finds its letters scattered through a name. */
@@ -32,17 +29,29 @@ function OptionList<T extends string>({
   selected,
   onPick,
   mono,
+  allowOther,
+  empty,
 }: OptionListProps<T>) {
   const { t } = useTranslation("ui");
+  const [search, setSearch] = useState("");
+  const typed = search.trim();
+  const other =
+    allowOther && typed !== "" && options.every(({ value }) => value !== typed);
   return (
     <Command className="flex flex-col" filter={holds} loop>
       <Command.Input
-        placeholder={t("list.search")}
+        placeholder={t(allowOther ? "list.searchOrType" : "list.search")}
+        value={search}
+        onValueChange={setSearch}
         className="h-control border-border-subtle border-b bg-transparent px-3 outline-none placeholder:text-text-3"
       />
       <Command.List className="max-h-72 overflow-y-auto p-1">
-        <Command.Empty className="px-2 py-3 text-center text-small text-text-3">
-          {t("list.noResults")}
+        <Command.Empty>
+          <ListNote>
+            {options.length === 0 && typed === ""
+              ? (empty ?? t("list.empty"))
+              : t("list.noResults")}
+          </ListNote>
         </Command.Empty>
         {options.map((option) => {
           const current = option.value === selected;
@@ -52,7 +61,7 @@ function OptionList<T extends string>({
               value={option.value}
               keywords={[option.label]}
               onSelect={() => onPick(option.value)}
-              className="flex h-row cursor-pointer select-none items-center gap-2.5 rounded-[calc(var(--radius-popover)-8px)] px-2 data-[selected=true]:bg-surface-3"
+              className={optionRow}
             >
               <span
                 className={cn(
@@ -63,7 +72,9 @@ function OptionList<T extends string>({
               >
                 {option.label}
               </span>
-              <span className="text-meta text-text-3">{option.hint}</span>
+              <span className="max-w-3/5 truncate text-meta text-text-3">
+                {option.hint}
+              </span>
               <span className="grid w-4 place-items-center">
                 {current ? (
                   <Check
@@ -77,6 +88,17 @@ function OptionList<T extends string>({
             </Command.Item>
           );
         })}
+        {other ? (
+          <Command.Item
+            value={typed}
+            onSelect={() => onPick(typed as T)}
+            className={optionRow}
+          >
+            <span className="flex-1 truncate">
+              {t("list.useTyped", { typed })}
+            </span>
+          </Command.Item>
+        ) : null}
       </Command.List>
     </Command>
   );
@@ -84,11 +106,15 @@ function OptionList<T extends string>({
 
 interface ComboboxProps<T extends string> {
   id?: string;
-  options: readonly ListOption<T>[];
+  options: readonly SelectOption<T>[];
   value: T | undefined;
   onValueChange: (value: T) => void;
   placeholder: string;
   mono?: boolean;
+  /** Offers what was typed as well, where the options are only suggestions. */
+  allowOther?: boolean;
+  /** Why there is nothing to choose, such as a list still loading. */
+  empty?: ReactNode;
   /** Its name where no label stands above it, as in a filter bar. */
   "aria-label"?: string;
   "aria-describedby"?: string | undefined;
@@ -102,10 +128,14 @@ export function Combobox<T extends string>({
   onValueChange,
   placeholder,
   mono = false,
+  allowOther = false,
+  empty,
   ...trigger
 }: ComboboxProps<T>) {
   const [open, setOpen] = useState(false);
-  const current = options.find((option) => option.value === value);
+  // A value of one's own, or one whose option is gone, still shows.
+  const shown =
+    options.find((option) => option.value === value)?.label ?? (value || null);
   return (
     <Popover
       open={open}
@@ -118,19 +148,16 @@ export function Combobox<T extends string>({
           data-skeleton=""
           aria-expanded={open}
           {...trigger}
-          className={cn(
-            controlFrame,
-            "flex h-control w-full cursor-pointer items-center gap-2 px-2.5 text-left outline-none focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/30 aria-expanded:border-accent aria-expanded:ring-3 aria-expanded:ring-accent/30",
-          )}
+          className={controlTrigger}
         >
           <span
             className={cn(
               "flex-1 truncate",
-              current === undefined && "text-text-3",
+              shown === null && "text-text-3",
               mono && "font-mono text-mono",
             )}
           >
-            {current?.label ?? placeholder}
+            {shown ?? placeholder}
           </span>
           <ChevronDown aria-hidden="true" size={16} className="text-text-2" />
         </button>
@@ -144,6 +171,8 @@ export function Combobox<T extends string>({
           setOpen(false);
         }}
         mono={mono}
+        allowOther={allowOther}
+        empty={empty}
       />
     </Popover>
   );

@@ -12,12 +12,10 @@ export function useDeleteNpc(onDeleted?: () => void) {
   const remove = useNpcDelete();
   return useDeleteRecord<NpcView>({
     label: t("npcs.delete.action"),
-    title: t("npcs.delete.title"),
     description: t("npcs.delete.description"),
-    done: t("npcs.delete.done"),
-    typedName: ({ id }) => id.slice(0, SHORT_ID),
+    name: ({ id }) => id.slice(0, SHORT_ID),
     remove: ({ id }) => remove.mutateAsync({ id }),
-    listPath: getNpcListQueryKey()[0],
+    listPaths: [getNpcListQueryKey()[0]],
     onDeleted,
   });
 }

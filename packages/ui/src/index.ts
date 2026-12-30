@@ -14,8 +14,9 @@ export {
   type Series,
   TimeSeriesChart,
 } from "./charts/time-series.tsx";
+export { ActionBar } from "./components/action-bar.tsx";
 export { ActionDialog, useOnOpen } from "./components/action-dialog.tsx";
-export { Badge, type Tone } from "./components/badge.tsx";
+export { Badge, type Tone, toneSoft } from "./components/badge.tsx";
 export { BrandedPage, Mascot } from "./components/branded-page.tsx";
 export {
   Button,
@@ -44,8 +45,6 @@ export {
   type Columns,
   columnsFor,
   DataTable,
-  type RowAction,
-  type RowActions,
   type TableFailure,
   tableFeatureSet,
 } from "./components/data-table.tsx";
@@ -69,17 +68,17 @@ export {
   PAGE_TITLE_ID,
   PageHeader,
 } from "./components/layout.tsx";
+export { linkLook } from "./components/link.ts";
 export { Loading, useLoading, Value } from "./components/loading.tsx";
 export {
+  inlineItems,
   Menu,
   type MenuGroup,
   type MenuItem,
+  MoreMenu,
 } from "./components/menu.tsx";
-export {
-  Combobox,
-  type ListOption,
-} from "./components/option-list.tsx";
-export { Popover } from "./components/popover.tsx";
+export { Combobox } from "./components/option-list.tsx";
+export { overlayLook, Popover } from "./components/popover.tsx";
 export { SaveBar } from "./components/save-bar.tsx";
 export { Segmented } from "./components/segmented.tsx";
 export { Select, type SelectOption } from "./components/select.tsx";
@@ -88,6 +87,7 @@ export { Textarea } from "./components/textarea.tsx";
 export {
   type ToastOptions,
   type ToastTone,
+  useClearToast,
   useToast,
 } from "./components/toast.tsx";
 export { Tooltip } from "./components/tooltip.tsx";
@@ -108,5 +108,6 @@ export {
 } from "./game/previews.tsx";
 export { TagTextField, type TextProblem } from "./game/tag-text-field.tsx";
 export { cn } from "./lib/cn.ts";
+export { type Press, usePending } from "./lib/pending.ts";
 export { useReturnFocus } from "./lib/return-focus.ts";
 export { renderApp } from "./render-app.tsx";

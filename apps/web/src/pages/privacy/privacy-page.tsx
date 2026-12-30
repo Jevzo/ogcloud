@@ -28,10 +28,10 @@ import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { useActionName } from "../../audit-action.ts";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
-import { editorColumns } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
+import { PageColumns } from "../../page-columns.tsx";
 import { isOwner, useCan } from "../../permissions.ts";
 import { placeholderPlayer } from "../../placeholders.ts";
 import { useEveryUser } from "../users/every-user.ts";
@@ -65,13 +65,10 @@ export function PrivacyPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("nav.privacy")} />
-      <div className={editorColumns}>
-        <div className="flex min-w-0 flex-col gap-6">
-          <FindCard privacy={privacy} />
-          {canReadLogs ? <RecentCard /> : null}
-        </div>
-        <EffectsCard />
-      </div>
+      <PageColumns aside={<EffectsCard />}>
+        <FindCard privacy={privacy} />
+        {canReadLogs ? <RecentCard /> : null}
+      </PageColumns>
       {privacy.dialogs}
     </div>
   );
@@ -223,7 +220,6 @@ function MatchRow({ match, privacy }: { match: Match; privacy: Privacy }) {
         <Button
           size="sm"
           icon={Download}
-          loading={privacy.exporting(match)}
           onClick={() => privacy.exportData(match)}
         >
           {t("privacy.export")}

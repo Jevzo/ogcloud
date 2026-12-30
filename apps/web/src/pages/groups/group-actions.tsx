@@ -12,14 +12,12 @@ import {
 } from "@ogcloud/api-client/react";
 import {
   ConfirmDialog,
+  type MenuGroup,
   type MenuItem,
-  type RowActions,
-  useToast,
+  type Press,
 } from "@ogcloud/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import {
-  ArrowUpRight,
   Construction,
   type LucideIcon,
   Play,
@@ -28,10 +26,11 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useConfirmFailure, useFailureToast } from "../../errors.ts";
+import { useSend } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useCanOpen } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
+import type { RecordPage } from "../../record-drawer.tsx";
 import { RollDialog } from "../../roll-dialog.tsx";
 import { useMaintenanceEffect } from "./maintenance-effect.ts";
 
@@ -54,13 +53,7 @@ export type GroupAction =
   | "delete"
   | "restore";
 
-/** How a restore ended; it lives on the mutation, so the undo toast still reports after its page is gone. */
-interface RestoreOutcome {
-  onSuccess: (answer: unknown, id: string) => void;
-  onError: (error: unknown) => void;
-}
-
-function useGroupMutations(restoreOutcome: RestoreOutcome) {
+function useGroupMutations() {
   const setMaintenance = useGroupSetMaintenanceHook();
   const restart = useGroupRestartHook();
   const resume = useCrashLoopResumeHook();
@@ -95,7 +88,6 @@ function useGroupMutations(restoreOutcome: RestoreOutcome) {
     restore: useMutation({
       mutationFn: (id: string) => restore(id),
       ...settle,
-      ...restoreOutcome,
     }),
   };
 }
@@ -106,22 +98,43 @@ function useGroupMutations(restoreOutcome: RestoreOutcome) {
  * overview, the groups list and a group's page share them.
  */
 export function useGroupActions(options: { onDeleted?: () => void } = {}): {
-  actionsFor: (group: GroupState) => RowActions;
-  request: (action: GroupAction, group: GroupRef) => void;
+  /** Its page, for those who may open it. */
+  pageOf: (group: GroupRef) => RecordPage | undefined;
+  actionsFor: (group: GroupState) => MenuGroup[];
+  request: (action: GroupAction, group: GroupRef) => ReturnType<Press>;
   canWrite: boolean;
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
-  const keepOpen = useConfirmFailure();
-  const navigate = useNavigate();
   const canWrite = useCan("groups:write");
   const canOpen = useCanOpen("/groups");
-  const mutations = useGroupMutations({
-    onSuccess: (_, id) =>
-      toast({ message: t("groups.actions.restored", { id }) }),
-    onError: failed,
+  const mutations = useGroupMutations();
+  const endMaintenance = useSend(
+    (id: string) => mutations.maintenance.mutateAsync({ id, on: false }),
+    { done: (_, id) => t("groups.actions.maintenanceEnded", { id }) },
+  );
+  const startMaintenance = useSend(
+    (id: string) => mutations.maintenance.mutateAsync({ id, on: true }),
+    { done: (_, id) => t("groups.actions.maintenanceStarted", { id }) },
+  );
+  const resume = useSend(mutations.resume.mutateAsync, {
+    done: (_, id) => t("groups.actions.resumed", { id }),
+  });
+  const restore = useSend(mutations.restore.mutateAsync, {
+    done: (_, id) => t("groups.actions.restored", { id }),
+  });
+  const restart = useSend(mutations.restart.mutateAsync, {
+    done: (_, { id }) => t("groups.actions.restarting", { id }),
+  });
+  const remove = useSend(mutations.remove.mutateAsync, {
+    done: (_, id) => ({
+      message: t("groups.actions.deleted", { id }),
+      action: {
+        label: t("groups.actions.undo"),
+        onPress: () => void restore(id),
+      },
+    }),
+    onDone: () => options.onDeleted?.(),
   });
   const confirming = usePendingAction<
     "startMaintenance" | "restart" | "delete",
@@ -131,30 +144,14 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
     confirming.isOpen("startMaintenance") ? confirming.target : undefined,
   );
 
-  const restore = (id: string) => mutations.restore.mutate(id);
-  const request = (action: GroupAction, group: GroupRef) => {
-    const { id } = group;
+  const request = (action: GroupAction, group: GroupRef): ReturnType<Press> => {
     switch (action) {
       case "endMaintenance":
-        mutations.maintenance.mutate(
-          { id, on: false },
-          {
-            onSuccess: () =>
-              toast({ message: t("groups.actions.maintenanceEnded", { id }) }),
-            onError: failed,
-          },
-        );
-        return;
+        return endMaintenance(group.id);
       case "resume":
-        mutations.resume.mutate(id, {
-          onSuccess: () =>
-            toast({ message: t("groups.actions.resumed", { id }) }),
-          onError: failed,
-        });
-        return;
+        return resume(group.id);
       case "restore":
-        restore(id);
-        return;
+        return restore(group.id);
       default:
         confirming.open(action, group);
     }
@@ -163,65 +160,32 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
     action: GroupAction,
     group: GroupRef,
     icon: LucideIcon,
-    danger = false,
+    look: { danger?: boolean; inline?: boolean } = {},
   ): MenuItem => ({
     label: t(`groups.actions.${action}`),
     icon,
-    danger,
+    ...look,
     onSelect: () => request(action, group),
   });
 
-  const actionsFor = (group: GroupState): RowActions => {
-    const [toggle, toggleIcon] = group.maintenance
-      ? (["endMaintenance", Play] as const)
-      : (["startMaintenance", Construction] as const);
-    const maintenance = item(toggle, group, toggleIcon);
-    return {
-      ...(canWrite
-        ? {
-            inline: [
-              {
-                label: maintenance.label,
-                icon: toggleIcon,
-                onPress: maintenance.onSelect,
-              },
-            ],
-          }
-        : {}),
-      menu: [
-        ...(canOpen
-          ? [
-              [
-                {
-                  label: t("groups.actions.open"),
-                  icon: ArrowUpRight,
-                  onSelect: () =>
-                    navigate({
-                      to: "/groups/$groupId",
-                      params: { groupId: group.id },
-                    }),
-                },
-              ],
-            ]
-          : []),
-        ...(canWrite
-          ? [
-              [
-                maintenance,
-                ...(group.maintenance
-                  ? [item("restart", group, RotateCw)]
-                  : []),
-                ...(group.crashLoopPaused ? [item("resume", group, Play)] : []),
-              ],
-              [item("delete", group, Trash2, true)],
-            ]
-          : []),
-      ],
-    };
-  };
+  const pageOf = ({ id }: GroupRef): RecordPage | undefined =>
+    canOpen ? { to: "/groups/$groupId", params: { groupId: id } } : undefined;
+  const actionsFor = (group: GroupState): MenuGroup[] => [
+    ...(canWrite
+      ? [
+          [
+            group.maintenance
+              ? item("endMaintenance", group, Play, { inline: true })
+              : item("startMaintenance", group, Construction, { inline: true }),
+            ...(group.maintenance ? [item("restart", group, RotateCw)] : []),
+            ...(group.crashLoopPaused ? [item("resume", group, Play)] : []),
+          ],
+          [item("delete", group, Trash2, { danger: true })],
+        ]
+      : []),
+  ];
 
   const id = confirming.target?.id ?? "";
-  const done = (message: string) => () => toast({ message });
   const dialogs = (
     <>
       <ConfirmDialog
@@ -232,14 +196,7 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
           id,
         })}
         confirmLabel={t("groups.actions.startMaintenance")}
-        onConfirm={() =>
-          mutations.maintenance
-            .mutateAsync({ id, on: true })
-            .then(
-              done(t("groups.actions.maintenanceStarted", { id })),
-              keepOpen,
-            )
-        }
+        onConfirm={() => startMaintenance(id)}
       />
       <RollDialog
         open={confirming.isOpen("restart")}
@@ -247,11 +204,7 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
         title={t("groups.confirm.restartTitle", { id })}
         description={t("groups.confirm.restartDescription", { id })}
         confirmLabel={t("groups.actions.restart")}
-        onConfirm={(batchSize) =>
-          mutations.restart
-            .mutateAsync({ id, batchSize })
-            .then(done(t("groups.actions.restarting", { id })), keepOpen)
-        }
+        onConfirm={(batchSize) => restart({ id, batchSize })}
       />
       <ConfirmDialog
         open={confirming.isOpen("delete")}
@@ -260,20 +213,9 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
         description={t("groups.confirm.deleteDescription")}
         confirmLabel={t("groups.actions.delete")}
         danger
-        onConfirm={() =>
-          mutations.remove.mutateAsync(id).then(() => {
-            toast({
-              message: t("groups.actions.deleted", { id }),
-              action: {
-                label: t("groups.actions.undo"),
-                onPress: () => restore(id),
-              },
-            });
-            options.onDeleted?.();
-          }, keepOpen)
-        }
+        onConfirm={() => remove(id)}
       />
     </>
   );
-  return { actionsFor, request, canWrite, dialogs };
+  return { pageOf, actionsFor, request, canWrite, dialogs };
 }

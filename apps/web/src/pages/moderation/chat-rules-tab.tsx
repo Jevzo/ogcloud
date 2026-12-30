@@ -1,13 +1,15 @@
 import type { ChatRuleView } from "@ogcloud/api-client";
 import { useChatRuleList } from "@ogcloud/api-client/react";
-import { columnsFor } from "@ogcloud/ui";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Card, columnsFor } from "@ogcloud/ui";
+import { Link } from "@tanstack/react-router";
 import { MessageSquareOff } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { RECORD_LINK } from "../../columns.tsx";
 import { DetailRow } from "../../details.tsx";
+import { RECORD_LINK } from "../../links.tsx";
+import { inFull } from "../../paged.ts";
 import { placeholderChatRule } from "../../placeholders.ts";
+import { RecordTable } from "../../record-list.tsx";
 import {
   RuleKindBadge,
   RuleStateBadge,
@@ -15,20 +17,17 @@ import {
   useRulePunishmentText,
   useRuleText,
 } from "./chat-rule-look.tsx";
-import { RecordsTab } from "./records-tab.tsx";
+import type { SettingsTabProps } from "./moderation-page.tsx";
 
 const columns = columnsFor<ChatRuleView>();
 
 /** What nobody may write, and what it costs whoever keeps trying (D-0366). */
-export function ChatRulesTab() {
+export function ChatRulesTab({ createButton, canConfigure }: SettingsTabProps) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
   const rules = useChatRuleList();
   const remove = useDeleteChatRule();
   const ruleText = useRuleText();
   const punishmentText = useRulePunishmentText();
-  const open = (ruleId: string) =>
-    void navigate({ to: "/moderation/rules/$ruleId", params: { ruleId } });
 
   const ruleColumns = useMemo(
     () =>
@@ -71,33 +70,44 @@ export function ChatRulesTab() {
   );
 
   return (
-    <RecordsTab
-      label={t("moderation.tabs.rules")}
-      icon={MessageSquareOff}
-      records={rules}
-      columns={ruleColumns}
-      placeholder={placeholderChatRule}
-      empty={t("chatRules.empty")}
-      emptyDescription={t("chatRules.emptyDescription")}
-      remove={remove}
-      onOpenPage={open}
-      badges={({ settings }) => (
-        <>
-          <RuleKindBadge kind={settings.kind} />
-          <RuleStateBadge enabled={settings.enabled} />
-        </>
-      )}
-    >
-      {({ settings }) => (
-        <>
-          <DetailRow label={t("chatRules.columns.what")}>
-            {ruleText(settings)}
-          </DetailRow>
-          <DetailRow label={t("chatRules.columns.punishment")}>
-            {punishmentText(settings)}
-          </DetailRow>
-        </>
-      )}
-    </RecordsTab>
+    <Card flush>
+      <RecordTable
+        label={t("moderation.tabs.rules")}
+        list={inFull(rules)}
+        columns={ruleColumns}
+        getRowId={({ id }) => id}
+        placeholder={placeholderChatRule}
+        empty={{
+          icon: MessageSquareOff,
+          title: t("chatRules.empty"),
+          description: t("chatRules.emptyDescription"),
+          action: createButton,
+        }}
+        page={({ id }) => ({
+          to: "/moderation/rules/$ruleId",
+          params: { ruleId: id },
+        })}
+        remove={canConfigure ? remove : undefined}
+        drawer={({ settings }) => ({
+          title: settings.name,
+          badges: (
+            <>
+              <RuleKindBadge kind={settings.kind} />
+              <RuleStateBadge enabled={settings.enabled} />
+            </>
+          ),
+          facts: (
+            <>
+              <DetailRow label={t("chatRules.columns.what")}>
+                {ruleText(settings)}
+              </DetailRow>
+              <DetailRow label={t("chatRules.columns.punishment")}>
+                {punishmentText(settings)}
+              </DetailRow>
+            </>
+          ),
+        })}
+      />
+    </Card>
   );
 }

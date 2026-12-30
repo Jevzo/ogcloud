@@ -1,6 +1,5 @@
-import type { RowActions } from "@ogcloud/ui";
-import { useNavigate } from "@tanstack/react-router";
-import { ArrowRightLeft, ArrowUpRight, Crown, Gavel } from "lucide-react";
+import type { MenuGroup, MenuItem } from "@ogcloud/ui";
+import { ArrowRightLeft, Crown, Gavel, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { usePendingAction } from "../../pending-action.ts";
@@ -25,7 +24,7 @@ export type PlayerAction = "rank" | "transfer" | "punish";
 
 /** A player's actions with their dialogs: a rank with an end, a move, a punishment (D-0210, D-0364). */
 export function usePlayerActions(): {
-  actionsFor: (player: PlayerRef) => RowActions;
+  actionsFor: (player: PlayerRef) => MenuGroup[];
   open: (action: PlayerAction, player: PlayerRef) => void;
   can: {
     move: boolean;
@@ -36,7 +35,6 @@ export function usePlayerActions(): {
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
   // A rank is chosen from the permission groups, so giving one needs to read them too.
   const readsRanks = useCan("permissions:read");
   const writesRanks = useCan("permissions:write");
@@ -49,53 +47,27 @@ export function usePlayerActions(): {
   const groupIds = useBackendGroupIds();
   const pending = usePendingAction<PlayerAction, PlayerRef>();
 
-  const actionsFor = (player: PlayerRef): RowActions => {
-    const transfer = {
-      label: t("players.actions.transfer"),
-      icon: ArrowRightLeft,
-      onPress: () => pending.open("transfer", player),
-    };
-    const rank = {
-      label: t("players.actions.rank"),
-      icon: Crown,
-      onPress: () => pending.open("rank", player),
-    };
-    const everyday = [
-      ...(can.move && player.online ? [transfer] : []),
-      ...(can.rank ? [rank] : []),
-    ];
-    return {
-      ...(everyday.length === 0 ? {} : { inline: everyday }),
-      menu: [
-        [
-          {
-            label: t("players.actions.open"),
-            icon: ArrowUpRight,
-            onSelect: () =>
-              navigate({
-                to: "/players/$playerId",
-                params: { playerId: player.uuid },
-              }),
-          },
-        ],
-        ...(everyday.length === 0
-          ? []
-          : [everyday.map((item) => ({ ...item, onSelect: item.onPress }))]),
-        ...(can.punish(player)
-          ? [
-              [
-                {
-                  label: t("players.actions.punish"),
-                  icon: Gavel,
-                  danger: true,
-                  onSelect: () => pending.open("punish", player),
-                },
-              ],
-            ]
-          : []),
-      ],
-    };
-  };
+  const item = (
+    action: PlayerAction,
+    icon: LucideIcon,
+    player: PlayerRef,
+  ): MenuItem => ({
+    label: t(`players.actions.${action}`),
+    icon,
+    inline: true,
+    onSelect: () => pending.open(action, player),
+  });
+  const actionsFor = (player: PlayerRef): MenuGroup[] => [
+    [
+      ...(can.move && player.online
+        ? [item("transfer", ArrowRightLeft, player)]
+        : []),
+      ...(can.rank ? [item("rank", Crown, player)] : []),
+    ],
+    can.punish(player)
+      ? [{ ...item("punish", Gavel, player), danger: true }]
+      : [],
+  ];
 
   const player = pending.target;
   const dialogs =

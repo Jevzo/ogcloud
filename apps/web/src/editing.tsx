@@ -1,7 +1,9 @@
 import {
+  ActionBar,
   Button,
   focusFirstInvalid,
-  type MenuItem,
+  type MenuGroup,
+  MoreMenu,
   Note,
   PageHeader,
   SaveBar,
@@ -17,6 +19,7 @@ import {
 import { Lock } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { Deletion } from "./delete-action.tsx";
 import { useFailureToast } from "./errors.ts";
 import {
   countChanges,
@@ -28,7 +31,7 @@ import {
 } from "./form.tsx";
 import { HttpStatus, statusOf } from "./http.ts";
 import { LeaveGuard } from "./leave-guard.tsx";
-import { MoreMenu } from "./more-menu.tsx";
+import { PageColumns } from "./page-columns.tsx";
 import { invalidatePaths } from "./queries.ts";
 
 interface EditGuardProps {
@@ -177,13 +180,6 @@ export function useListSave<V extends Versioned>(
   );
 }
 
-/** The form and its side panel across the full width, two to one, so previews grow with the screen (D-0235). */
-export const editorColumns =
-  "grid grid-cols-[minmax(0,2fr)_minmax(var(--container-aside-min),1fr)] items-start gap-6";
-
-/** The side panel stays in view below the top bar while the form scrolls. */
-const editorAside = "sticky top-18 flex min-w-0 flex-col gap-6";
-
 /** An editor or create page: its header over the form and side panel, at the full width (D-0235). */
 export function EditorPage({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-6">{children}</div>;
@@ -237,7 +233,7 @@ export function EditorForm({
   const { t } = useTranslation("web");
   const save = submitOnce(form);
   return (
-    <div className={editorColumns}>
+    <PageColumns sticky aside={aside}>
       <form
         noValidate
         className="flex min-w-0 flex-col gap-6"
@@ -266,34 +262,58 @@ export function EditorForm({
           />
         ) : null}
       </form>
-      <div className={editorAside}>{aside}</div>
-    </div>
+    </PageColumns>
   );
 }
 
-interface RecordEditorProps<T> extends Omit<EditorFormProps, "readOnlyNote"> {
+interface RecordEditorProps<T> extends EditorFormProps {
   title: string;
+  /** The record's state beside its name, as in its list's drawer. */
+  badges?: ReactNode;
   record: T;
-  /** What deletes the record, in the ⋯ menu for those who may. */
-  remove: { itemFor: (record: T) => MenuItem; dialog: ReactNode };
+  /** What else can be done with it, as buttons after the ⋯ menu; the caller asks whether the user may. */
+  actions?: ReactNode;
+  /** The less frequent of it, in the ⋯ menu. */
+  menu?: readonly MenuGroup[];
+  /** Its deletion, last in the menu; none for a record that has to stay. */
+  remove?: Deletion<T> | undefined;
+  /** What stands between its header and its form, such as a note. */
+  notes?: ReactNode;
 }
 
 /** The page of a record that is edited in place: its header and its form with the side panel. */
 export function RecordEditor<T>({
   title,
+  badges,
   record,
+  actions,
+  menu = [],
   remove,
+  notes,
   ...form
 }: RecordEditorProps<T>) {
-  const menu = form.canWrite ? [[remove.itemFor(record)]] : undefined;
   return (
     <EditorPage>
       <PageHeader
         title={<Value>{title}</Value>}
-        actions={menu === undefined ? undefined : <MoreMenu groups={menu} />}
+        badges={badges}
+        actions={
+          <>
+            <MoreMenu
+              groups={[
+                ...menu,
+                ...(form.canWrite && remove !== undefined
+                  ? [[remove.itemFor(record)]]
+                  : []),
+              ]}
+            />
+            {actions}
+          </>
+        }
       />
+      {notes}
       <EditorForm {...form} />
-      {remove.dialog}
+      {remove?.dialog}
     </EditorPage>
   );
 }
@@ -381,19 +401,18 @@ export function CreatePage({
         description={t("editing.createLeaveDescription")}
         confirmLabel={t("editing.createLeave")}
       />
-      <form className={editorColumns} noValidate onSubmit={submitOnce(form)}>
-        <div className="flex min-w-0 flex-col gap-6">
+      <form noValidate onSubmit={submitOnce(form)}>
+        <PageColumns sticky aside={aside}>
           {children}
-          <div className="sticky bottom-4 z-30 flex h-14 items-center justify-end gap-2 rounded-popover border border-border bg-floating px-3 shadow-popover">
+          <ActionBar>
             <Button kind="secondary" onClick={onCancel}>
               {t("editing.cancel")}
             </Button>
             <Button kind="primary" type="submit" loading={submitting}>
               {submitLabel}
             </Button>
-          </div>
-        </div>
-        <div className={editorAside}>{aside}</div>
+          </ActionBar>
+        </PageColumns>
       </form>
     </EditorPage>
   );

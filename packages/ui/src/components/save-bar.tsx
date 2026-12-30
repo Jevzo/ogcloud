@@ -1,6 +1,7 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { exitTween } from "../lib/motion.ts";
+import { ActionBar } from "./action-bar.tsx";
 import { Button } from "./button.tsx";
 
 interface SaveBarProps {
@@ -23,13 +24,13 @@ export function SaveBar({ changes, saving = false, onDiscard }: SaveBarProps) {
       </span>
       <AnimatePresence>
         {changes > 0 ? (
-          <motion.div
+          <ActionBar
             role="region"
             aria-label={t("saveBar.changes", { count: changes })}
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24, transition: exitTween }}
-            className="sticky bottom-4 z-30 flex h-14 items-center gap-3 rounded-popover border border-border bg-floating pr-3 pl-4 shadow-popover"
+            className="gap-3 pl-4"
           >
             <span
               aria-hidden="true"
@@ -44,7 +45,7 @@ export function SaveBar({ changes, saving = false, onDiscard }: SaveBarProps) {
             <Button kind="primary" type="submit" loading={saving}>
               {t("saveBar.save")}
             </Button>
-          </motion.div>
+          </ActionBar>
         ) : null}
       </AnimatePresence>
     </>

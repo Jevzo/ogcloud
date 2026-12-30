@@ -5,27 +5,23 @@ import {
   useRoleList,
 } from "@ogcloud/api-client/react";
 import { RoleCreateBody } from "@ogcloud/api-client/zod";
-import {
-  Badge,
-  Button,
-  Card,
-  columnsFor,
-  DataTable,
-  EmptyState,
-  PageHeader,
-} from "@ogcloud/ui";
+import { Button, columnsFor, PageHeader } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpRight, KeyRound, Lock, Plus } from "lucide-react";
+import { KeyRound, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { monoColumn, RECORD_LINK } from "../../columns.tsx";
-import { loadFailure } from "../../errors.ts";
+import { monoColumn } from "../../columns.tsx";
+import { DetailRow, Mono } from "../../details.tsx";
+import { RECORD_LINK } from "../../links.tsx";
+import { ListPage } from "../../list-page.tsx";
 import { NameIdDialog } from "../../name-id-dialog.tsx";
+import { inFull } from "../../paged.ts";
 import { useIsOwner } from "../../permissions.ts";
 import { placeholderRole } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
-import { RoleDrawer } from "./role-drawer.tsx";
+import { RecordList } from "../../record-list.tsx";
+import { RoleBadge, useDeleteRole } from "./role-look.tsx";
 
 const columns = columnsFor<RoleView>();
 
@@ -33,11 +29,13 @@ const columns = columnsFor<RoleView>();
 export function RolesPage() {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
-  const [opened, setOpened] = useState<RoleView | null>(null);
   const isOwner = useIsOwner();
   const roles = useRoleList();
+  const remove = useDeleteRole();
   const queries = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const openRole = (roleId: string) =>
+    void navigate({ to: "/roles/$roleId", params: { roleId } });
   const create = useRoleCreate({
     mutation: {
       onSettled: () => invalidatePaths(queries, [getRoleListQueryKey()[0]]),
@@ -63,14 +61,7 @@ export function RolesPage() {
         monoColumn(columns, "id", t("roles.columns.id"), (role) => role.id),
         columns.accessor("builtIn", {
           header: () => t("roles.columns.kind"),
-          cell: (cell) =>
-            cell.getValue() ? (
-              <Badge tone="neutral" icon={Lock}>
-                {t("roles.builtIn")}
-              </Badge>
-            ) : (
-              t("roles.custom")
-            ),
+          cell: ({ row }) => <RoleBadge role={row.original} />,
         }),
         columns.accessor((role) => role.permissions.length, {
           id: "permissions",
@@ -81,57 +72,45 @@ export function RolesPage() {
     [t],
   );
 
+  const createButton = isOwner ? (
+    <Button kind="primary" icon={Plus} onClick={() => setCreating(true)}>
+      {t("roles.create.title")}
+    </Button>
+  ) : undefined;
+
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t("nav.roles")}
-        actions={
-          isOwner ? (
-            <Button
-              kind="primary"
-              icon={Plus}
-              onClick={() => setCreating(true)}
-            >
-              {t("roles.create.title")}
-            </Button>
-          ) : undefined
-        }
+    <ListPage>
+      <PageHeader title={t("nav.roles")} actions={createButton} />
+      <RecordList
+        label={t("nav.roles")}
+        list={inFull(roles)}
+        columns={roleColumns}
+        getRowId={({ id }) => id}
+        placeholder={placeholderRole}
+        empty={{
+          icon: KeyRound,
+          title: t("roles.empty"),
+          description: t("roles.emptyDescription"),
+          action: createButton,
+        }}
+        page={({ id }) => ({ to: "/roles/$roleId", params: { roleId: id } })}
+        remove={isOwner ? remove : undefined}
+        mayRemove={({ builtIn }) => !builtIn}
+        drawer={(role) => ({
+          title: role.name,
+          badges: <RoleBadge role={role} />,
+          facts: (
+            <>
+              <DetailRow label={t("roles.columns.id")}>
+                <Mono>{role.id}</Mono>
+              </DetailRow>
+              <DetailRow label={t("roles.columns.permissions")}>
+                {role.permissions.length}
+              </DetailRow>
+            </>
+          ),
+        })}
       />
-      <Card flush>
-        <DataTable
-          label={t("nav.roles")}
-          data={roles.data?.data ?? []}
-          failure={loadFailure(roles, t)}
-          columns={roleColumns}
-          getRowId={(role) => role.id}
-          placeholder={placeholderRole}
-          actions={(role) => ({
-            menu: [
-              [
-                {
-                  label: t("roles.open"),
-                  icon: ArrowUpRight,
-                  onSelect: () =>
-                    navigate({
-                      to: "/roles/$roleId",
-                      params: { roleId: role.id },
-                    }),
-                },
-              ],
-            ],
-          })}
-          onRowOpen={setOpened}
-          loading={roles.isPending}
-          empty={
-            <EmptyState
-              icon={KeyRound}
-              title={t("roles.empty")}
-              description={t("roles.emptyDescription")}
-            />
-          }
-        />
-      </Card>
-      <RoleDrawer role={opened} onClose={() => setOpened(null)} />
       <NameIdDialog
         open={creating}
         onOpenChange={setCreating}
@@ -152,10 +131,8 @@ export function RolesPage() {
           create.mutateAsync({ data: { id, name, permissions: [] } })
         }
         done={(name) => t("roles.create.done", { name })}
-        onCreated={(id) =>
-          void navigate({ to: "/roles/$roleId", params: { roleId: id } })
-        }
+        onCreated={(id) => openRole(id)}
       />
-    </div>
+    </ListPage>
   );
 }

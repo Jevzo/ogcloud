@@ -20,9 +20,8 @@ export function AddNetworkDialog({
   const { t } = useTranslation("desktop");
   const [address, setAddress] = useState("");
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<{ error: unknown }>();
-  const attempt = useRef(0);
+  const attempt = useRef<AbortController>(null);
   useOnOpen(open, () => {
     setAddress("");
     setName("");
@@ -30,26 +29,28 @@ export function AddNetworkDialog({
   });
   const changeOpen = (open: boolean) => {
     // Whatever address is being checked, nobody wants it any more.
-    attempt.current += 1;
-    setBusy(false);
+    attempt.current?.abort();
     onOpenChange(open);
   };
-  const submit = async () => {
-    attempt.current += 1;
-    const mine = attempt.current;
-    setBusy(true);
-    setRefused(undefined);
+  const add = async (signal: AbortSignal) => {
     try {
       await app.checkAddress(address);
-      if (mine !== attempt.current) return;
-      const network = await app.addNetwork(address, name);
-      changeOpen(false);
-      onAdded(network);
+      if (signal.aborted) return false;
+      onAdded(await app.addNetwork(address, name));
+      return true;
     } catch (error) {
-      if (mine !== attempt.current) return;
-      setRefused({ error });
-      setBusy(false);
+      if (!signal.aborted) setRefused({ error });
+      return false;
     }
+  };
+  const submit = () => {
+    setRefused(undefined);
+    const mine = new AbortController();
+    attempt.current = mine;
+    const givenUp = new Promise<false>((resolve) =>
+      mine.signal.addEventListener("abort", () => resolve(false)),
+    );
+    return Promise.race([givenUp, add(mine.signal)]);
   };
   const reason = refused && refusalOf(refused.error, t);
   const aboutName = refused && kindOf(refused.error) === "nameTooLong";
@@ -59,11 +60,11 @@ export function AddNetworkDialog({
       onOpenChange={changeOpen}
       title={t("networks.add.title")}
       submitLabel={t("networks.add.action")}
-      onSubmit={() => void submit()}
+      onSubmit={submit}
+      interruptible
       problems={{
         address: address.trim() === "" ? t("refusals.noAddress") : undefined,
       }}
-      busy={busy}
     >
       <CheckedField
         name="address"

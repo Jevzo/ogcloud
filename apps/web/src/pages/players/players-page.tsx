@@ -5,34 +5,25 @@ import {
   usePlayerKnownHook,
   usePlayerOnlineHook,
 } from "@ogcloud/api-client/react";
-import {
-  columnsFor,
-  DataTable,
-  EmptyState,
-  PageHeader,
-  Segmented,
-} from "@ogcloud/ui";
-import { Link } from "@tanstack/react-router";
+import { columnsFor, PageHeader, Segmented } from "@ogcloud/ui";
 import { Users } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { RECORD_LINK } from "../../columns.tsx";
-import { DetailRow } from "../../details.tsx";
-import { loadFailure } from "../../errors.ts";
-import { useHeld } from "../../held.ts";
+import { DetailRow, Mono } from "../../details.tsx";
+import { PlayerLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListCard, ListPage } from "../../list-page.tsx";
-import { LoadMore } from "../../load-more.tsx";
 import { usePaged } from "../../paged.ts";
 import {
   placeholderOnlinePlayer,
   placeholderPlayer,
 } from "../../placeholders.ts";
+import type { RecordPage } from "../../record-drawer.tsx";
+import { RecordTable } from "../../record-list.tsx";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
 import { useServerName } from "../servers/server-names.ts";
 import { type PlayerRef, usePlayerActions } from "./player-actions.tsx";
-import { PlayerDrawer } from "./player-drawer.tsx";
 import { PlayerSearch } from "./player-search.tsx";
 import { RankCell } from "./rank-cell.tsx";
 
@@ -57,85 +48,53 @@ function nameColumn<T extends Named>(
     id: "name",
     header: () => header,
     cell: (cell) => (
-      <Link
-        to="/players/$playerId"
-        params={{ playerId: cell.row.original.uuid }}
-        className={RECORD_LINK}
-      >
+      <PlayerLink own uuid={cell.row.original.uuid}>
         {cell.getValue()}
-      </Link>
+      </PlayerLink>
     ),
   });
 }
 
-interface PlayerTableProps<T extends Named> {
-  label: string;
-  paged: ReturnType<typeof usePaged<T>>;
-  rows: readonly T[];
-  placeholder: T;
-  columns: Parameters<typeof DataTable<T>>[0]["columns"];
-  toRef: (row: T) => PlayerRef;
-  actions: ReturnType<typeof usePlayerActions>;
-  emptyTitle: string;
-  emptyDescription: string;
-  /** The list a [ListPage] is about, which scrolls inside it. */
-  fills: boolean;
-  /** A row's facts in its drawer, as detail rows. */
-  details: (row: T) => ReactNode;
+/** What the lists of players have in common: where each leads, what can be done, and what they say without rows. */
+function usePlayerList<T extends Named>({
+  empty,
+  search,
+  clear,
+  actions,
+  refOf,
+}: PlayerListProps & {
+  empty: "online" | "here" | "known";
+  refOf: (player: T) => PlayerRef;
+}) {
+  const { t } = useTranslation("web");
+  return {
+    actions: (player: T) => actions.actionsFor(refOf(player)),
+    getRowId: ({ uuid }: Named) => uuid,
+    page: ({ uuid }: Named): RecordPage => ({
+      to: "/players/$playerId",
+      params: { playerId: uuid },
+    }),
+    empty: {
+      icon: Users,
+      title: t(`players.empty.${empty}`),
+      description: t(`players.empty.${empty}Description`),
+      narrowed:
+        search === "" || clear === undefined
+          ? undefined
+          : {
+              title: t("players.empty.noMatch"),
+              description: t("players.empty.noMatchDescription"),
+              clear,
+            },
+    },
+  };
 }
 
-/** A page-wise loaded list of players with their row actions. */
-function PlayerTable<T extends Named>({
-  label,
-  paged,
-  rows,
-  placeholder,
-  columns,
-  toRef,
-  actions,
-  emptyTitle,
-  emptyDescription,
-  fills,
-  details,
-}: PlayerTableProps<T>) {
-  const { t } = useTranslation("web");
-  // The drawer follows the list's refreshes and slides out once its player is gone.
-  const [opened, setOpened] = useState<string | null>(null);
-  const current = rows.find((row) => row.uuid === opened) ?? null;
-  const shown = useHeld(current);
-  return (
-    <>
-      <DataTable
-        label={label}
-        data={rows}
-        failure={loadFailure(paged, t)}
-        columns={columns}
-        getRowId={(player) => player.uuid}
-        placeholder={placeholder}
-        actions={(player) => actions.actionsFor(toRef(player))}
-        onRowOpen={(row) => setOpened(row.uuid)}
-        loading={paged.pending}
-        partial={paged.hasMore}
-        fills={fills}
-        empty={
-          <EmptyState
-            icon={Users}
-            title={emptyTitle}
-            description={emptyDescription}
-          />
-        }
-      />
-      <LoadMore paged={paged} />
-      <PlayerDrawer
-        open={current !== null}
-        player={shown === null ? null : toRef(shown)}
-        onClose={() => setOpened(null)}
-        actions={actions}
-      >
-        {shown === null ? null : details(shown)}
-      </PlayerDrawer>
-    </>
-  );
+interface PlayerListProps {
+  search?: string | undefined;
+  /** Takes the search off again. */
+  clear?: (() => void) | undefined;
+  actions: ReturnType<typeof usePlayerActions>;
 }
 
 /** Who is online now, and everyone the network has seen, searchable by name. */
@@ -143,6 +102,10 @@ export function PlayersPage() {
   const { t } = useTranslation("web");
   const { filters, settled, set } = useListFilters(PLAYER_FILTERS);
   const actions = usePlayerActions();
+  const filtered = {
+    search: settled.search,
+    clear: () => set("search", ""),
+  };
 
   return (
     <ListPage>
@@ -164,9 +127,9 @@ export function PlayersPage() {
       </div>
       <ListCard>
         {filters.view === "online" ? (
-          <OnlineTable search={settled.search} actions={actions} />
+          <OnlineTable {...filtered} actions={actions} />
         ) : (
-          <KnownTable search={settled.search} actions={actions} />
+          <KnownTable {...filtered} actions={actions} />
         )}
       </ListCard>
       {actions.dialogs}
@@ -179,12 +142,11 @@ const onlineColumns = columnsFor<OnlinePlayerView>();
 /** Online players, found by name (D-0223); on a server's page, only that server's or proxy's (D-0232). */
 export function OnlineTable({
   search = "",
+  clear,
   actions,
   server,
   enabled = true,
-}: {
-  search?: string | undefined;
-  actions: ReturnType<typeof usePlayerActions>;
+}: PlayerListProps & {
   /** A server whose players to list; its own column goes, since every row would repeat it. */
   server?: { id: string; proxy: boolean };
   /** Off until the page around it knows what to ask for; it shows itself loading meanwhile. */
@@ -243,61 +205,55 @@ export function OnlineTable({
     [t, serverName, server],
   );
 
-  const toRef = (player: OnlinePlayerView): PlayerRef => ({
+  const refOf = (player: OnlinePlayerView): PlayerRef => ({
     uuid: player.uuid,
     name: player.name,
     permissionGroupId: player.session.permissionGroupId,
     online: true,
     serverId: player.session.serverId ?? undefined,
   });
-  const empty =
-    search !== "" ? "noMatch" : server === undefined ? "online" : "here";
+  const table = usePlayerList({
+    empty: server === undefined ? "online" : "here",
+    search,
+    clear,
+    actions,
+    refOf,
+  });
 
   return (
-    <PlayerTable
+    <RecordTable
+      {...table}
       label={t("players.online")}
-      paged={online}
-      rows={online.items}
-      placeholder={placeholderOnlinePlayer}
+      list={online}
       columns={columns}
-      toRef={toRef}
-      actions={actions}
-      emptyTitle={t(`players.empty.${empty}`)}
-      emptyDescription={t(`players.empty.${empty}Description`)}
+      placeholder={placeholderOnlinePlayer}
       fills={server === undefined}
-      details={(player) => (
-        <>
-          <DetailRow label={t("players.columns.rank")}>
-            <RankCell groupId={player.session.permissionGroupId} />
-          </DetailRow>
-          <DetailRow label={t("players.columns.server")}>
-            <span className="font-mono text-mono">
-              {serverName(player.session.serverId)}
-            </span>
-          </DetailRow>
-          <DetailRow label={t("players.columns.proxy")}>
-            <span className="font-mono text-mono">
-              {serverName(player.session.proxyId)}
-            </span>
-          </DetailRow>
-          <DetailRow label={t("players.columns.connected")}>
-            <Ago at={player.session.connectedAt} className="" />
-          </DetailRow>
-        </>
-      )}
+      drawer={(player) => ({
+        title: player.name,
+        facts: (
+          <>
+            <DetailRow label={t("players.columns.rank")}>
+              <RankCell groupId={player.session.permissionGroupId} />
+            </DetailRow>
+            <DetailRow label={t("players.columns.server")}>
+              <Mono>{serverName(player.session.serverId)}</Mono>
+            </DetailRow>
+            <DetailRow label={t("players.columns.proxy")}>
+              <Mono>{serverName(player.session.proxyId)}</Mono>
+            </DetailRow>
+            <DetailRow label={t("players.columns.connected")}>
+              <Ago at={player.session.connectedAt} className="" />
+            </DetailRow>
+          </>
+        ),
+      })}
     />
   );
 }
 
 const knownColumns = columnsFor<PlayerView>();
 
-function KnownTable({
-  search = "",
-  actions,
-}: {
-  search?: string | undefined;
-  actions: ReturnType<typeof usePlayerActions>;
-}) {
+function KnownTable({ search = "", clear, actions }: PlayerListProps) {
   const { t } = useTranslation("web");
   const fetchKnown = usePlayerKnownHook();
   const params = search === "" ? {} : { name: search };
@@ -332,43 +288,48 @@ function KnownTable({
     [t],
   );
 
-  const toRef = (player: PlayerView): PlayerRef => ({
+  const refOf = (player: PlayerView): PlayerRef => ({
     uuid: player.uuid,
     name: player.name,
     permissionGroupId: player.permissionGroupId,
     online: player.session != null,
     serverId: player.session?.serverId ?? undefined,
   });
-  const empty = search === "" ? "known" : "noMatch";
+  const table = usePlayerList({
+    empty: "known",
+    search,
+    clear,
+    actions,
+    refOf,
+  });
 
   return (
-    <PlayerTable
+    <RecordTable
+      {...table}
       label={t("players.everyone")}
-      paged={known}
-      rows={known.items}
-      placeholder={placeholderPlayer}
+      list={known}
       columns={columns}
-      toRef={toRef}
-      actions={actions}
-      emptyTitle={t(`players.empty.${empty}`)}
-      emptyDescription={t(`players.empty.${empty}Description`)}
+      placeholder={placeholderPlayer}
       fills
-      details={(player) => (
-        <>
-          <DetailRow label={t("players.columns.rank")}>
-            <RankCell
-              groupId={player.permissionGroupId}
-              expiresAt={player.rankExpiresAt}
-            />
-          </DetailRow>
-          <DetailRow label={t("players.columns.lastSeen")}>
-            <Ago at={player.lastSeenAt} className="" />
-          </DetailRow>
-          <DetailRow label={t("players.columns.firstSeen")}>
-            <Ago at={player.firstSeenAt} className="" />
-          </DetailRow>
-        </>
-      )}
+      drawer={(player) => ({
+        title: player.name,
+        facts: (
+          <>
+            <DetailRow label={t("players.columns.rank")}>
+              <RankCell
+                groupId={player.permissionGroupId}
+                expiresAt={player.rankExpiresAt}
+              />
+            </DetailRow>
+            <DetailRow label={t("players.columns.lastSeen")}>
+              <Ago at={player.lastSeenAt} className="" />
+            </DetailRow>
+            <DetailRow label={t("players.columns.firstSeen")}>
+              <Ago at={player.firstSeenAt} className="" />
+            </DetailRow>
+          </>
+        ),
+      })}
     />
   );
 }

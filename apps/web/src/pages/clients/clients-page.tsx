@@ -9,30 +9,32 @@ import {
 } from "@ogcloud/api-client/react";
 import {
   ActionDialog,
-  Badge,
   Button,
-  Card,
   CheckedField,
   columnsFor,
-  DataTable,
-  EmptyState,
   Input,
   PageHeader,
   useOnOpen,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AppWindow, ArrowUpRight, Bot, Plus } from "lucide-react";
+import { Bot, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { agoColumn, monoColumn, RECORD_LINK } from "../../columns.tsx";
-import { loadFailure, useFailureToast } from "../../errors.ts";
+import { Ago } from "../../ago.tsx";
+import { agoColumn, monoColumn } from "../../columns.tsx";
+import { DetailRow, Mono } from "../../details.tsx";
+import { useSend } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
+import { RECORD_LINK } from "../../links.tsx";
+import { ListPage } from "../../list-page.tsx";
+import { inFull } from "../../paged.ts";
 import { useIsOwner } from "../../permissions.ts";
 import { placeholderClient } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { RecordList } from "../../record-list.tsx";
 import { PermissionPicker } from "../roles/permission-picker.tsx";
-import { ClientDrawer } from "./client-drawer.tsx";
+import { ClientBadge, useDeleteClient } from "./client-look.tsx";
 import { SecretDialog } from "./secret-dialog.tsx";
 
 const columns = columnsFor<OAuthClientView>();
@@ -42,9 +44,11 @@ export function ClientsPage() {
   const { t } = useTranslation("web");
   const format = useFormat();
   const navigate = useNavigate();
-  const [opened, setOpened] = useState<OAuthClientView | null>(null);
   const isOwner = useIsOwner();
   const clients = useOauthClientList();
+  const remove = useDeleteClient();
+  const openClient = (clientId: string) =>
+    void navigate({ to: "/clients/$clientId", params: { clientId } });
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<OAuthClientCredentials | null>(null);
 
@@ -72,16 +76,7 @@ export function ClientsPage() {
         ),
         columns.accessor("firstParty", {
           header: () => t("clients.columns.kind"),
-          cell: (cell) =>
-            cell.getValue() ? (
-              <Badge tone="neutral" icon={AppWindow}>
-                {t("clients.firstParty")}
-              </Badge>
-            ) : (
-              <Badge tone="neutral" icon={Bot}>
-                {t("clients.machine")}
-              </Badge>
-            ),
+          cell: ({ row }) => <ClientBadge client={row.original} />,
         }),
         columns.accessor((client) => client.scopes.length, {
           id: "scopes",
@@ -102,76 +97,67 @@ export function ClientsPage() {
     [t, format],
   );
 
+  const createButton = isOwner ? (
+    <Button kind="primary" icon={Plus} onClick={() => setCreating(true)}>
+      {t("clients.create.title")}
+    </Button>
+  ) : undefined;
+
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t("nav.clients")}
-        actions={
-          isOwner ? (
-            <Button
-              kind="primary"
-              icon={Plus}
-              onClick={() => setCreating(true)}
-            >
-              {t("clients.create.title")}
-            </Button>
-          ) : undefined
-        }
+    <ListPage>
+      <PageHeader title={t("nav.clients")} actions={createButton} />
+      <RecordList
+        label={t("nav.clients")}
+        list={inFull(clients)}
+        columns={clientColumns}
+        getRowId={({ clientId }) => clientId}
+        placeholder={placeholderClient}
+        empty={{
+          icon: Bot,
+          title: t("clients.empty"),
+          description: t("clients.emptyDescription"),
+          action: createButton,
+        }}
+        page={({ clientId }) => ({
+          to: "/clients/$clientId",
+          params: { clientId },
+        })}
+        remove={isOwner ? remove : undefined}
+        mayRemove={({ firstParty }) => !firstParty}
+        drawer={(client) => ({
+          title: client.name,
+          badges: <ClientBadge client={client} />,
+          facts: (
+            <>
+              <DetailRow label={t("clients.columns.clientId")}>
+                <Mono>{client.clientId}</Mono>
+              </DetailRow>
+              <DetailRow label={t("clients.columns.permissions")}>
+                {client.firstParty
+                  ? t("clients.fromUser")
+                  : format.number(client.scopes.length)}
+              </DetailRow>
+              <DetailRow label={t("clients.columns.created")}>
+                <Ago at={client.createdAt} className="" />
+              </DetailRow>
+            </>
+          ),
+        })}
       />
-      <Card flush>
-        <DataTable
-          label={t("nav.clients")}
-          data={clients.data?.data ?? []}
-          failure={loadFailure(clients, t)}
-          columns={clientColumns}
-          getRowId={(client) => client.clientId}
-          placeholder={placeholderClient}
-          actions={(client) => ({
-            menu: [
-              [
-                {
-                  label: t("clients.open"),
-                  icon: ArrowUpRight,
-                  onSelect: () =>
-                    navigate({
-                      to: "/clients/$clientId",
-                      params: { clientId: client.clientId },
-                    }),
-                },
-              ],
-            ],
-          })}
-          onRowOpen={setOpened}
-          loading={clients.isPending}
-          empty={
-            <EmptyState
-              icon={Bot}
-              title={t("clients.empty")}
-              description={t("clients.emptyDescription")}
-            />
-          }
-        />
-      </Card>
-      <ClientDrawer client={opened} onClose={() => setOpened(null)} />
       <CreateClientDialog
         open={creating}
         onOpenChange={setCreating}
-        onCreated={(credentials) => {
-          setCreating(false);
-          setCreated(credentials);
-        }}
+        onCreated={setCreated}
       />
       <SecretDialog
         credentials={created}
         onClose={() => {
           const clientId = created?.clientId;
           setCreated(null);
-          if (clientId !== undefined) {
-            void navigate({ to: "/clients/$clientId", params: { clientId } });
-          }
+          if (clientId !== undefined) openClient(clientId);
         }}
       />
-    </div>
+    </ListPage>
   );
 }
 
@@ -186,7 +172,6 @@ function CreateClientDialog({
   onCreated: (credentials: OAuthClientCredentials) => void;
 }) {
   const { t } = useTranslation("web");
-  const failed = useFailureToast();
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<string[]>([]);
@@ -200,6 +185,9 @@ function CreateClientDialog({
         invalidatePaths(client, [getOauthClientListQueryKey()[0]]),
     },
   });
+  const send = useSend(create.mutateAsync, {
+    onDone: (answer) => onCreated(answer.data),
+  });
 
   return (
     <ActionDialog
@@ -209,20 +197,11 @@ function CreateClientDialog({
       title={t("clients.create.title")}
       description={t("clients.create.description")}
       submitLabel={t("clients.create.submit")}
-      onSubmit={() =>
-        create.mutate(
-          { data: { name: name.trim(), scopes } },
-          {
-            onSuccess: (answer) => onCreated(answer.data),
-            onError: failed,
-          },
-        )
-      }
+      onSubmit={() => send({ data: { name: name.trim(), scopes } })}
       problems={{
         name: name.trim() === "" ? t("forms.required") : undefined,
         scopes: scopes.length === 0 ? t("access.pick") : undefined,
       }}
-      busy={create.isPending}
     >
       <CheckedField
         name="name"

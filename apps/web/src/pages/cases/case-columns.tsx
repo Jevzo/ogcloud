@@ -3,7 +3,8 @@ import { columnsFor } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { agoColumn, RECORD_LINK } from "../../columns.tsx";
+import { agoColumn } from "../../columns.tsx";
+import { RECORD_LINK } from "../../links.tsx";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
 import { CaseBadge, caseName } from "./case-look.tsx";
 

@@ -11,11 +11,10 @@ import {
   Segmented,
   Select,
   useOnOpen,
-  useToast,
 } from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { loadFailure, useFailureToast } from "../../errors.ts";
+import { loadFailure, useSend } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { isLength, LengthInput } from "./length-input.tsx";
@@ -52,7 +51,7 @@ interface PunishDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   player: { uuid: string; name: string; online: boolean };
-  /** Once it is given and the dialog is on its way out. */
+  /** Once it is given, as the dialog closes. */
   onPunished?: () => void;
 }
 
@@ -64,8 +63,6 @@ export function PunishDialog({
   onPunished,
 }: PunishDialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const format = useFormat();
   const lengthText = useLengthText();
   const reread = useRereadPunishments();
@@ -121,20 +118,10 @@ export function PunishDialog({
       until: format.dateTime(new Date(Date.now() + (length ?? 0) * SECOND_MS)),
     });
 
-  const submit = () => {
-    if (sentence === undefined) return;
-    punish.mutate(
-      { uuid: player.uuid, data: sentence.request },
-      {
-        onSuccess: ({ data: given }) => {
-          toast({ message: inWords("done", given.kind, lengthOf(given)) });
-          onOpenChange(false);
-          onPunished?.();
-        },
-        onError: failed,
-      },
-    );
-  };
+  const send = useSend(punish.mutateAsync, {
+    done: ({ data: given }) => inWords("done", given.kind, lengthOf(given)),
+    onDone: () => onPunished?.(),
+  });
 
   return (
     <ActionDialog
@@ -160,9 +147,12 @@ export function PunishDialog({
             }
       }
       disabled={mode === "template" && templates.length === 0}
-      busy={punish.isPending}
       kind="danger"
-      onSubmit={submit}
+      onSubmit={() =>
+        sentence === undefined
+          ? undefined
+          : send({ uuid: player.uuid, data: sentence.request })
+      }
     >
       {rights.custom ? (
         <Segmented

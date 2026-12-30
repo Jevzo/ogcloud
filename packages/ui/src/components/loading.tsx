@@ -44,7 +44,11 @@ export function Value({
 }) {
   return (
     // A box of its own, so values laid out as rows (a badge beside a time) still draw one skeleton.
-    <span data-skeleton="" className={cn("inline-block max-w-full", className)}>
+    <span
+      data-skeleton=""
+      // At the line's top, so a label beside a longer value stands by its first line.
+      className={cn("inline-block max-w-full align-top", className)}
+    >
       {children}
     </span>
   );

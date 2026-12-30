@@ -1,5 +1,14 @@
-import type { RankDisplayView, TextPreview } from "@ogcloud/api-client";
+import type {
+  PermissionGroupView,
+  RankDisplayView,
+  TextPreview,
+} from "@ogcloud/api-client";
 import {
+  getPermissionGroupListQueryKey,
+  usePermissionGroupDelete,
+} from "@ogcloud/api-client/react";
+import {
+  Badge,
   ChatPreview,
   type GameSpan,
   minecraftColours,
@@ -7,9 +16,11 @@ import {
   PreviewFrame,
   TablistPreview,
 } from "@ogcloud/ui";
+import { Star } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Client, ClientSwitch } from "../../client-switch.tsx";
+import { useDeleteRecord } from "../../delete-action.tsx";
 import { GameChip } from "../../game-chip.tsx";
 import { useTextPreview } from "../../texts.ts";
 
@@ -106,4 +117,28 @@ export function TablistEntryChip({
 export function RankChip({ display }: { display: RankDisplayView }) {
   const spans = useRankSpans(display, "modern");
   return <GameChip spans={[...spans.prefix, ...spans.name]} />;
+}
+
+/** The rank that everybody has who was given no other. */
+export function DefaultBadge() {
+  const { t } = useTranslation("web");
+  return (
+    <Badge tone="highlight" icon={Star}>
+      {t("permissions.default")}
+    </Badge>
+  );
+}
+
+/** Deleting a rank hands whoever holds it the default one (D-0102). */
+export function useDeletePermissionGroup(onDeleted?: () => void) {
+  const { t } = useTranslation("web");
+  const remove = usePermissionGroupDelete();
+  return useDeleteRecord<PermissionGroupView>({
+    label: t("permissions.detail.delete"),
+    name: ({ settings }) => settings.name,
+    description: t("permissions.detail.deleteDescription"),
+    remove: ({ id }) => remove.mutateAsync({ id }),
+    listPaths: [getPermissionGroupListQueryKey()[0]],
+    onDeleted,
+  });
 }

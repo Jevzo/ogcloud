@@ -39,11 +39,9 @@ export function ImportDialog({
         pack: pack === undefined ? t("templates.import.pickPack") : undefined,
       }}
       disabled={loading}
-      busy={false}
       onSubmit={() => {
         if (pack === undefined) return;
         onPick(pack);
-        onOpenChange(false);
       }}
     >
       {effect}

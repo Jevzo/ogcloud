@@ -1,8 +1,14 @@
 import { ApiError } from "@ogcloud/api-client";
 import { DesktopFailure, SignInRequired, Unreachable } from "@ogcloud/auth";
-import { type TableFailure, useToast } from "@ogcloud/ui";
+import {
+  type Press,
+  type TableFailure,
+  type ToastOptions,
+  useClearToast,
+  useToast,
+} from "@ogcloud/ui";
 import type { TFunction } from "i18next";
-import { useCallback } from "react";
+import { useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { demoMode } from "./demo/mode.ts";
 import { HttpStatus, ModrinthUnavailable, statusOf } from "./http.ts";
@@ -66,29 +72,30 @@ export function refusalOf(error: unknown, t: TFunction<"web">): string {
 
 /** A list's load failure as the data table shows it, or none while the list loaded. */
 export function loadFailure(
-  list: { error: unknown; refetch: () => unknown },
+  list: { error: unknown; refetch: Press },
   t: TFunction<"web">,
 ): TableFailure | undefined {
   if (list.error === null || list.error === undefined) return undefined;
   return {
     message: messageOf(list.error, t),
-    retry: () => void list.refetch(),
+    retry: list.refetch,
   };
 }
 
 /**
  * Says why an action failed and logs the cause. One that finds the login gone offers to sign in rather than leave at
- * once: the page may hold unsaved edits.
+ * once: the page may hold unsaved edits. `about` names the action, whose next toast then takes this one's place.
  */
-export function useFailureToast(): (error: unknown) => void {
+export function useFailureToast(): (error: unknown, about?: string) => void {
   const { t } = useTranslation("web");
   const toast = useToast();
   const session = useSession();
   const signIn = useSignIn();
   return useCallback(
-    function failed(error: unknown) {
+    function failed(error: unknown, about?: string) {
       console.error("An action failed", error);
       toast({
+        ...(about === undefined ? {} : { about }),
         message: refusalOf(error, t),
         // The demo refuses whatever it does not play along with, which is nobody's fault.
         tone:
@@ -99,7 +106,8 @@ export function useFailureToast(): (error: unknown) => void {
           ? {
               action: {
                 label: t("signIn.action"),
-                onPress: () => void signIn().catch(failed),
+                onPress: () =>
+                  void signIn().catch((refused) => failed(refused, about)),
               },
             }
           : {}),
@@ -109,17 +117,42 @@ export function useFailureToast(): (error: unknown) => void {
   );
 }
 
+interface SendOptions<A, R> {
+  /** The toast once it worked; none where the page shows it anyway. */
+  done?: Said | ((answer: R, sent: A) => Said);
+  /** What follows once it worked, such as leaving the page. */
+  onDone?: (answer: R, sent: A) => void;
+}
+type Said = string | Omit<ToastOptions, "about">;
+
 /**
- * For confirmation dialogs: says why the action failed, then rejects, so the dialog stays open with what was typed and
- * the action can be tried again.
+ * Sends a change and says how it went; a failure's message goes once the same is tried again. It answers whether it
+ * worked and never rejects, which is what a button waits for, and a dialog that stays open for another try.
  */
-export function useConfirmFailure(): (error: unknown) => never {
+export function useSend<A, R>(
+  mutate: (sent: A) => Promise<R>,
+  { done, onDone }: SendOptions<A, R> = {},
+): (sent: A) => Promise<boolean> {
+  const toast = useToast();
+  const clear = useClearToast();
   const failed = useFailureToast();
-  return useCallback(
-    (error: unknown) => {
-      failed(error);
-      throw error;
-    },
-    [failed],
-  );
+  const about = useId();
+  return async (sent) => {
+    clear(about);
+    let answer: R;
+    try {
+      answer = await mutate(sent);
+    } catch (error) {
+      failed(error, about);
+      return false;
+    }
+    const said = typeof done === "function" ? done(answer, sent) : done;
+    if (said !== undefined)
+      toast({
+        ...(typeof said === "string" ? { message: said } : said),
+        about,
+      });
+    onDone?.(answer, sent);
+    return true;
+  };
 }

@@ -25,9 +25,8 @@ interface MoveDialogProps {
   groupIds: readonly string[];
   /** The server the players leave, which is no destination. */
   fromServerId?: string | undefined;
-  busy: boolean;
-  /** `name` is the destination's, for telling where they went. */
-  onMove: (to: Destination, name: string) => void;
+  /** `name` is the destination's, for telling where they went; answers whether it worked. */
+  onMove: (to: Destination, name: string) => Promise<boolean>;
 }
 
 /** Asks where to move one player or everyone on a server. */
@@ -39,7 +38,6 @@ export function MoveDialog({
   submitLabel,
   groupIds,
   fromServerId,
-  busy,
   onMove,
 }: MoveDialogProps) {
   const { t } = useTranslation("web");
@@ -63,9 +61,9 @@ export function MoveDialog({
 
   const submit = () => {
     if (target === "group") {
-      if (group !== undefined) onMove({ groupId: group }, group);
+      if (group !== undefined) return onMove({ groupId: group }, group);
     } else if (server !== undefined) {
-      onMove({ serverId: server.id }, server.displayName);
+      return onMove({ serverId: server.id }, server.displayName);
     }
   };
 
@@ -83,7 +81,6 @@ export function MoveDialog({
             ? t("forms.choose")
             : undefined,
       }}
-      busy={busy}
     >
       {canPickServer ? (
         <Segmented

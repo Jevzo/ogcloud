@@ -13,8 +13,6 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowDown,
   ArrowUp,
-  Ellipsis,
-  type LucideIcon,
   PanelRight,
   RotateCw,
   TriangleAlert,
@@ -22,10 +20,11 @@ import {
 import { type ReactNode, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
+import type { Press } from "../lib/pending.ts";
 import { Button } from "./button.tsx";
 import { EmptyState } from "./layout.tsx";
 import { Loading, useLoading, Value } from "./loading.tsx";
-import { Menu, type MenuItem } from "./menu.tsx";
+import { inlineItems, type MenuGroup, MoreMenu } from "./menu.tsx";
 
 /** What a column may say about itself to the table. */
 export interface ColumnMeta {
@@ -53,19 +52,6 @@ export type Columns<T extends RowData> = ReturnType<
   ReturnType<typeof columnsFor<T>>["columns"]
 >;
 
-export interface RowAction {
-  label: string;
-  icon: LucideIcon;
-  onPress: () => void;
-}
-
-export interface RowActions {
-  /** The row's most frequent actions as icon buttons, shown on hover and keyboard focus (D-0210). */
-  inline?: readonly RowAction[];
-  /** Everything, in the ⋯ menu that every row shows. */
-  menu: readonly (readonly MenuItem[])[];
-}
-
 // Long lists (players, servers at scale) render only the rows in view.
 const VIRTUALIZE_FROM = 100;
 const ESTIMATED_ROW_PX = sizes.rowHeight;
@@ -87,7 +73,7 @@ const HEAD_CELL = "bg-surface-3 shadow-[1px_0_0_var(--og-surface-3)]";
 /** Why a list could not load, and a way to try again; shown where the rows would be. */
 export interface TableFailure {
   message: string;
-  retry: () => void;
+  retry: Press;
 }
 
 interface DataTableProps<T extends RowData> {
@@ -95,7 +81,8 @@ interface DataTableProps<T extends RowData> {
   data: readonly T[];
   columns: Columns<T>;
   getRowId: (row: T) => string;
-  actions?: ((row: T) => RowActions) | undefined;
+  /** Everything that can be done with a row, in its ⋯ menu; the `inline` ones also show as icons on hover and focus (D-0210). */
+  actions?: ((row: T) => readonly MenuGroup[]) | undefined;
   loading?: boolean;
   /** A row as the contract shapes it, drawn as skeleton rows while the real ones load (D-0228). */
   placeholder: T;
@@ -264,7 +251,7 @@ export function DataTable<T extends RowData>({
               <>
                 {paddingTop > 0 ? <tr style={{ height: paddingTop }} /> : null}
                 {visible.map((row) => {
-                  const rowActions = actions?.(row.original);
+                  const rowActions = actions?.(row.original) ?? [];
                   const open =
                     onRowOpen === undefined || loading
                       ? undefined
@@ -285,6 +272,10 @@ export function DataTable<T extends RowData>({
                                 event.target.closest(INTERACTIVE) === null &&
                                 (window.getSelection()?.toString() ?? "") === ""
                               ) {
+                                // Where the drawer, or a dialog opened from it, gives the focus back to.
+                                event.currentTarget
+                                  .querySelector<HTMLElement>("[data-opens]")
+                                  ?.focus({ preventScroll: true });
                                 open();
                               }
                             }
@@ -339,39 +330,28 @@ export function DataTable<T extends RowData>({
                                   size="sm"
                                   icon={PanelRight}
                                   iconOnly
+                                  data-opens=""
                                   onClick={open}
                                 >
                                   {t("table.details")}
                                 </Button>
                               )}
-                              {rowActions?.inline?.map((action) => (
-                                <Button
-                                  key={action.label}
-                                  kind="ghost"
-                                  size="sm"
-                                  icon={action.icon}
-                                  iconOnly
-                                  onClick={action.onPress}
-                                >
-                                  {action.label}
-                                </Button>
-                              ))}
-                            </span>
-                            {rowActions === undefined ? null : (
-                              <Menu
-                                groups={rowActions.menu}
-                                trigger={
+                              {inlineItems(rowActions).map(
+                                ({ label: name, icon, onSelect }) => (
                                   <Button
+                                    key={name}
                                     kind="ghost"
                                     size="sm"
-                                    icon={Ellipsis}
+                                    icon={icon}
                                     iconOnly
+                                    onClick={onSelect}
                                   >
-                                    {t("actions.more")}
+                                    {name}
                                   </Button>
-                                }
-                              />
-                            )}
+                                ),
+                              )}
+                            </span>
+                            <MoreMenu inRow groups={rowActions} />
                           </span>
                         </td>
                       ) : null}

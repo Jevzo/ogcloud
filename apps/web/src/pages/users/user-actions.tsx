@@ -10,68 +10,57 @@ import {
   ActionDialog,
   ConfirmDialog,
   type MenuItem,
+  type Press,
   useOnOpen,
-  useToast,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  KeyRound,
-  LogOut,
-  type LucideIcon,
-  Trash2,
-  Unlink,
-} from "lucide-react";
+import { KeyRound, LogOut, type LucideIcon, Unlink } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useConfirmFailure, useFailureToast } from "../../errors.ts";
+import { type Deletion, useDeleteRecord } from "../../delete-action.tsx";
+import { useSend } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
 import { isOwner, useCan, useIsOwner, useMe } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { NewPasswordField, passwordProblem } from "./new-password-field.tsx";
 import { useRoleNames } from "./role-names.ts";
 
-export type UserAction = "reset" | "signOut" | "unlink" | "delete";
-
-/** Menu groups without the actions the caller may not take, and without groups left empty. */
-export function groupsOf(
-  groups: readonly (readonly (MenuItem | undefined)[])[],
-): MenuItem[][] {
-  return groups
-    .map((group) =>
-      group.filter((item): item is MenuItem => item !== undefined),
-    )
-    .filter((group) => group.length > 0);
-}
+export type UserAction = "reset" | "signOut" | "unlink";
 
 /**
  * A dashboard user's account actions with their confirmations. Holders of `users:write` manage everyone but owners,
  * whom only owners manage (D-0094); each of these ends the user's logins except unlinking.
  */
-export function useUserActions(onDeleted: () => void = () => undefined): {
+export function useUserActions(onDeleted?: () => void): {
   canManage: (user: UserView) => boolean;
   open: (action: UserAction, user: UserView) => void;
   /** The actions the caller may take on this user, by name; none for a user they may not manage. */
   itemsFor: (user: UserView) => Partial<Record<UserAction, MenuItem>>;
+  remove: Deletion<UserView>;
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
-  const keepOpen = useConfirmFailure();
   const queries = useQueryClient();
   const canWrite = useCan("users:write");
   const callerIsOwner = useIsOwner();
   const { id: ownId, permissions: granted } = useMe();
   const roles = useRoleNames();
   const pending = usePendingAction<UserAction, UserView>();
-  const refresh = {
-    // Not waited for, so a user's page is left before a read says that they are gone.
-    onSettled: () => void invalidatePaths(queries, [getUserListQueryKey()[0]]),
-  };
+  const usersPath = getUserListQueryKey()[0];
   const reset = useUserResetPassword();
   const signOut = useUserRevokeLogins();
-  const unlink = useUserUnlinkMinecraft({ mutation: refresh });
-  const remove = useUserDelete({ mutation: refresh });
+  const unlink = useUserUnlinkMinecraft({
+    mutation: { onSettled: () => invalidatePaths(queries, [usersPath]) },
+  });
+  const deleteUser = useUserDelete();
+  const remove = useDeleteRecord<UserView>({
+    label: t("users.actions.delete"),
+    name: ({ username }) => username,
+    description: t("users.actions.deleteDescription"),
+    remove: ({ id }) => deleteUser.mutateAsync({ id }),
+    listPaths: [usersPath],
+    onDeleted,
+  });
 
   const canManage = (user: UserView) =>
     canWrite && (callerIsOwner || !isOwner(user));
@@ -83,19 +72,27 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
     roles
       .permissionsOf(user.roleId)
       .every((permission) => granted.includes(permission));
-  const done = (message: string) => () => toast({ message });
   const user = pending.target;
   const name = user?.username ?? "";
+  const sendReset = useSend(reset.mutateAsync, {
+    done: t("users.actions.resetDone", { name }),
+  });
+  const sendSignOut = useSend(signOut.mutateAsync, {
+    done: t("users.actions.signOutDone", { name }),
+  });
+  const sendUnlink = useSend(unlink.mutateAsync, {
+    done: t("users.actions.unlinkDone", { name }),
+  });
 
   return {
     canManage,
     open: pending.open,
+    remove,
     itemsFor: (target) => {
       if (!canManage(target)) return {};
-      const item = (action: UserAction, icon: LucideIcon, danger = false) => ({
+      const item = (action: UserAction, icon: LucideIcon) => ({
         label: t(`users.actions.${action}`),
         icon,
-        danger,
         onSelect: () => pending.open(action, target),
       });
       return {
@@ -104,7 +101,6 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
         ...(target.linkedPlayerUuid == null
           ? {}
           : { unlink: item("unlink", Unlink) }),
-        delete: item("delete", Trash2, true),
       };
     },
     dialogs: (
@@ -113,22 +109,10 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
           open={pending.isOpen("reset")}
           onOpenChange={pending.onOpenChange}
           name={name}
-          busy={reset.isPending}
           onSubmit={(password) =>
             user === undefined
               ? undefined
-              : reset.mutate(
-                  { id: user.id, data: { password } },
-                  {
-                    onSuccess: () => {
-                      pending.onOpenChange(false);
-                      toast({
-                        message: t("users.actions.resetDone", { name }),
-                      });
-                    },
-                    onError: failed,
-                  },
-                )
+              : sendReset({ id: user.id, data: { password } })
           }
         />
         <ConfirmDialog
@@ -139,14 +123,7 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
           confirmLabel={t("users.actions.signOut")}
           danger
           onConfirm={() =>
-            user === undefined
-              ? undefined
-              : signOut
-                  .mutateAsync({ id: user.id })
-                  .then(
-                    done(t("users.actions.signOutDone", { name })),
-                    keepOpen,
-                  )
+            user === undefined ? undefined : sendSignOut({ id: user.id })
           }
         />
         <ConfirmDialog
@@ -159,27 +136,7 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
           confirmLabel={t("users.actions.unlink")}
           danger
           onConfirm={() =>
-            user === undefined
-              ? undefined
-              : unlink
-                  .mutateAsync({ id: user.id })
-                  .then(done(t("users.actions.unlinkDone", { name })), keepOpen)
-          }
-        />
-        <ConfirmDialog
-          open={pending.isOpen("delete")}
-          onOpenChange={pending.onOpenChange}
-          title={t("users.actions.deleteTitle", { name })}
-          description={t("users.actions.deleteDescription")}
-          confirmLabel={t("users.actions.delete")}
-          typedName={name}
-          onConfirm={() =>
-            user === undefined
-              ? undefined
-              : remove.mutateAsync({ id: user.id }).then(() => {
-                  toast({ message: t("users.actions.deleted", { name }) });
-                  onDeleted();
-                }, keepOpen)
+            user === undefined ? undefined : sendUnlink({ id: user.id })
           }
         />
       </>
@@ -191,14 +148,12 @@ function ResetPasswordDialog({
   open,
   onOpenChange,
   name,
-  busy,
   onSubmit,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   name: string;
-  busy: boolean;
-  onSubmit: (password: string) => void;
+  onSubmit: (password: string) => ReturnType<Press>;
 }) {
   const { t } = useTranslation("web");
   const [password, setPassword] = useState("");
@@ -212,7 +167,6 @@ function ResetPasswordDialog({
       submitLabel={t("users.actions.reset")}
       onSubmit={() => onSubmit(password)}
       problems={{ password: passwordProblem(password, t) }}
-      busy={busy}
     >
       <NewPasswordField value={password} onChange={setPassword} />
     </ActionDialog>

@@ -13,12 +13,12 @@ import {
 import { Button, Checkbox, Loading, Note, useToast } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
-import { CircleCheck, ExternalLink, Layers } from "lucide-react";
+import { CircleCheck, Layers } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { loadFailure, useFailureToast } from "../../errors.ts";
-import { MINECRAFT_EULA_URL } from "../../links.ts";
+import { loadFailure, useFailureToast, useSend } from "../../errors.ts";
+import { EulaLink } from "../../links.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { isOwner } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
@@ -58,11 +58,19 @@ export function WelcomePage() {
 
 function EulaStep({ onNext }: { onNext: () => void }) {
   const { t } = useTranslation("web");
-  const failed = useFailureToast();
   const queries = useQueryClient();
   const network = useNetworkGet();
   const [agreed, setAgreed] = useState(false);
   const accept = useNetworkAcceptEula();
+  const send = useSend(() => accept.mutateAsync(), {
+    onDone: () => {
+      void invalidatePaths(queries, [
+        getNetworkGetQueryKey()[0],
+        getOverviewGetQueryKey()[0],
+      ]);
+      onNext();
+    },
+  });
   const acceptedAt = network.data?.data.eulaAcceptedAt ?? null;
   const failure =
     network.data === undefined ? loadFailure(network, t) : undefined;
@@ -73,15 +81,7 @@ function EulaStep({ onNext }: { onNext: () => void }) {
         title={t("setup.eula.title")}
         description={t("setup.eula.description")}
       />
-      <a
-        href={MINECRAFT_EULA_URL}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex w-fit items-center gap-1.5 font-label text-accent hover:underline"
-      >
-        {t("setup.eula.read")}
-        <ExternalLink aria-hidden="true" size={14} />
-      </a>
+      <EulaLink />
       {/* Until the settings arrive the step cannot tell whether the EULA is accepted (D-0228). */}
       {failure !== undefined ? (
         <LoadFailed failure={failure} />
@@ -108,19 +108,7 @@ function EulaStep({ onNext }: { onNext: () => void }) {
               <Button
                 kind="primary"
                 disabled={!agreed}
-                loading={accept.isPending}
-                onClick={() =>
-                  accept.mutate(undefined, {
-                    onSuccess: () => {
-                      void invalidatePaths(queries, [
-                        getNetworkGetQueryKey()[0],
-                        getOverviewGetQueryKey()[0],
-                      ]);
-                      onNext();
-                    },
-                    onError: failed,
-                  })
-                }
+                onClick={() => send(undefined)}
               >
                 {t("setup.eula.accept")}
               </Button>

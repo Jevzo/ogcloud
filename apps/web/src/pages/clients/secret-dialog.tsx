@@ -29,20 +29,14 @@ export function SecretDialog({
       <Note tone="warning" icon={TriangleAlert}>
         {t("clients.secret.once")}
       </Note>
-      <div className="flex flex-col gap-1.5">
-        <span className="font-label">{t("clients.columns.clientId")}</span>
-        <CopyField
-          value={credentials?.clientId ?? ""}
-          label={t("clients.columns.clientId")}
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="font-label">{t("clients.secret.secret")}</span>
-        <CopyField
-          value={credentials?.clientSecret ?? ""}
-          label={t("clients.secret.secret")}
-        />
-      </div>
+      <CopyField
+        value={credentials?.clientId ?? ""}
+        label={t("clients.columns.clientId")}
+      />
+      <CopyField
+        value={credentials?.clientSecret ?? ""}
+        label={t("clients.secret.secret")}
+      />
     </Dialog>
   );
 }

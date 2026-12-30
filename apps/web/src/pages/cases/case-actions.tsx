@@ -16,12 +16,12 @@ import {
   Segmented,
   Select,
   useOnOpen,
-  useToast,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   CircleCheck,
   Hand,
+  type LucideIcon,
   Undo2,
   UserRoundPen,
   UserRoundSearch,
@@ -29,7 +29,7 @@ import {
 import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeleteRecord } from "../../delete-action.tsx";
-import { loadFailure, useFailureToast } from "../../errors.ts";
+import { loadFailure, useSend } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useMe, useOwnActor } from "../../permissions.ts";
@@ -46,7 +46,7 @@ export function useRereadCases(): () => Promise<void> {
 }
 
 /** Stands in menus as well as on buttons, which need its icon. */
-type CaseAction = MenuItem & Required<Pick<MenuItem, "icon">>;
+type CaseAction = MenuItem & { icon: LucideIcon };
 
 interface CaseActions {
   /** Taking a case nobody works on. */
@@ -59,8 +59,6 @@ interface CaseActions {
   others: (view: CaseView) => MenuItem[][];
   /** Asks what came of the case, with an answer to begin with. */
   askToClose: (view: CaseView, outcome?: CaseOutcome) => void;
-  taking: boolean;
-  joining: boolean;
   dialogs: ReactNode;
 }
 
@@ -70,15 +68,22 @@ interface CaseActions {
  */
 export function useCaseActions(onDeleted?: () => void): CaseActions {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const reread = useRereadCases();
   const me = useMe();
   const canWrite = useCan("moderation:write");
   const overrules = useCan("moderation:configure");
   const take = useCaseTake({ mutation: { onSettled: reread } });
-  const join = useCaseJoin();
   const release = useCaseRelease({ mutation: { onSettled: reread } });
+  const join = useCaseJoin();
+  const takeIt = useSend(({ id }: CaseView) => take.mutateAsync({ id }), {
+    done: (_, view) => t("cases.take.done", { name: caseName(view) }),
+  });
+  const giveBack = useSend(({ id }: CaseView) => release.mutateAsync({ id }), {
+    done: (_, view) => t("cases.release.done", { name: caseName(view) }),
+  });
+  const joinThem = useSend(({ id }: CaseView) => join.mutateAsync({ id }), {
+    done: (_, { playerName: name }) => t("cases.join.done", { name }),
+  });
   const remove = useCaseDelete();
   const pending = usePendingAction<
     "close" | "assign",
@@ -86,44 +91,15 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
   >();
   const deletion = useDeleteRecord<CaseView>({
     label: t("cases.delete.action"),
-    title: t("cases.delete.title"),
+    name: caseName,
     description: t("cases.delete.description"),
-    typedName: caseName,
-    done: t("cases.delete.done"),
     remove: ({ id }) => remove.mutateAsync({ id }),
-    listPath: CASES,
+    listPaths: [CASES],
     onDeleted,
   });
 
   const askToClose = (view: CaseView, answer?: CaseOutcome) =>
     pending.open("close", { view, answer });
-  const takeIt = (view: CaseView) =>
-    take.mutate(
-      { id: view.id },
-      {
-        onSuccess: () =>
-          toast({ message: t("cases.take.done", { name: caseName(view) }) }),
-        onError: failed,
-      },
-    );
-  const joinThem = ({ id, playerName: name }: CaseView) =>
-    join.mutate(
-      { id },
-      {
-        onSuccess: () => toast({ message: t("cases.join.done", { name }) }),
-        onError: failed,
-      },
-    );
-  const giveBack = (view: CaseView) =>
-    release.mutate(
-      { id: view.id },
-      {
-        onSuccess: () =>
-          toast({ message: t("cases.release.done", { name: caseName(view) }) }),
-        onError: failed,
-      },
-    );
-
   const others = (view: CaseView): MenuItem[][] => {
     const theirs = view.mine || overrules;
     const taken = canWrite && view.state === "TAKEN";
@@ -156,9 +132,7 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
           ]
         : []),
     ];
-    return [work, overrules ? [deletion.itemFor(view)] : []].filter(
-      (group) => group.length > 0,
-    );
+    return [work, overrules ? [deletion.itemFor(view)] : []];
   };
 
   const { target } = pending;
@@ -168,6 +142,7 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
         ? {
             label: t("cases.take.action"),
             icon: Hand,
+            inline: true,
             onSelect: () => takeIt(view),
           }
         : undefined,
@@ -189,8 +164,6 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
         : undefined,
     others,
     askToClose,
-    taking: take.isPending,
-    joining: join.isPending,
     dialogs: (
       <>
         {target === undefined ? null : (
@@ -228,12 +201,13 @@ function CloseDialog({
   answer,
 }: DialogProps & { answer: CaseOutcome | undefined }) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const close = useCaseClose({ mutation: { onSettled: useRereadCases() } });
   const [outcome, setOutcome] = useState<CaseOutcome | undefined>(answer);
   useOnOpen(open, () => setOutcome(answer));
   const name = caseName(view);
+  const send = useSend(close.mutateAsync, {
+    done: t("cases.close.done", { name }),
+  });
   return (
     <ActionDialog
       open={open}
@@ -243,20 +217,10 @@ function CloseDialog({
       problems={{
         outcome: outcome === undefined ? t("forms.choose") : undefined,
       }}
-      busy={close.isPending}
       onSubmit={() =>
         outcome === undefined
           ? undefined
-          : close.mutate(
-              { id: view.id, data: { outcome } },
-              {
-                onSuccess: () => {
-                  toast({ message: t("cases.close.done", { name }) });
-                  onOpenChange(false);
-                },
-                onError: failed,
-              },
-            )
+          : send({ id: view.id, data: { outcome } })
       }
     >
       <CheckedField name="outcome" label={t("cases.close.outcome")}>
@@ -285,14 +249,19 @@ function CloseDialog({
 /** Hands a case to somebody else of the team, those who are around first. */
 function AssignDialog({ open, onOpenChange, view }: DialogProps) {
   const { t } = useTranslation("web");
-  const toast = useToast();
-  const failed = useFailureToast();
   const moderatorName = useModeratorName();
   const own = useOwnActor();
   const assignees = useCaseAssignees(view.id, {
     query: { enabled: open, staleTime: 0 },
   });
   const assign = useCaseAssign({ mutation: { onSettled: useRereadCases() } });
+  const send = useSend(assign.mutateAsync, {
+    done: ({ data: { holder } }) =>
+      t("cases.assign.done", {
+        name: caseName(view),
+        who: holder == null ? "" : moderatorName(holder),
+      }),
+  });
   const [chosen, setChosen] = useState<string>();
   useOnOpen(open, () => setChosen(undefined));
   // Neither whoever has it already nor oneself, who takes it.
@@ -310,25 +279,10 @@ function AssignDialog({ open, onOpenChange, view }: DialogProps) {
       submitLabel={t("cases.assign.action")}
       problems={{ who: chosen === undefined ? t("forms.choose") : undefined }}
       disabled={people.length === 0}
-      busy={assign.isPending}
       onSubmit={() =>
         chosen === undefined
           ? undefined
-          : assign.mutate(
-              { id: view.id, data: { assignee: chosen } },
-              {
-                onSuccess: ({ data: { holder } }) => {
-                  toast({
-                    message: t("cases.assign.done", {
-                      name: caseName(view),
-                      who: holder == null ? "" : moderatorName(holder),
-                    }),
-                  });
-                  onOpenChange(false);
-                },
-                onError: failed,
-              },
-            )
+          : send({ id: view.id, data: { assignee: chosen } })
       }
     >
       {failure !== undefined ? (

@@ -78,8 +78,11 @@
     "connectionLost": "Connection Lost"
   },
   "list": {
+    "empty": "Nothing to choose",
     "noResults": "No results",
-    "search": "Search"
+    "search": "Search",
+    "searchOrType": "Search, or type your own",
+    "useTyped": "Use “{{typed}}”"
   },
   "saveBar": {
     "changes_one": "{{count}} unsaved change",
@@ -94,6 +97,9 @@
     "retry": "Try again",
     "sortedAscending": "Sorted ascending",
     "sortedDescending": "Sorted descending"
+  },
+  "tabs": {
+    "changed": ", unsaved changes"
   },
   "tagText": {
     "bold": "Bold",
