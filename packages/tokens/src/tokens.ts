@@ -332,6 +332,8 @@ export const containers = {
   numberField: 160,
   /** The widest a toast grows before its message wraps. */
   toast: 400,
+  /** From here on a table's free text takes a share of the width, not all of it that is left. */
+  tableWide: 1200,
 } as const;
 
 export const layout = {

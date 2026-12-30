@@ -77,6 +77,7 @@
   --container-palette: 576px;
   --container-number-field: 160px;
   --container-toast: 400px;
+  --container-table-wide: 1200px;
 }
 
 @theme inline {

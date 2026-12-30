@@ -33,7 +33,7 @@ export interface ColumnMeta {
   numeric?: boolean;
   /**
    * Free text, cut with dots and in full on hover, so a long one never pushes the state and the actions out of view:
-   * `short` ends at a fixed width, `rest` takes what the other columns leave.
+   * `short` asks for no more than a fixed width, `rest` takes what the other columns leave, or its share of a wide table.
    */
   text?: "short" | "rest";
 }
@@ -73,6 +73,14 @@ const OVERSCAN_ROWS = 8;
 const LOADING_ROWS = 5;
 // Actions stay in view while a wide table scrolls sideways beneath them.
 const ACTIONS_CELL = "sticky right-0 border-border-subtle border-b px-2";
+// Shown on hover and focus only, so they lie over the row's end instead of keeping room that its columns need.
+const HOVER_ACTIONS =
+  "absolute inset-y-0 right-full flex items-center gap-0.5 bg-linear-to-r from-transparent to-surface-2 to-20% pr-0.5 pl-5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100";
+// The limits stand on the cell: text inside it asks for no more, and still fills a column that got wider.
+const TEXT_CELL = {
+  short: "max-w-60",
+  rest: "w-full min-w-40 max-w-0 @table-wide/rows:w-2/5",
+} as const;
 // The head's band; each cell reaches one pixel into the next, so fractional column widths leave no seams.
 const HEAD_CELL = "bg-surface-3 shadow-[1px_0_0_var(--og-surface-3)]";
 
@@ -156,7 +164,14 @@ export function DataTable<T extends RowData>({
 
   return (
     <Loading when={loading}>
-      <div ref={scroller} className={cn("overflow-auto", fills && "min-h-0")}>
+      <div
+        ref={scroller}
+        // Positioned, or what a cell hides for screen readers would lengthen the page instead of this box.
+        className={cn(
+          "@container/rows relative overflow-auto",
+          fills && "min-h-0",
+        )}
+      >
         <table
           aria-label={label}
           className="w-full border-collapse text-table tabular-nums"
@@ -290,8 +305,7 @@ export function DataTable<T extends RowData>({
                             className={cn(
                               "h-row border-border-subtle border-b px-3 whitespace-nowrap first:pl-4",
                               numeric && "text-right",
-                              // No width of its own, so the cell takes the space that is left instead of making some.
-                              text === "rest" && "w-full min-w-40 max-w-0",
+                              text !== undefined && TEXT_CELL[text],
                             )}
                           >
                             {loading ? (
@@ -302,10 +316,7 @@ export function DataTable<T extends RowData>({
                               <span
                                 title={String(cell.getValue() ?? "")}
                                 // The padding keeps the focus ring of a link inside whole.
-                                className={cn(
-                                  "-mx-1 block truncate px-1",
-                                  text === "short" && "max-w-60",
-                                )}
+                                className="-mx-1 block truncate px-1"
                               >
                                 {content}
                               </span>
@@ -320,32 +331,32 @@ export function DataTable<T extends RowData>({
                             "bg-surface text-right whitespace-nowrap group-focus-within:bg-surface-2 group-hover:bg-surface-2",
                           )}
                         >
-                          <span className="inline-flex items-center gap-0.5">
-                            {open === undefined ? null : (
-                              <Button
-                                kind="ghost"
-                                size="sm"
-                                icon={PanelRight}
-                                iconOnly
-                                onClick={open}
-                                className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-                              >
-                                {t("table.details")}
-                              </Button>
-                            )}
-                            {rowActions?.inline?.map((action) => (
-                              <Button
-                                key={action.label}
-                                kind="ghost"
-                                size="sm"
-                                icon={action.icon}
-                                iconOnly
-                                onClick={action.onPress}
-                                className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-                              >
-                                {action.label}
-                              </Button>
-                            ))}
+                          <span className="relative inline-flex h-button-sm items-center align-middle">
+                            <span className={HOVER_ACTIONS}>
+                              {open === undefined ? null : (
+                                <Button
+                                  kind="ghost"
+                                  size="sm"
+                                  icon={PanelRight}
+                                  iconOnly
+                                  onClick={open}
+                                >
+                                  {t("table.details")}
+                                </Button>
+                              )}
+                              {rowActions?.inline?.map((action) => (
+                                <Button
+                                  key={action.label}
+                                  kind="ghost"
+                                  size="sm"
+                                  icon={action.icon}
+                                  iconOnly
+                                  onClick={action.onPress}
+                                >
+                                  {action.label}
+                                </Button>
+                              ))}
+                            </span>
                             {rowActions === undefined ? null : (
                               <Menu
                                 groups={rowActions.menu}
