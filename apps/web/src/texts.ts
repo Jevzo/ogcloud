@@ -123,7 +123,10 @@ export function usePlainTexts(
               ],
         ),
       ),
-      pending: answers.some((answer) => answer.isPending),
+      // Another try after a failure is not waited for.
+      pending: answers.some(
+        (answer) => answer.isLoading && answer.failureCount === 0,
+      ),
     }),
   });
 }

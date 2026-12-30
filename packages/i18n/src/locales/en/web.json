@@ -1360,7 +1360,8 @@
       "noteFor": "What {{node}} allows",
       "remove": "Remove {{node}}",
       "choose": "Choose or type one",
-      "missing": "Choose a permission node, or type one of another plugin"
+      "missing": "Choose a permission node, or type one of another plugin",
+      "granted": "Granted"
     }
   },
   "players": {

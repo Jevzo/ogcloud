@@ -39,16 +39,19 @@ export function invalidNode(nodes: Nodes): string | undefined {
   return Object.keys(nodes).find((node) => !NODE.test(node));
 }
 
+/** The entry of a node that is there already, however it was typed: capitals make no other node (D-0326). */
+const entryOf = (granted: Nodes, node: string) =>
+  Object.entries(granted).find(
+    ([candidate]) => candidate.toLowerCase() === node.trim().toLowerCase(),
+  );
+
 /**
- * [granted] with what the add row holds. Capitals make no other node (D-0326), and a node that is there keeps its note
- * unless a new one was typed.
+ * [granted] with what the add row holds; a node that is there keeps its note unless a new one was typed.
  */
 function withTyped(granted: Nodes, node: string, note: string): Nodes {
   const typed = node.trim();
   if (typed === "") return granted;
-  const [key, noted] = Object.entries(granted).find(
-    ([candidate]) => candidate.toLowerCase() === typed.toLowerCase(),
-  ) ?? [typed, ""];
+  const [key, noted] = entryOf(granted, typed) ?? [typed, ""];
   return { ...granted, [key]: note.trim() || noted };
 }
 
@@ -112,12 +115,12 @@ export function PermissionsEditor({
         ?.focus();
     },
   );
-  // What a node is known to allow is its note, unless one was typed.
+  // A node brings its note along, or what it is known to allow, unless one was typed.
+  const noteOf = (of: string) => entryOf(granted, of)?.[1] ?? known(of) ?? "";
   const choose = (next: string) =>
     change({
       node: next,
-      note:
-        note.trim() === "" || note === known(node) ? (known(next) ?? "") : note,
+      note: note.trim() === "" || note === noteOf(node) ? noteOf(next) : note,
     });
   // Enter adds too; the editor sits inside the page's form, so it must not submit it.
   const onEnter = (event: KeyboardEvent) => {
@@ -142,7 +145,7 @@ export function PermissionsEditor({
 
   // One grid for the granted rows and the add row, so their columns line up whatever the Add button's width.
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] items-center gap-x-2 gap-y-2">
+    <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2">
       {entries.length === 0 ? (
         <p className="col-span-full text-small text-text-3">
           {t("permissions.nodes.none")}
@@ -194,9 +197,13 @@ export function PermissionsEditor({
               aria-label={t("permissions.nodes.node")}
               aria-invalid={problem === undefined ? undefined : true}
               placeholder={t("permissions.nodes.choose")}
-              options={SUGGESTIONS.filter(
-                (suggestion) => granted[suggestion.value] === undefined,
-              )}
+              // Those it has stay in the list, or a search for one would offer another in its place.
+              options={SUGGESTIONS.map((suggestion) => ({
+                ...suggestion,
+                hint:
+                  entryOf(granted, suggestion.value) &&
+                  t("permissions.nodes.granted"),
+              }))}
               value={node}
               onValueChange={choose}
             />
