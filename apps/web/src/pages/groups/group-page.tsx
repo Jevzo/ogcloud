@@ -171,6 +171,8 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
             message: t("groups.detail.savedForLater"),
             // Stays a little longer than a mere confirmation.
             tone: "info",
+            // Its dialog is the page's.
+            ofPage: true,
             action: {
               label: t("groups.actions.restart"),
               onPress: restart,

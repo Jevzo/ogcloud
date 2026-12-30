@@ -173,6 +173,8 @@ export function TemplatesPanel({
         ),
         ...(mayStillSave && { tone: "warning" }),
         ...(restart !== undefined && {
+          // Its dialog is the page's.
+          ofPage: true,
           action: { label: t("groups.actions.restart"), onPress: restart },
         }),
       }),

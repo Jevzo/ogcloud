@@ -145,7 +145,7 @@ export interface SendOptions<A, R> {
   /** What follows once it worked, such as leaving the page. */
   onDone?: (answer: R, sent: A) => void;
 }
-type Said = string | Omit<ToastOptions, "about" | "ofPage">;
+type Said = string | Omit<ToastOptions, "about">;
 
 /**
  * Sends a change and says how it went; a failure's message goes once the same is tried again. It answers whether it

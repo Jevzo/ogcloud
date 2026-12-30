@@ -26,7 +26,7 @@ export interface ToastOptions {
   action?: { label: string; onPress: () => void };
   /** What it is about: the next toast about the same takes its place, such as a success that of the failure before. */
   about?: string;
-  /** Belongs to the page it came up on and goes with it, such as the failure of one of its actions. */
+  /** Belongs to the page it came up on and goes with it: the failure of an action there, or an action that needs it. */
   ofPage?: boolean;
 }
 

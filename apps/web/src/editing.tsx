@@ -69,7 +69,7 @@ export function UnsavedGuard({ changes }: Pick<EditGuardProps, "changes">) {
 type SaidOnSave<V> = (
   saved: V,
   base: V,
-) => Pick<ToastOptions, "message" | "tone" | "action"> | undefined;
+) => Omit<ToastOptions, "about"> | undefined;
 
 interface SaveOutcome<V> {
   onSaved: (saved: { data: V }, base?: V) => void;
@@ -101,6 +101,7 @@ function useSaveFailure<V extends Versioned>(
     }
     toast({
       about,
+      ofPage: true,
       message: t("editing.stale"),
       tone: "warning",
       action: {
