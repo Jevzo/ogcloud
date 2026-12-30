@@ -34,7 +34,6 @@ import {
 import { TemplateCreatePage } from "./pages/moderation/template-create-page.tsx";
 import { TemplatePage } from "./pages/moderation/template-page.tsx";
 import { NetworkPage } from "./pages/network/network-page.tsx";
-import { NotFound } from "./pages/not-found.tsx";
 import { NpcCreatePage } from "./pages/npcs/npc-create-page.tsx";
 import { NpcPage } from "./pages/npcs/npc-page.tsx";
 import { NpcsPage } from "./pages/npcs/npcs-page.tsx";
@@ -54,11 +53,9 @@ import { WelcomePage } from "./pages/setup/welcome-page.tsx";
 import { UserPage } from "./pages/users/user-page.tsx";
 import { UsersPage } from "./pages/users/users-page.tsx";
 import { AppShell } from "./shell/app-shell.tsx";
+import { Broken, NotFound } from "./shell/no-page.tsx";
 
-const root = createRootRoute({
-  component: Outlet,
-  notFoundComponent: NotFound,
-});
+const root = createRootRoute({ component: Outlet });
 
 const callback = createRoute({
   getParentRoute: () => root,
@@ -248,6 +245,12 @@ const account = createRoute({
   path: "/account",
   component: AccountPage,
 });
+// Every other address, so whoever is signed in keeps the sidebar.
+const unknown = createRoute({
+  getParentRoute: () => app,
+  path: "$",
+  component: NotFound,
+});
 
 const setup = createRoute({
   getParentRoute: () => root,
@@ -298,12 +301,13 @@ const routeTree = root.addChildren([
     client,
     privacy,
     account,
+    unknown,
   ]),
 ]);
 
 export const router = createRouter({
   routeTree,
-  defaultNotFoundComponent: NotFound,
+  defaultErrorComponent: Broken,
 });
 
 declare module "@tanstack/react-router" {

@@ -81,6 +81,7 @@
       }
     },
     "pick": "Pick at least one",
+    "right": "{{area}}: {{action}}",
     "title": "Permissions"
   },
   "account": {
@@ -656,7 +657,11 @@
   },
   "errors": {
     "action": "That did not go through. Try again in a moment.",
-    "back": "Back to the overview",
+    "broken": {
+      "description": "Something in it went wrong. Reload it; if it breaks again, tell whoever runs this network.",
+      "reload": "Reload",
+      "title": "This page broke"
+    },
     "cause": {
       "modrinth": "Modrinth did not answer. Try again in a moment, or upload the pack's file.",
       "noBrowser": "Your browser did not open. Try again, or set a default browser first.",
@@ -667,8 +672,16 @@
       "tooMany": "Too many requests in a short time. Wait a minute, then try again.",
       "unreachable": "OgCloud did not answer. Check your connection, then try again."
     },
+    "goTo": "Go to {{page}}",
     "load": "This did not load: {{detail}}",
-    "notFound": "There is no page here.",
+    "notAllowed": {
+      "description": "It needs {{rights}}. An owner can add that to your role.",
+      "title": "Your role cannot open this page"
+    },
+    "notFound": {
+      "description": "The address may have a typo, or what it led to is gone.",
+      "title": "There is no page here"
+    },
     "retry": "Try again"
   },
   "forms": {
@@ -894,6 +907,7 @@
     "playerName": "Player name",
     "send": "Send a code",
     "sent": "A code is waiting for {{name}} in the game's chat.",
+    "signedInAs": "Signed in as {{name}}",
     "taken": "That player is linked to another user.",
     "title": "Link your Minecraft account",
     "wrongCode": "That code is wrong or has expired. Send a new one."
@@ -963,6 +977,7 @@
     }
   },
   "nav": {
+    "account": "Account",
     "activity": "Activity",
     "administration": "Administration",
     "cases": "Cases",
@@ -974,7 +989,7 @@
     "network": "Network",
     "npcs": "NPCs",
     "overview": "Overview",
-    "permissions": "Permissions",
+    "permissions": "Ranks",
     "players": "Players",
     "portals": "Portals",
     "privacy": "Privacy",
@@ -1908,7 +1923,6 @@
     }
   },
   "shell": {
-    "account": "Account",
     "breadcrumbs": "Breadcrumb",
     "failure": {
       "other": "Your account did not load.",
@@ -1948,7 +1962,8 @@
         "title": "Go on in your browser"
       }
     },
-    "failed": "Signing in did not finish: {{detail}}",
+    "failed": "Signing in did not finish",
+    "finishing": "Signing you in",
     "redirecting": "Taking you to sign in",
     "retry": "Sign in again"
   },

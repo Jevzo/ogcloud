@@ -4,7 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { ChevronsUpDown, Layers, LogOut, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Initials } from "../avatar.tsx";
-import { useRoleNames } from "../pages/users/role-names.ts";
 import { useSignOut } from "../session-context.ts";
 
 interface AccountMenuProps {
@@ -15,7 +14,6 @@ export function AccountMenu({ me }: AccountMenuProps) {
   const { t } = useTranslation("web");
   const signOut = useSignOut();
   const navigate = useNavigate();
-  const roles = useRoleNames();
   const showNetworks = window.ogcloudDesktop?.showNetworks;
 
   return (
@@ -42,7 +40,7 @@ export function AccountMenu({ me }: AccountMenuProps) {
             ]),
         [
           {
-            label: t("shell.account"),
+            label: t("nav.account"),
             icon: UserRound,
             onSelect: () => void navigate({ to: "/account" }),
           },
@@ -64,7 +62,7 @@ export function AccountMenu({ me }: AccountMenuProps) {
               {me.username}
             </span>
             <span data-skeleton="" className="truncate text-meta text-text-3">
-              {roles.nameOf(me.roleId)}
+              {me.roleName}
             </span>
           </span>
           <ChevronsUpDown

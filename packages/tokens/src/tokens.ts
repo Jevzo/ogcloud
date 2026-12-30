@@ -285,6 +285,8 @@ export const motion = {
   countUpMs: 500,
   /** One turn of a busy button's spinner. */
   spinMs: 900,
+  /** The live dot dims and comes back while the connection is made. */
+  pulseMs: 2000,
 } as const;
 
 /** The guidelines' effects, each with one job; at most two kinds in one view (D-0231). */
