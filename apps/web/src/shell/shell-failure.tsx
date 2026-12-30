@@ -45,7 +45,11 @@ export function LoginEnded() {
   const { t } = useTranslation("web");
   const { step, failure, begin } = useDesktopSignIn();
   return (
-    <div className="sticky top-header z-20 px-6 pt-3" aria-live="polite">
+    <div
+      data-pinned=""
+      className="sticky top-header z-20 px-6 pt-3"
+      aria-live="polite"
+    >
       <Note
         tone={failure === undefined ? "warning" : "danger"}
         icon={TriangleAlert}

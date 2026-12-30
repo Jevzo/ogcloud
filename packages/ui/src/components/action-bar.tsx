@@ -10,6 +10,7 @@ export function ActionBar({
   return (
     <motion.div
       {...props}
+      data-pinned=""
       className={cn(
         "sticky bottom-4 z-30 flex h-14 items-center justify-end gap-2 rounded-popover border border-border bg-floating px-3 shadow-popover",
         className,

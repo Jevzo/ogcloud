@@ -119,6 +119,11 @@
     scroll-padding-block: calc(var(--spacing) * 20) calc(var(--spacing) * 24);
   }
 
+  /* Those bars and the sidebar stand still: with room kept for them, the page would jump whenever one gets the focus. */
+  html:has([data-pinned]:focus-within) {
+    scroll-padding-block: 0;
+  }
+
   /* Not on html, or a rem would be the text's 14 px and every width in rem smaller than it says (D-0332). */
   body {
     font-size: var(--text-body);

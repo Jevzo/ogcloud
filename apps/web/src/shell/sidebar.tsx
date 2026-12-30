@@ -38,6 +38,7 @@ export function Sidebar({ permissions, account }: SidebarProps) {
   }, [pathname, permissions]);
   return (
     <aside
+      data-pinned=""
       aria-label="OgCloud"
       className="sticky top-0 flex h-screen w-sidebar shrink-0 flex-col overflow-hidden border-border-subtle border-r bg-sunken p-3"
     >

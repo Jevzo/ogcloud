@@ -34,7 +34,10 @@ export function Header({
     if (onList) setList({ path: pathname, search });
   }, [onList, pathname, search]);
   return (
-    <header className="glass sticky top-0 z-20 flex h-header items-center gap-3 border-border-subtle border-b px-4 [--og-glass-ground:var(--og-page)]">
+    <header
+      data-pinned=""
+      className="glass sticky top-0 z-20 flex h-header items-center gap-3 border-border-subtle border-b px-4 [--og-glass-ground:var(--og-page)]"
+    >
       {/* Detail and create pages lead back to their list; the page's own title names where one is (D-0231). */}
       <nav aria-label={t("shell.breadcrumbs")} className="min-w-0 flex-1">
         {section === undefined || onList ? null : (
