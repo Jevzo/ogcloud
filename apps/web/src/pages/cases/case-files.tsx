@@ -47,6 +47,7 @@ export function CaseFiles({
         )
         .finally(() => void reread()),
     {
+      record: ({ name }) => name,
       done: (added) =>
         added === undefined
           ? undefined

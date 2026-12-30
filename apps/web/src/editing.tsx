@@ -96,7 +96,7 @@ function useSaveFailure<V extends Versioned>(
     const latest =
       statusOf(error) === HttpStatus.CONFLICT ? await readLatest() : undefined;
     if (latest === undefined || latest.version === base.version) {
-      failed(error, about);
+      failed(error, { about });
       return;
     }
     toast({

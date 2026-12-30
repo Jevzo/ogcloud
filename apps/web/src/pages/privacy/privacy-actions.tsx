@@ -61,6 +61,7 @@ export function usePrivacyActions(
     ({ kind, id }: PrivacySubject): Promise<{ data: object }> =>
       kind === "player" ? exportPlayer(id) : exportUser(id),
     {
+      record: ({ name }) => name,
       done: (_, { name }) => t("privacy.exported", { name }),
       onDone: ({ data }, { kind, name }) => {
         saveJson(data, `ogcloud-${kind}-${name}.json`);
@@ -75,6 +76,7 @@ export function usePrivacyActions(
         ? erasePlayer.mutateAsync({ uuid: id })
         : eraseUser.mutateAsync({ id }),
     {
+      record: ({ name }) => name,
       done: (_, { name }) => t("privacy.erased", { name }),
       onDone: (_, subject) => {
         void queries.invalidateQueries();

@@ -28,6 +28,7 @@ export function KickPlayersDialog({
   const [message, setMessage] = useState("");
   useOnOpen(open, () => setMessage(""));
   const kick = useSend(useServerTransferAll().mutateAsync, {
+    record: () => server.name,
     done: t("servers.kick.done", { name: server.name }),
   });
   const preview = useTextPreview("KICK_MESSAGE", message);

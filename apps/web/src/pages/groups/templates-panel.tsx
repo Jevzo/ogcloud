@@ -164,6 +164,7 @@ export function TemplatesPanel({
     ({ id }: TemplateVersionView) =>
       ticket.mutateAsync({ groupId, versionId: id }),
     {
+      record: nameOf,
       onDone: ({ data }) =>
         openDownload(getTemplateDownloadGetUrl({ ticket: data.ticket })),
     },
@@ -172,6 +173,7 @@ export function TemplatesPanel({
     ({ id }: TemplateVersionView) =>
       promote.mutateAsync({ groupId, data: { versionId: id } }),
     {
+      record: nameOf,
       done: (_, version) => ({
         message: t(
           overruledBy === undefined

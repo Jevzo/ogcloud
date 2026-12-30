@@ -327,6 +327,7 @@ function RenamePasskeyDialog({
   const [label, setLabel] = useState("");
   useOnOpen(open, () => setLabel(passkey?.label ?? ""));
   const rename = useSend(useMeRenamePasskey().mutateAsync, {
+    record: () => passkey?.label ?? "",
     done: t("account.passkeys.renamed", { name: label.trim() }),
     onDone: useRereadPasskeys(),
   });
@@ -371,6 +372,7 @@ function RemovePasskeyDialog({
   useOnOpen(open, () => setPassword(""));
   const name = passkey?.label ?? "";
   const remove = useSend(useMeRemovePasskey().mutateAsync, {
+    record: () => name,
     done: t("account.passkeys.removed", { name }),
     onDone: useRereadPasskeys(),
   });

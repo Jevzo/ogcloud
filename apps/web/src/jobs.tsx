@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSend } from "./errors.ts";
+import { type SendOptions, useSend } from "./errors.ts";
 import { Load } from "./load.tsx";
 import { useRuntimeName } from "./pages/network/runtime-names.ts";
 import { useCanOpen } from "./permissions.ts";
@@ -80,12 +80,14 @@ export function useJobName(): {
 export function useStartJob<A, R>(
   start: (sent: A) => Promise<R>,
   started: (sent: A) => string,
+  record?: SendOptions<A, R>["record"],
 ): (sent: A) => Promise<boolean> {
   const { t } = useTranslation("web");
   const client = useQueryClient();
   const navigate = useNavigate();
   const canOpen = useCanOpen("/activity");
   return useSend(start, {
+    record,
     done: (_, sent) => ({
       message: started(sent),
       ...(canOpen && {

@@ -118,6 +118,7 @@ export function PunishDialog({
     });
 
   const send = useSend(punish.mutateAsync, {
+    record: () => player.name,
     done: ({ data: given }) => inWords("done", given.kind, lengthOf(given)),
     onDone: () => onPunished?.(),
   });

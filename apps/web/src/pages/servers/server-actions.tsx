@@ -103,12 +103,15 @@ export function useServerActions(): {
   const push = useServerPushTemplate();
   const name = pending.target?.displayName ?? "";
   const sendStop = useSend(stop.mutateAsync, {
+    record: () => name,
     done: t("servers.actions.stopping", { name }),
   });
   const sendKill = useSend(kill.mutateAsync, {
+    record: () => name,
     done: t("servers.actions.killed", { name }),
   });
   const sendPush = useSend(push.mutateAsync, {
+    record: () => name,
     done: t("servers.actions.pushing", { name }),
   });
 

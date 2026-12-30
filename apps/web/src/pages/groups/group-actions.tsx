@@ -46,6 +46,9 @@ export type GroupState = Pick<
   "id" | "type" | "maintenance" | "crashLoopPaused"
 >;
 
+// A group's id is its name.
+const byId = (id: string) => id;
+
 type GroupAction =
   | "startMaintenance"
   | "endMaintenance"
@@ -117,16 +120,24 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   const effectOf = useMaintenanceEffect();
   const endMaintenance = useSend(
     (id: string) => mutations.maintenance.mutateAsync({ id, on: false }),
-    { done: (_, id) => t("groups.actions.maintenanceEnded", { id }) },
+    {
+      record: byId,
+      done: (_, id) => t("groups.actions.maintenanceEnded", { id }),
+    },
   );
   const startMaintenance = useSend(
     (id: string) => mutations.maintenance.mutateAsync({ id, on: true }),
-    { done: (_, id) => t("groups.actions.maintenanceStarted", { id }) },
+    {
+      record: byId,
+      done: (_, id) => t("groups.actions.maintenanceStarted", { id }),
+    },
   );
   const resume = useSend(mutations.resume.mutateAsync, {
+    record: byId,
     done: (_, id) => t("groups.actions.resumed", { id }),
   });
   const restore = useSend(mutations.restore.mutateAsync, {
+    record: byId,
     done: (_, id) => t("groups.actions.restored", { id }),
   });
   const pending = usePendingAction<
@@ -149,8 +160,10 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
       });
     },
     ({ group: { id } }) => t("groups.actions.restarting", { id }),
+    ({ group: { id } }) => id,
   );
   const remove = useSend(mutations.remove.mutateAsync, {
+    record: byId,
     done: (_, id) => ({
       message: t("groups.actions.deleted", { id }),
       action: {

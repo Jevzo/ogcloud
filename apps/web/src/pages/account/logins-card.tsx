@@ -54,6 +54,7 @@ export function LoginsCard() {
   const signOut = useSend(
     ({ id }: LoginView) => revoke.mutateAsync({ id }).finally(refresh),
     {
+      record: appOf,
       done: (_, login) => t("account.logins.signedOut", { app: appOf(login) }),
       onDone: (_, login) =>
         queries.setQueryData<{ data: LoginView[] }>(

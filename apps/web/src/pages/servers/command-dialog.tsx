@@ -46,12 +46,14 @@ export function CommandDialog({
     setCommand("");
     setTyped("");
   });
-  const run = useSend(useCommandRun().mutateAsync, {
-    done: t("servers.command.sent"),
-  });
   const choosing = target.kind === "choose";
   const everywhere = choosing && scope === "ALL";
   const network = t("network.typed");
+  const run = useSend(useCommandRun().mutateAsync, {
+    record: ({ data: { id } }) =>
+      target.kind === "server" ? target.name : (id ?? network),
+    done: t("servers.command.sent"),
+  });
 
   const receiver =
     target.kind === "server"

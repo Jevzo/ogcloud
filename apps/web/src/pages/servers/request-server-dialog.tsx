@@ -56,6 +56,7 @@ export function RequestServerDialog({
   });
 
   const send = useSend(request.mutateAsync, {
+    record: ({ data }) => data.groupId,
     done: (_, { data }) => t("servers.request.done", { group: data.groupId }),
   });
 

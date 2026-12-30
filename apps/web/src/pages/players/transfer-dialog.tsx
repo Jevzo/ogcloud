@@ -19,6 +19,7 @@ export function TransferDialog({
 }: TransferDialogProps) {
   const { t } = useTranslation("web");
   const transfer = useSend(usePlayerTransfer().mutateAsync, {
+    record: () => player.name,
     done: t("players.transfer.done", { name: player.name }),
   });
 

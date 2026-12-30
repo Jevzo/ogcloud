@@ -51,6 +51,7 @@ export function useDeleteRecord<T>({
   const client = useQueryClient();
   const pending = usePendingAction<"delete", T>();
   const send = useSend(remove, {
+    record: name,
     done: (_, record) => t("delete.done", { name: name(record) }),
     onDone: (_, record) => onDeleted?.(record),
   });
