@@ -6,7 +6,7 @@ description: Find and move players, and give them ranks with prefixes and permis
 import dark from "../../../images/dashboard-rank-dark.png";
 import light from "../../../images/dashboard-rank-light.png";
 
-**Players** lists who is online, or everyone who ever joined. Search by the start of a name.
+**Players** lists who is online, or everyone who ever joined. Search by the start of a name, and under **Everyone** also by rank.
 
 - **Move** sends a player to a group or to one server. If the group has no room or is closed to them, they stay where they are. If you
   chose one server and it is full, they may land on another of its group or in the default group.
@@ -14,12 +14,12 @@ import light from "../../../images/dashboard-rank-light.png";
 
 ## Ranks
 
-A rank is called a permission group: how its players look in chat and tablist, and what they may do. **Permissions** lists them.
+A rank is how its players look in chat and tablist, and what they may do. **Ranks** lists them, and the page of each shows who has it.
 
 <Picture
   light={light}
   dark={dark}
-  alt="The page of a permission group: prefixes and name on the left, and on the right how it looks in chat, in the tablist and over a player's head."
+  alt="The page of a rank: prefixes and name on the left, and on the right how it looks in chat, in the tablist and over a player's head."
   width={1280}
   height={800}
   framed
@@ -28,14 +28,15 @@ A rank is called a permission group: how its players look in chat and tablist, a
 - **Look:** a prefix and a suffix for the chat, the name itself, and a prefix for the tablist and over the player's head. All take
   [colours and gradients](/plugins/texts/). In the tablist and over the head the name itself has one colour, the nearest of
   Minecraft's 16.
-- **Weight:** heavier groups stand higher in the tablist.
-- **Default group:** what new players get, and everybody whose rank has ended. There is always exactly one.
+- **Weight:** heavier ranks stand higher in the tablist.
+- **Default rank:** what new players get, and everybody whose rank has ended. There is always exactly one.
 
 A player has one rank at a time, and ranks take nothing over from each other: list every permission a rank needs.
 
 ## Permissions
 
-A permission is a name such as `essentials.fly`, which the plugin that checks it tells you. Capitals do not matter.
+A permission is a name such as `essentials.fly`, which the plugin that checks it tells you. Capitals do not matter. The dashboard
+suggests OgCloud's own and says what each allows; those of other plugins you type.
 
 | You write | It allows |
 | --- | --- |
@@ -49,12 +50,12 @@ permissions. OgCloud's own are listed with the
 
 ## Give somebody a rank
 
-**Players › the player › Set rank.** Choose the group and until when, or permanent. It counts at once on every server, and it also
-works while they are offline. When it ends, they are back in the default group. To take a rank away, give them the default group.
+**Players › the player › Set rank.** Choose the rank and until when, or permanent. It counts at once on every server, and it also
+works while they are offline. When it ends, they are back in the default rank. To take a rank away, give them the default one.
 
 ## Use another permission plugin
 
-Turn off **Permission system** on the Network page, and OgCloud leaves permissions and chat to your own plugin.
+Turn off **Ranks and permissions** on the Network page, and OgCloud leaves permissions and chat to your own plugin.
 
 - It has to run on the proxies as well: they ask it for `ogcloud.maintenance.bypass`.
 - `/ogcloud` asks both. Your admins need its permissions in your plugin, and a rank here that has them too.

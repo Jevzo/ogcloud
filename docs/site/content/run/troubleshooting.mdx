@@ -37,7 +37,7 @@ and log are gone at once. The [monitoring](/run/monitoring/) keeps every log for
 | What you see | Why, and what to do |
 | --- | --- |
 | No server starts at all | The Minecraft EULA is not accepted yet (Network), or the network is in maintenance: the autoscaler rests until it ends |
-| One group starts none | It is in maintenance, or paused because its servers kept crashing. Fix the cause, often the template, then press **Resume starts** |
+| One group starts none | It is in maintenance, or paused because its servers kept failing to start. Overview and the group's page name the last failure. Fix the cause, often the template or the memory limit, then press **Resume starts** |
 | A server stays on "Requested" | The limit for all game servers together is reached: `servers.quota` in your [settings](/install/server/#your-settings). The controller's log says "Kubernetes refuses servers of group" and why |
 | A server stays on "Preparing" | The machine has no room for it, or its image is missing. `kubectl -n ogcloud-servers describe pod <pod>` says which |
 | A server crashes when it starts | The controller's log says how it ended: `OOMKilled` means that it had too little memory. For its own log, follow it with the command above while it starts |
