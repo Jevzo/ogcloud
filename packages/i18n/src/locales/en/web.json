@@ -2,33 +2,34 @@
   "access": {
     "actions": {
       "ban": "Ban",
-      "command": "Command",
+      "command": "Control",
       "configure": "Configure",
-      "custom": "Own reasons",
+      "custom": "Without a template",
       "erase": "Erase",
       "export": "Export",
       "kick": "Kick",
       "lift": "Lift",
       "mute": "Mute",
-      "override": "Protected",
+      "override": "Anyone",
       "read": "View",
       "write": "Change"
     },
+    "add": "Add {{right}}",
     "areas": {
       "groups": {
-        "description": "Groups with their scaling, resources and restarts.",
+        "description": "Groups of servers. Change: create, set up, restart and delete them.",
         "name": "Groups"
       },
       "logs": {
-        "description": "The audit and scaling logs and jobs.",
+        "description": "The Activity page: changes, scaling and jobs. Also Grafana, where monitoring is on.",
         "name": "Activity"
       },
       "moderation": {
-        "description": "Punishments, their templates and notes about players. Changing covers the notes, configuring the templates, texts, chat rules and muted commands.",
+        "description": "Cases, punishments and notes about players. Change: work on cases and write notes. Configure: templates, chat rules, texts and reasons.",
         "name": "Moderation"
       },
       "network": {
-        "description": "Network texts, maintenance, limits, runtimes and the EULA.",
+        "description": "The network's texts, maintenance, limits and runtimes.",
         "name": "Network"
       },
       "npcs": {
@@ -36,19 +37,19 @@
         "name": "NPCs"
       },
       "oauth-clients": {
-        "description": "Machine clients for scripts, bots and CI.",
+        "description": "Machine clients for scripts, bots and CI. Only owners change them.",
         "name": "OAuth clients"
       },
       "overview": {
-        "description": "Players, servers and capacity at a glance.",
+        "description": "The start page: players, servers and capacity, and alerts.",
         "name": "Overview"
       },
       "permissions": {
-        "description": "Ranks and what they allow in game; changing covers who holds them.",
-        "name": "Permission groups"
+        "description": "Ranks and what they allow in game. Change: also who holds them.",
+        "name": "Ranks"
       },
       "players": {
-        "description": "Players and their sessions; changing covers moves.",
+        "description": "Who is and was on the network. Change: move players and kick a whole server.",
         "name": "Players"
       },
       "portals": {
@@ -56,32 +57,36 @@
         "name": "Portals"
       },
       "privacy": {
-        "description": "A person's data: exports and erasure.",
+        "description": "Everything stored about a person. Export: as a file. Erase: for good.",
         "name": "Privacy"
       },
       "punishments": {
-        "description": "What somebody may do to players. Own reasons work without a template, and Protected reaches players whose rank protects them.",
+        "description": "Which punishments somebody may give. Without a template: with a reason and length of their own. Anyone: also players whose rank protects them.",
         "name": "Punishments"
       },
       "roles": {
-        "description": "Roles and their permissions.",
+        "description": "Dashboard roles and what they allow. Only owners change them.",
         "name": "Roles"
       },
       "servers": {
-        "description": "Live servers; commands start, stop and kill them and run console commands.",
+        "description": "The running servers. Control: request, stop and kill them, run console commands.",
         "name": "Servers"
       },
       "templates": {
-        "description": "Template versions: uploads, promotes and rollbacks.",
+        "description": "The files groups start from. Change: upload, import and make a version active.",
         "name": "Templates"
       },
       "users": {
-        "description": "Dashboard users; changing covers passwords, access and sign-outs.",
+        "description": "Dashboard users. Change: edit, disable and delete them, reset passwords, sign them out. Only owners create them and choose roles.",
         "name": "Users"
       }
     },
-    "pick": "Pick at least one",
+    "needs": "Works only with {{rights, list(type: disjunction)}}.",
+    "needsPartly": "Some of it works only with {{rights, list(type: disjunction)}}.",
+    "none": "None yet",
+    "pick": "Choose at least one",
     "right": "{{area}}: {{action}}",
+    "rights": "{{area}}: {{actions, list(type: unit)}}",
     "title": "Permissions"
   },
   "account": {
@@ -106,8 +111,8 @@
       "othersSignedOut": "Signed out your other devices",
       "signOut": "Sign out",
       "signOutOthers": "Sign out other devices",
-      "signOutOthersDescription_one": "{{count}} other login ends; that device has to sign in again.",
-      "signOutOthersDescription_other": "{{count}} other logins end; those devices have to sign in again.",
+      "signOutOthersDescription_one": "{{count}} other device has to sign in again.",
+      "signOutOthersDescription_other": "{{count}} other devices have to sign in again.",
       "signOutOthersTitle": "Sign out your other devices?",
       "signedOut": "Signed out of {{app}}",
       "thisDevice": "This device",
@@ -127,7 +132,7 @@
       "add": "Add passkey",
       "detail": "Added <added/>, last used <used/>",
       "name": "Name",
-      "none": "No passkeys yet.",
+      "none": "None yet",
       "remove": "Remove",
       "removeDescription": "Enter your password to remove it. Owners keep at least one second factor.",
       "removeTitle": "Remove {{name}}?",
@@ -135,12 +140,12 @@
       "rename": "Rename",
       "renameDescription": "A name you will recognise, such as the device it lives on.",
       "renameTitle": "Rename passkey",
+      "renamed": "Renamed to {{name}}",
       "title": "Passkeys"
     },
     "password": {
-      "changed": "Password changed. Sign in with the new one.",
       "current": "Current password",
-      "mismatch": "The passwords differ.",
+      "mismatch": "The passwords differ",
       "new": "New password",
       "repeat": "Repeat the new password",
       "repeatIt": "Repeat the password",
@@ -149,7 +154,9 @@
       "title": "Password"
     },
     "profile": {
-      "byAdmin": "An administrator changes your name, email and role.",
+      "byOthers": "Whoever manages users changes your name and email, an owner your role.",
+      "edit": "Edit name and email",
+      "roleByOwner": "Only an owner changes your role.",
       "title": "Profile",
       "userId": "User id"
     },
@@ -164,9 +171,9 @@
       "code": "Code from the app",
       "confirm": "Confirm",
       "continue": "Continue",
-      "offDetail": "Not set up.",
+      "offDetail": "Not set up",
       "on": "On",
-      "onDetail": "Codes from an app on your phone confirm your sign-ins.",
+      "onDetail": "Codes from an app on your phone confirm your sign-ins",
       "passwordDescription": "Enter your password to get a new secret for your app.",
       "remove": "Remove",
       "removeDescription": "Enter the code your app shows now. Owners keep at least one second factor.",
@@ -610,20 +617,19 @@
     "columns": {
       "clientId": "Client id",
       "created": "Created",
-      "kind": "Kind",
       "name": "Name",
-      "permissions": "Permissions"
+      "permissions": "Permissions",
+      "type": "Type"
     },
     "create": {
       "description": "Name it after what will use it, and give it only the permissions it needs.",
-      "submit": "Create client",
       "title": "Create client"
     },
     "detail": {
       "back": "Back to OAuth clients",
       "delete": "Delete client",
-      "deleteDescription": "The client and its tokens stop working for good.",
-      "failed": "The client could not be loaded",
+      "deleteDescription": "The client stops working for good. Tokens it already got last until they expire, 5 minutes at most.",
+      "failed": "This client could not be loaded",
       "firstPartyNote": "One of OgCloud's own apps. It acts with the signed-in user's permissions, so it cannot be changed here.",
       "gone": "This client does not exist",
       "goneDescription": "It may have been deleted.",
@@ -632,7 +638,7 @@
       "rotateDescription": "The old secret stops working at once; tokens it already got last until they expire. Give the client the new secret.",
       "rotateTitle": "Rotate {{name}}'s secret?"
     },
-    "empty": "No clients",
+    "empty": "No clients yet",
     "emptyDescription": "Create one for a script or bot that calls the API.",
     "firstParty": "OgCloud app",
     "form": {
@@ -641,14 +647,19 @@
       "nameHint": "Shown here and in the audit log.",
       "namePlaceholder": "Discord bot"
     },
-    "fromUser": "Signs users in",
+    "fromUser": "Those of whoever signs in",
     "machine": "Machine",
     "secret": {
-      "description": "The client signs in with its id and this secret through the client credentials grant.",
+      "description": "The client gets its tokens with these, by OAuth's client credentials grant.",
       "done": "Done",
       "once": "Copy the secret now. OgCloud keeps only its hash and cannot show it again.",
       "secret": "Client secret",
       "title": "{{name}}'s secret"
+    },
+    "tokens": {
+      "address": "Token address",
+      "hint": "The client sends its id and secret here, by OAuth's client credentials grant, and gets a token for the API.",
+      "title": "Tokens"
     }
   },
   "commands": {
@@ -708,15 +719,16 @@
       "noBrowser": "Your browser did not open. Try again, or set a default browser first.",
       "passwordStore": "Your computer's password store did not open. Unlock it, then try again.",
       "server": "OgCloud had a problem answering. Try again in a moment.",
-      "signedOut": "Your login has ended. Sign in again to go on.",
+      "signedOut": "You are no longer signed in. Sign in again to go on.",
       "timedOut": "Nobody signed in for a while. Try again.",
       "tooMany": "Too many requests in a short time. Wait a minute, then try again.",
       "unreachable": "OgCloud did not answer. Check your connection, then try again."
     },
     "goTo": "Go to {{page}}",
     "load": "This did not load: {{detail}}",
+    "missingRight": "Your role lacks {{rights, list(type: disjunction)}}. An owner can add that.",
     "notAllowed": {
-      "description": "It needs {{rights}}. An owner can add that to your role.",
+      "description": "It needs {{rights, list(type: disjunction)}}. An owner can add that to your role.",
       "title": "Your role cannot open this page"
     },
     "notFound": {
@@ -735,8 +747,11 @@
     "entryLong": "“{{entry}}” is longer than {{limit}} characters",
     "grouped": "Type {{whole}} without a comma, or use a point for decimals",
     "invalid": "Check this value",
+    "longer": "At least {{limit}} characters",
     "number": "Enter a number",
     "required": "Fill this in",
+    "shorter": "At most {{limit}} characters",
+    "taken": "That id is taken",
     "whole": "Enter a whole number"
   },
   "groups": {
@@ -960,14 +975,14 @@
     "code": "Code from the game",
     "confirm": "Link account",
     "description": "This network lets only players with a linked Minecraft account use the dashboard. Join the network, then enter your player name.",
-    "noAccess": "Your role gives you no access to this network's dashboard. Ask an owner for one.",
+    "noAccess": "Your role cannot open anything here. Ask an owner to change it.",
     "noAccessTitle": "No access yet",
     "offline": "{{name}} is not online. Join the network first, then send the code again.",
     "playerName": "Player name",
     "send": "Send a code",
     "sent": "A code is waiting for {{name}} in the game's chat.",
     "signedInAs": "Signed in as {{name}}",
-    "taken": "That player is linked to another user.",
+    "taken": "That player is linked to another user",
     "title": "Link your Minecraft account",
     "wrongCode": "That code is wrong or has expired. Send a new one."
   },
@@ -1767,23 +1782,21 @@
     "builtIn": "Built in",
     "columns": {
       "id": "Id",
-      "kind": "Kind",
       "name": "Role",
-      "permissions": "Permissions"
+      "permissions": "Permissions",
+      "type": "Type"
     },
     "create": {
-      "description": "Name the role and give it an id; you pick its permissions on its page.",
-      "done": "Created {{name}}",
-      "submit": "Create role",
+      "description": "Name the role; you choose its permissions on its page.",
       "title": "Create role"
     },
     "custom": "Custom",
     "detail": {
       "back": "Back to roles",
-      "builtInNote": "Built-in roles keep their permissions in OgCloud's code. Create a role to choose your own.",
+      "builtInNote": "OgCloud brings this role along, and it cannot be changed. Create a role to choose your own permissions.",
       "delete": "Delete role",
-      "deleteDescription": "The role goes for good. A role that users still hold cannot be deleted.",
-      "failed": "The role could not be loaded",
+      "deleteDescription": "The role goes for good. One that users still hold cannot be deleted.",
+      "failed": "This role could not be loaded",
       "gone": "This role does not exist",
       "goneDescription": "It may have been deleted.",
       "membersTitle": "Members",
@@ -1961,17 +1974,18 @@
       "agree": "I accept the Minecraft EULA for this network",
       "agreeHint": "It is recorded with your name and cannot be withdrawn here.",
       "description": "Minecraft servers start only after the network's owner accepts Mojang's end user licence agreement.",
+      "missing": "Tick this to go on",
       "title": "Accept the Minecraft EULA"
     },
     "groups": {
       "create": "Create and finish",
       "description": "A network needs a proxy that players connect to and a lobby they land in.",
-      "exists": "Exists already.",
+      "exists": "It exists already.",
       "finish": "Finish",
       "later": "Both start with default settings and no template; change them on their group pages.",
-      "lobby": "Lobby group “lobby” on {{profile}}",
+      "lobby": "Lobby group “lobby” on {{runtime}}",
       "lobbyHint": "Where players land: the network's default group.",
-      "proxy": "Proxy group “proxy” on {{profile}}",
+      "proxy": "Proxy group “proxy” on {{runtime}}",
       "proxyHint": "Players connect here first; it sends them on to the lobby.",
       "ready": "OgCloud is ready",
       "skip": "Skip",
@@ -2039,7 +2053,7 @@
   "signIn": {
     "action": "Sign in",
     "desktop": {
-      "ended": "Your login has ended. Sign in again to go on; what you typed here stays.",
+      "ended": "You are no longer signed in. Sign in again to go on; what you typed here stays.",
       "start": {
         "action": "Sign in",
         "text": "Signing in happens in your browser. This window goes on by itself afterwards.",
@@ -2144,16 +2158,18 @@
   "users": {
     "actions": {
       "delete": "Delete user",
-      "deleteDescription": "The account, its passkeys and its logins go for good. What they did stays, with an id in place of their name.",
-      "deleteTitle": "Delete {{name}}?",
-      "deleted": "Deleted {{name}}",
+      "deleteDescription": "The account, its passkeys and its sign-ins go for good. What they did stays in the audit log under their id.",
+      "deleteOrEraseDescription": "The account, its passkeys and its sign-ins go for good. What they did stays in the audit log under their id; “Erase data” takes that out as well.",
+      "deleteOwnDescription": "This is your own account: you are signed out at once and cannot come back. What you did stays in the audit log under your id.",
       "reset": "Reset password",
-      "resetDescription": "Set a new password and pass it on. Their logins end.",
+      "resetDescription": "Set a new password and pass it on. They are signed out everywhere.",
       "resetDone": "Reset {{name}}'s password",
       "resetTitle": "Reset {{name}}'s password?",
       "signOut": "Sign out everywhere",
       "signOutDescription": "Every app and device of theirs has to sign in again.",
       "signOutDone": "Signed {{name}} out",
+      "signOutOwnDescription": "Every app and device of yours has to sign in again, this one too.",
+      "signOutOwnTitle": "Sign yourself out everywhere?",
       "signOutTitle": "Sign {{name}} out everywhere?",
       "unlink": "Unlink Minecraft",
       "unlinkDescription": "{{player}} is no longer linked. If the network requires a link, they lose access until they link again.",
@@ -2166,19 +2182,17 @@
       "lastLogin": "Last sign-in",
       "minecraft": "Minecraft",
       "role": "Role",
-      "status": "Status",
+      "state": "State",
       "user": "User"
     },
     "create": {
       "description": "The user signs in with this password and can change it in their account.",
-      "done": "Added {{name}}",
-      "submit": "Add user",
-      "title": "Add user"
+      "title": "Create user"
     },
     "detail": {
       "access": "Access",
       "back": "Back to users",
-      "failed": "The user could not be loaded",
+      "failed": "This user could not be loaded",
       "gone": "This user does not exist",
       "goneDescription": "They may have been deleted.",
       "id": "User id",
@@ -2186,13 +2200,21 @@
       "profile": "Profile"
     },
     "empty": "No users",
-    "emptyDescription": "Owners add users with a first password.",
+    "emptyDescription": "Owners create users with a first password.",
+    "filters": {
+      "allRoles": "All roles",
+      "allStates": "All",
+      "empty": "No user matches",
+      "search": "Search by name or email"
+    },
     "form": {
       "email": "Email",
       "enabled": "Can sign in",
       "enabledHint": "Turning this off signs the user out everywhere.",
+      "enabledOwnHint": "This is your own account: turning this off signs you out, and only someone else can turn it on again.",
       "role": "Role",
       "roleHint": "Changing the role signs the user out everywhere.",
+      "roleOwnHint": "This is your own account: changing the role signs you out everywhere.",
       "roleOwnerOnly": "Only owners change roles.",
       "rolePlaceholder": "Choose a role",
       "username": "Username",
@@ -2201,10 +2223,9 @@
     "notLinked": "Not linked",
     "password": {
       "generate": "Generate",
-      "hint": "At least 12 characters.",
+      "hint": "At least 12 characters",
       "label": "Password",
-      "tooLong": "Too long: at most 72 characters, and umlauts or emoji count as several",
-      "tooShort": "Too short: use at least 12 characters"
+      "tooLong": "At most 72 characters; letters such as ü and emoji count as more than one"
     },
     "signInRules": {
       "confirm": "Everyone without a linked Minecraft account loses the dashboard until they link one in game.",
@@ -2212,9 +2233,9 @@
       "confirmTitle": "Require a linked Minecraft account?",
       "confirmUnlinked": "Everyone without a linked Minecraft account, you included, loses the dashboard until they link one in game.",
       "link": "Require a linked Minecraft account",
-      "linkHint": "Users without one see only the link flow until they link their account.",
+      "linkHint": "Users without one can only link their account until they have.",
       "notRequired": "A linked Minecraft account is no longer required",
-      "ownersOnly": "Users without one see only the link flow. Only owners change sign-in rules.",
+      "ownersOnly": "Users without one can only link their account until they have. Only owners change sign-in rules.",
       "required": "A linked Minecraft account is now required",
       "title": "Sign-in rules"
     },

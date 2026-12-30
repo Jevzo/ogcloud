@@ -141,7 +141,6 @@ export function LoginsCard() {
           count: others.length,
         })}
         confirmLabel={t("account.logins.signOutOthers")}
-        danger
         onConfirm={() => signOutOthers(others)}
       />
     </Card>

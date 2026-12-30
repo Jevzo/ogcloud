@@ -34,10 +34,11 @@ export function LinkRequired({ me }: { me: MeView }) {
         <h1 className="text-title">
           {t(linkMissing ? "link.title" : "link.noAccessTitle")}
         </h1>
-        <p className="text-text-2">
-          {t(linkMissing ? "link.description" : "link.noAccess")}
-        </p>
-        {linkMissing ? <LinkFlow /> : null}
+        {linkMissing ? (
+          <LinkFlow intro={t("link.description")} />
+        ) : (
+          <p className="text-text-2">{t("link.noAccess")}</p>
+        )}
         <div className="mt-2 flex items-center justify-between gap-3 border-border-subtle border-t pt-4">
           <span className="min-w-0 truncate text-small text-text-2">
             {t("link.signedInAs", { name: me.username })}
@@ -51,8 +52,11 @@ export function LinkRequired({ me }: { me: MeView }) {
   );
 }
 
-/** Sends a code to the player in game and links the account once it is typed back (D-0106). */
-export function LinkFlow() {
+/**
+ * Sends a code to the player in game and links the account once it is typed back (D-0106). The intro says how to begin,
+ * so it goes once the code is on its way.
+ */
+export function LinkFlow({ intro }: { intro: string }) {
   const { t } = useTranslation("web");
   const session = useSession();
   const queries = useQueryClient();
@@ -100,6 +104,7 @@ export function LinkFlow() {
 
   return sentTo === null ? (
     <CheckedForm check={send} className="flex flex-col gap-3">
+      <p className="text-text-2">{intro}</p>
       <CheckedField
         name="name"
         label={t("link.playerName")}

@@ -14,12 +14,28 @@ import { useTranslation } from "react-i18next";
 import { demoMode } from "./demo/mode.ts";
 import { HttpStatus, ModrinthUnavailable, statusOf } from "./http.ts";
 import { refreshAudit } from "./queries.ts";
+import { rightName } from "./rights.ts";
 import { useSession, useSignIn } from "./session-context.ts";
 
-/** The API's own words for a failure, when it sent a ProblemDetail; a fault of its own has a bare title at most. */
-export function problemOf(error: unknown): string | undefined {
+// How the API refuses a call for want of a permission, any one of those it names (AccessControl.kt).
+const MISSING_RIGHT = /^Requires (.+)$/;
+const EITHER = " or ";
+
+/**
+ * The API's own words for a failure, when it sent a ProblemDetail; a fault of its own has a bare title at most. A
+ * permission the role lacks goes by its name in the role's settings.
+ */
+function problemOf(error: unknown, t: TFunction<"web">): string | undefined {
   if (!(error instanceof ApiError)) return undefined;
   const { status, problem } = error;
+  const missing =
+    status === HttpStatus.FORBIDDEN
+      ? problem?.detail?.match(MISSING_RIGHT)?.[1]
+      : undefined;
+  if (missing !== undefined)
+    return t("errors.missingRight", {
+      rights: missing.split(EITHER).map((right) => rightName(right, t)),
+    });
   return (
     problem?.detail ??
     (status < HttpStatus.SERVER_ERROR ? problem?.title : undefined)
@@ -58,7 +74,7 @@ export function technicalOf(error: unknown): string {
 export function messageOf(error: unknown, t: TFunction<"web">): string {
   const cause = causeOf(error);
   return (
-    problemOf(error) ??
+    problemOf(error, t) ??
     (cause === undefined ? technicalOf(error) : t(`errors.cause.${cause}`))
   );
 }
@@ -67,7 +83,7 @@ export function messageOf(error: unknown, t: TFunction<"web">): string {
 export function refusalOf(error: unknown, t: TFunction<"web">): string {
   const cause = causeOf(error);
   return (
-    problemOf(error) ??
+    problemOf(error, t) ??
     t(cause === undefined ? "errors.action" : `errors.cause.${cause}`)
   );
 }
@@ -80,7 +96,10 @@ export function loadFailure(
   if (list.error === null || list.error === undefined) return undefined;
   return {
     message: messageOf(list.error, t),
-    retry: list.refetch,
+    // What a role may not read, it may not read a second time either.
+    ...(statusOf(list.error) === HttpStatus.FORBIDDEN
+      ? {}
+      : { retry: list.refetch }),
   };
 }
 

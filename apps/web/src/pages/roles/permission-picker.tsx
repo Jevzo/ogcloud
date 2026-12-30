@@ -1,43 +1,29 @@
 import { useRolePermissions } from "@ogcloud/api-client/react";
-import { Card, Checkbox, cn, type FieldControl, Loading } from "@ogcloud/ui";
+import {
+  Button,
+  Card,
+  Checkbox,
+  cn,
+  type FieldControl,
+  Loading,
+} from "@ogcloud/ui";
+import { Plus, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { loadFailure } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
+import {
+  AREAS,
+  actionName,
+  areaDescription,
+  areaName,
+  areasOf,
+  heldAreas,
+  missingBeside,
+  offeredRights,
+  rightName,
+} from "../../rights.ts";
 
-// The catalog's areas and actions with labels (D-0092); anything newer shows as the API names it.
-const AREAS = [
-  "overview",
-  "servers",
-  "groups",
-  "players",
-  "moderation",
-  "punishments",
-  "network",
-  "permissions",
-  "templates",
-  "npcs",
-  "portals",
-  "logs",
-  "users",
-  "roles",
-  "oauth-clients",
-  "privacy",
-] as const;
-const ACTIONS = [
-  "read",
-  "write",
-  "configure",
-  "command",
-  "mute",
-  "kick",
-  "ban",
-  "custom",
-  "lift",
-  "override",
-  "export",
-  "erase",
-] as const;
 const READ = "read";
 const PLACEHOLDER_CATALOG = AREAS.flatMap((area) => [
   `${area}:read`,
@@ -54,47 +40,12 @@ const COLUMN: Record<string, string> = {
   erase: "col-start-2",
 };
 
-type Area = (typeof AREAS)[number];
-type Action = (typeof ACTIONS)[number];
-
-export const isArea = (area: string): area is Area =>
-  (AREAS as readonly string[]).includes(area);
-export const isAction = (action: string): action is Action =>
-  (ACTIONS as readonly string[]).includes(action);
-
-/** The catalog by area, in the order the API lists it: `servers:read` is the servers area's read action. */
-function areasOf(catalog: readonly string[]): [string, string[]][] {
-  const areas = new Map<string, string[]>();
-  for (const permission of catalog) {
-    const [area = permission, action = ""] = permission.split(":");
-    areas.set(area, [...(areas.get(area) ?? []), action]);
-  }
-  return [...areas];
-}
-
-/** Permissions someone holds, by area, in the catalog's order of areas and actions: for showing, not picking. */
-export function heldAreas(
-  permissions: readonly string[],
-): [string, string[]][] {
-  const rank = (order: readonly string[], item: string) => {
-    const index = order.indexOf(item);
-    return index === -1 ? order.length : index;
-  };
-  const sorted = [...permissions].sort((a, b) => {
-    const [areaA = a, actionA = ""] = a.split(":");
-    const [areaB = b, actionB = ""] = b.split(":");
-    return (
-      rank(AREAS, areaA) - rank(AREAS, areaB) ||
-      rank(ACTIONS, actionA) - rank(ACTIONS, actionB)
-    );
-  });
-  return areasOf(sorted);
-}
-
 interface PermissionPickerProps extends Partial<FieldControl> {
   value: readonly string[];
   onChange: (value: string[]) => void;
   disabled?: boolean;
+  /** For people, whom the dashboard offers no way to use some of them alone; a machine client calls the API itself. */
+  forPeople?: boolean;
 }
 
 /**
@@ -105,6 +56,7 @@ export function PermissionPicker({
   value,
   onChange,
   disabled = false,
+  forPeople = false,
   ...control
 }: PermissionPickerProps) {
   const { t } = useTranslation("web");
@@ -117,6 +69,8 @@ export function PermissionPicker({
   if (known.data === undefined && failure !== undefined)
     return <LoadFailed failure={failure} />;
 
+  // Alphabetical, as the API sends them: another order would count as a change.
+  const change = (next: Iterable<string>) => onChange([...next].sort());
   const toggle = (area: string, action: string, on: boolean) => {
     const next = new Set(held);
     const read = `${area}:${READ}`;
@@ -130,8 +84,7 @@ export function PermissionPicker({
     } else {
       next.delete(`${area}:${action}`);
     }
-    // Alphabetical, as the API sends them: another order would count as a change.
-    onChange([...next].sort());
+    change(next);
   };
 
   return (
@@ -143,41 +96,92 @@ export function PermissionPicker({
         aria-label={t("access.title")}
         className="m-0 flex min-w-0 flex-col border-0 p-0"
       >
-        {(canRead ? areasOf(catalog) : heldAreas(catalog)).map(
-          ([area, actions]) => (
-            <div
-              key={area}
-              className="grid grid-cols-[minmax(0,1fr)_--spacing(24)_--spacing(30)] items-start gap-x-4 border-border-subtle border-t py-2.5 first:border-t-0 first:pt-0"
-            >
-              <div className="min-w-0">
-                <div className="font-label">
-                  {isArea(area) ? t(`access.areas.${area}.name`) : area}
-                </div>
-                {isArea(area) ? (
-                  <div className="text-meta text-text-3">
-                    {t(`access.areas.${area}.description`)}
-                  </div>
-                ) : null}
+        {(canRead
+          ? areasOf(offeredRights(catalog, held))
+          : heldAreas(catalog)
+        ).map(([area, actions]) => (
+          <fieldset
+            key={area}
+            // Its boxes read "View" and "Change" as every other area's do.
+            aria-label={areaName(area, t)}
+            className="grid grid-cols-[minmax(0,1fr)_--spacing(21)_--spacing(37)] items-start gap-x-4 border-border-subtle border-t py-2.5 first:border-t-0 first:pt-0"
+          >
+            <div className="min-w-0">
+              <div className="font-label">{areaName(area, t)}</div>
+              <div className="text-meta text-text-3">
+                {areaDescription(area, t)}
               </div>
-              <div className="col-span-2 grid grid-cols-subgrid gap-y-1.5">
-                {actions.map((action) => (
-                  <Checkbox
-                    key={action}
-                    className={cn("pt-0.5", COLUMN[action])}
-                    label={
-                      isAction(action) ? t(`access.actions.${action}`) : action
-                    }
-                    checked={held.has(`${area}:${action}`)}
-                    disabled={disabled}
-                    onCheckedChange={(on) => toggle(area, action, on === true)}
-                  />
-                ))}
-              </div>
+              {forPeople ? (
+                <MissingRight
+                  area={area}
+                  held={held}
+                  onAdd={
+                    disabled ? undefined : (right) => change([...held, right])
+                  }
+                />
+              ) : null}
             </div>
-          ),
-        )}
+            <div className="col-span-2 grid grid-cols-subgrid gap-y-1.5">
+              {actions.map((action) => (
+                <Checkbox
+                  key={action}
+                  className={cn("pt-0.5", COLUMN[action])}
+                  label={actionName(action, t)}
+                  checked={held.has(`${area}:${action}`)}
+                  disabled={disabled}
+                  onCheckedChange={(on) => toggle(area, action, on === true)}
+                />
+              ))}
+            </div>
+          </fieldset>
+        ))}
       </fieldset>
     </Loading>
+  );
+}
+
+/** Says that an area is of no use without a permission of another one, which one press adds. */
+function MissingRight({
+  area,
+  held,
+  onAdd,
+}: {
+  area: string;
+  held: ReadonlySet<string>;
+  onAdd: ((permission: string) => void) | undefined;
+}) {
+  const { t } = useTranslation("web");
+  const missing = missingBeside(area, held);
+  if (missing === undefined) return null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 text-small">
+      <span className="flex items-center gap-1.5 text-warning">
+        <TriangleAlert aria-hidden="true" size={14} className="shrink-0" />
+        {t(missing.partly ? "access.needsPartly" : "access.needs", {
+          rights: missing.oneOf.map((right) => rightName(right, t)),
+        })}
+      </span>
+      {onAdd === undefined
+        ? null
+        : missing.oneOf.map((right) => (
+            <Button
+              key={right}
+              kind="ghost"
+              size="sm"
+              icon={Plus}
+              onClick={({ currentTarget }) => {
+                // The button goes with what was missing, so the focus goes to the right that needed it.
+                currentTarget
+                  .closest("fieldset")
+                  ?.querySelector<HTMLElement>("[aria-checked=true]")
+                  ?.focus();
+                onAdd(right);
+              }}
+            >
+              {t("access.add", { right: rightName(right, t) })}
+            </Button>
+          ))}
+    </div>
   );
 }
 

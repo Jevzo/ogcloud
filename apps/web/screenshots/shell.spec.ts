@@ -373,9 +373,7 @@ for (const theme of THEMES) {
 
   test(`administration flows, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
-    await open(page, "/account", theme);
-    await page.getByRole("tab", { name: "Security" }).click();
-    await page.waitForTimeout(400);
+    await open(page, "/account?section=security", theme);
     await page.screenshot({ path: `${OUT}account-security-${theme}.png` });
     await page.getByRole("button", { name: "Remove" }).first().click();
     await page.getByRole("dialog").waitFor();
@@ -417,7 +415,7 @@ for (const theme of THEMES) {
   test(`a new user, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/users", theme);
-    await page.getByRole("button", { name: "Add user" }).click();
+    await page.getByRole("button", { name: "Create user" }).click();
     await page.getByRole("button", { name: "Generate" }).click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}users-create-${theme}.png` });

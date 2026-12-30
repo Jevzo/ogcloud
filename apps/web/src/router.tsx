@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { CALLBACK_PATH, SETUP_PATH } from "./auth.ts";
 import { filtersIn } from "./list-filters.ts";
-import { AccountPage } from "./pages/account/account-page.tsx";
+import { AccountPage, accountSearch } from "./pages/account/account-page.tsx";
 import {
   ActivityPage,
   activitySearch,
@@ -51,7 +51,7 @@ import { SERVER_FILTERS, ServersPage } from "./pages/servers/servers-page.tsx";
 import { SetupPage, WELCOME_PATH } from "./pages/setup/setup-page.tsx";
 import { WelcomePage } from "./pages/setup/welcome-page.tsx";
 import { UserPage } from "./pages/users/user-page.tsx";
-import { UsersPage } from "./pages/users/users-page.tsx";
+import { USER_FILTERS, UsersPage } from "./pages/users/users-page.tsx";
 import { AppShell } from "./shell/app-shell.tsx";
 import { Broken, NotFound } from "./shell/no-page.tsx";
 
@@ -208,6 +208,7 @@ const rule = createRoute({
 const users = createRoute({
   getParentRoute: () => app,
   path: "/users",
+  validateSearch: (search) => filtersIn(USER_FILTERS, search),
   component: UsersPage,
 });
 const user = createRoute({
@@ -243,6 +244,7 @@ const privacy = createRoute({
 const account = createRoute({
   getParentRoute: () => app,
   path: "/account",
+  validateSearch: accountSearch,
   component: AccountPage,
 });
 // Every other address, so whoever is signed in keeps the sidebar.

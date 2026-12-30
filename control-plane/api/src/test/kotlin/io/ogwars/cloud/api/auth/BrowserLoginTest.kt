@@ -118,13 +118,28 @@ class BrowserLoginTest(
             page.navigate(authorizeUrl())
             signIn(page, owner.username, TestUsers.PASSWORD)
 
-            page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Authenticator app")).click()
-            val secret =
-                Base32.decode(
-                    page.locator("span.font-mono").first().textContent() ?: error("The setup shows no secret"),
-                )
-            page.getByLabel("Code from the app").fill(totp.code(secret, totp.step(Instant.now())))
-            page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Confirm")).click()
+            enrollAuthenticator(page)
+
+            redeem(callbackCode(page))
+        }
+    }
+
+    @Test
+    fun `whoever cannot pass the second step goes back and signs in with another account`() {
+        val locked = testUsers.create(BuiltInRole.OWNER.id)
+        val other = testUsers.create()
+        inContext { context ->
+            val page = pageIn(context)
+            page.navigate(authorizeUrl())
+            signIn(page, locked.username, TestUsers.PASSWORD)
+            enrollAuthenticator(page)
+            callbackCode(page)
+
+            context.clearCookies()
+            page.navigate(authorizeUrl())
+            signIn(page, locked.username, TestUsers.PASSWORD)
+            page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Use another account")).click()
+            signIn(page, other.username, TestUsers.PASSWORD)
 
             redeem(callbackCode(page))
         }
@@ -165,7 +180,7 @@ class BrowserLoginTest(
 
             page.getByLabel("Passkey name").fill("Desk key")
             page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Register passkey")).click()
-            page.waitForURL("**$ACCOUNT_PATH")
+            page.waitForURL("$origin$ACCOUNT_PATH?section=security")
         }
         passkeys.list(user.id).map { it.label } shouldBe listOf("Desk key")
     }
@@ -278,6 +293,17 @@ class BrowserLoginTest(
         page.getByLabel("Password").fill(password)
         page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Sign in").setExact(true)).click()
         page.waitForLoadState()
+    }
+
+    /** Sets up an authenticator app on the enrolment step, which signs in at once. */
+    private fun enrollAuthenticator(page: Page) {
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Authenticator app")).click()
+        val secret =
+            Base32.decode(
+                page.locator("span.font-mono").first().textContent() ?: error("The setup shows no secret"),
+            )
+        page.getByLabel("Code from the app").fill(totp.code(secret, totp.step(Instant.now())))
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Confirm")).click()
     }
 
     /** The code of the next app callback, once the browser rests on it: a page still loading would cut off the next step. */

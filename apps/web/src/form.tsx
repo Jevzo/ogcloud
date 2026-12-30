@@ -450,6 +450,15 @@ export function countChanges(before: unknown, after: unknown): number {
   return Object.is(before, after) ? 0 : 1;
 }
 
+/** What the contract finds wrong with one value outside a form, in the catalog's words, or none. */
+export function problemIn(
+  schema: z.ZodType,
+  value: unknown,
+): string | undefined {
+  const { error } = schema.safeParse(value);
+  return error?.issues[0]?.message;
+}
+
 /** Puts zod's messages for the contract's schemas into the catalog's words (D-0050); called once at start. */
 export function localizeValidation(t: TFunction<"web">): void {
   z.config({
@@ -464,9 +473,15 @@ export function localizeValidation(t: TFunction<"web">): void {
               ? t("forms.whole")
               : t("forms.required");
         case "too_small":
-          return t("forms.atLeast", { limit: String(issue.minimum) });
+          return t(
+            issue.origin === "string" ? "forms.longer" : "forms.atLeast",
+            { limit: String(issue.minimum) },
+          );
         case "too_big":
-          return t("forms.atMost", { limit: String(issue.maximum) });
+          return t(
+            issue.origin === "string" ? "forms.shorter" : "forms.atMost",
+            { limit: String(issue.maximum) },
+          );
         default:
           return t("forms.invalid");
       }

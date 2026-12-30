@@ -165,6 +165,7 @@ export function PermissionGroupsPage() {
           hint: t("permissions.form.idHint"),
           placeholder: "vip",
           schema: PermissionGroupCreateBody.shape.id,
+          taken: (groups.data?.data ?? []).map(({ id }) => id),
         }}
         create={(id, name) =>
           create.mutateAsync({ data: { id, settings: blankGroup(name) } })

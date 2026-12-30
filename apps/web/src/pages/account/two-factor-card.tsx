@@ -101,7 +101,13 @@ function AuthenticatorRow() {
       }
     >
       {me.totpEnabled ? (
-        <Button size="sm" onClick={() => setDialog("remove")}>
+        <Button
+          size="sm"
+          kind="ghost"
+          icon={Trash2}
+          iconOnly
+          onClick={() => setDialog("remove")}
+        >
           {t("account.totp.remove")}
         </Button>
       ) : (
@@ -323,6 +329,7 @@ function RenamePasskeyDialog({
   const [label, setLabel] = useState("");
   useOnOpen(open, () => setLabel(passkey?.label ?? ""));
   const rename = useSend(useMeRenamePasskey().mutateAsync, {
+    done: t("account.passkeys.renamed", { name: label.trim() }),
     onDone: useRereadPasskeys(),
   });
   return (

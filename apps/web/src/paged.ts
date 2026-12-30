@@ -83,13 +83,14 @@ interface FullQuery<T> {
 /** A list the API answers in one piece; with `items` where the page sorts, narrows or joins it itself. */
 export function inFull<T>(query: FullQuery<T>): Loaded<T>;
 export function inFull<T>(
-  query: FullQuery<unknown>,
+  query: Omit<FullQuery<unknown>, "data">,
   items: readonly T[],
 ): Loaded<T>;
 export function inFull(
-  { data, isPending, error, refetch }: FullQuery<unknown>,
-  items: readonly unknown[] = data?.data ?? [],
+  query: Omit<FullQuery<unknown>, "data"> & Partial<FullQuery<unknown>>,
+  items: readonly unknown[] = query.data?.data ?? [],
 ): Loaded<unknown> {
+  const { isPending, error, refetch } = query;
   return {
     items,
     pending: isPending,

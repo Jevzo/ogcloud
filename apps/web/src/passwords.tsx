@@ -32,9 +32,8 @@ export function passwordProblem(
   password: string,
   t: TFunction<"web">,
 ): string | undefined {
-  if (password === "") return t("forms.required");
   if ([...password].length < MIN_CHARACTERS) {
-    return t("users.password.tooShort");
+    return t("users.password.hint");
   }
   const bytes = new TextEncoder().encode(password).length;
   return bytes > MAX_BYTES ? t("users.password.tooLong") : undefined;

@@ -2,6 +2,7 @@ import {
   ActionBar,
   Button,
   focusFirstInvalid,
+  inlineItems,
   type MenuGroup,
   MoreMenu,
   Note,
@@ -291,10 +292,8 @@ interface RecordEditorProps<T> extends EditorFormProps {
   /** The record's state beside its name, as in its list's drawer. */
   badges?: ReactNode;
   record: T;
-  /** What else can be done with it, as buttons after the ⋯ menu; the caller asks whether the user may. */
-  actions?: ReactNode;
-  /** The less frequent of it, in the ⋯ menu. */
-  menu?: readonly MenuGroup[];
+  /** What else can be done with it, as in its list: `inline` entries are buttons here, the others in the ⋯ menu. */
+  actions?: readonly MenuGroup[];
   /** Its deletion, last in the menu; none for a record that has to stay. */
   remove?: Deletion<T> | undefined;
   /** What stands between its header and its form, such as a note. */
@@ -306,8 +305,7 @@ export function RecordEditor<T>({
   title,
   badges,
   record,
-  actions,
-  menu = [],
+  actions = [],
   remove,
   notes,
   ...form
@@ -321,13 +319,19 @@ export function RecordEditor<T>({
           <>
             <MoreMenu
               groups={[
-                ...menu,
+                ...actions.map((group) =>
+                  group.filter(({ inline }) => inline !== true),
+                ),
                 ...(form.canWrite && remove !== undefined
                   ? [[remove.itemFor(record)]]
                   : []),
               ]}
             />
-            {actions}
+            {inlineItems(actions).map(({ label, icon, onSelect }) => (
+              <Button key={label} icon={icon} onClick={onSelect}>
+                {label}
+              </Button>
+            ))}
           </>
         }
       />

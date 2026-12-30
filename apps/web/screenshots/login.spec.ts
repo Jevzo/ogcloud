@@ -12,6 +12,7 @@ const PAGES = [
   ["credentials-limited", "?step=credentials&error=limited"],
   ["credentials-expired", "?step=credentials&error=expired"],
   ["totp", "?step=totp"],
+  ["totp-error", "?step=totp&error"],
   ["passkey", "?step=passkey"],
   ["enrolment", "?step=enrolment"],
   ["add-passkey", "passkeys/new?step=done"],

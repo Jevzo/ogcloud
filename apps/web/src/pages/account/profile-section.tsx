@@ -5,32 +5,52 @@ import {
   Card,
   ConfirmDialog,
   CopyField,
+  linkLook,
   Segmented,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Check, KeyRound, Unlink } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Initials, PlayerHead } from "../../avatar.tsx";
 import { DetailRow, Details } from "../../details.tsx";
 import { useSend } from "../../errors.ts";
-import { isOwner, useMe } from "../../permissions.ts";
+import { PlayerLink } from "../../links.tsx";
+import { isOwner, useCan, useMe } from "../../permissions.ts";
 import { type ThemeChoice, usePreferences } from "../../preferences.ts";
+import {
+  actionName,
+  areaDescription,
+  areaName,
+  heldAreas,
+} from "../../rights.ts";
 import { useSession } from "../../session-context.ts";
 import { LinkFlow } from "../../shell/link-required.tsx";
-import { heldAreas, isAction, isArea } from "../roles/permission-picker.tsx";
-import { useRoleNames } from "../users/role-names.ts";
 
 // The head is the Minecraft card's picture, as large as the name beside it is tall with its caption.
 const HEAD_SIZE = 56;
 
-/** Who the user is; names, emails and roles are changed by an administrator (D-0094). */
+/** Who the user is; whoever manages users changes names and emails, and an owner the roles (D-0094). */
 export function ProfileCard() {
   const { t } = useTranslation("web");
   const me = useMe();
-  const roles = useRoleNames();
+  const manages = useCan("users:write");
   return (
-    <Card title={t("account.profile.title")}>
+    <Card
+      title={t("account.profile.title")}
+      actions={
+        manages ? (
+          <Link
+            to="/users/$userId"
+            params={{ userId: me.id }}
+            className={linkLook}
+          >
+            {t("account.profile.edit")}
+          </Link>
+        ) : undefined
+      }
+    >
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-4">
           <Initials name={me.username} className="size-14 text-heading" />
@@ -39,13 +59,17 @@ export function ProfileCard() {
             <span className="truncate text-text-2">{me.email}</span>
           </div>
           <Badge tone="neutral" icon={KeyRound}>
-            {roles.nameOf(me.roleId)}
+            {me.roleName}
           </Badge>
         </div>
         <CopyField value={me.id} label={t("account.profile.userId")} />
         {isOwner(me) ? null : (
           <p className="text-small text-text-3">
-            {t("account.profile.byAdmin")}
+            {t(
+              manages
+                ? "account.profile.roleByOwner"
+                : "account.profile.byOthers",
+            )}
           </p>
         )}
       </div>
@@ -67,19 +91,15 @@ export function AccessCard() {
             className="flex items-center gap-4 border-border-subtle border-t py-2.5 first:border-t-0 first:pt-0 last:pb-0"
           >
             <div className="min-w-0 flex-1">
-              <div className="font-label">
-                {isArea(area) ? t(`access.areas.${area}.name`) : area}
+              <div className="font-label">{areaName(area, t)}</div>
+              <div className="text-meta text-text-3">
+                {areaDescription(area, t)}
               </div>
-              {isArea(area) ? (
-                <div className="text-meta text-text-3">
-                  {t(`access.areas.${area}.description`)}
-                </div>
-              ) : null}
             </div>
             <div className="flex max-w-1/2 shrink-0 flex-wrap justify-end gap-1.5">
               {actions.map((action) => (
                 <Badge key={action} tone="neutral" icon={Check}>
-                  {isAction(action) ? t(`access.actions.${action}`) : action}
+                  {actionName(action, t)}
                 </Badge>
               ))}
             </div>
@@ -109,17 +129,16 @@ export function MinecraftCard() {
   return (
     <Card title={t("account.minecraft.title")}>
       {me.linkedPlayerUuid == null ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-text-2">{t("account.minecraft.unlinked")}</p>
-          <LinkFlow />
-        </div>
+        <LinkFlow intro={t("account.minecraft.unlinked")} />
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-4">
             <PlayerHead uuid={me.linkedPlayerUuid} size={HEAD_SIZE} />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate font-mono text-heading">
-                {me.linkedPlayerName}
+                <PlayerLink uuid={me.linkedPlayerUuid}>
+                  {me.linkedPlayerName}
+                </PlayerLink>
               </span>
               <span className="text-meta text-text-3">
                 {t("account.minecraft.linked")}
@@ -141,7 +160,6 @@ export function MinecraftCard() {
         title={t("account.minecraft.unlinkTitle")}
         description={t("account.minecraft.unlinkDescription")}
         confirmLabel={t("account.minecraft.unlink")}
-        danger
         onConfirm={() => send(undefined)}
       />
     </Card>

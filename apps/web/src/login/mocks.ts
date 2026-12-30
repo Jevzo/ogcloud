@@ -20,5 +20,9 @@ export function mockLoginSource(query: URLSearchParams): LoginSource {
       token: "mocks",
     },
   };
-  return { state: async () => state, totpSetup: async () => SETUP };
+  return {
+    state: async () => state,
+    totpSetup: async () => SETUP,
+    leave: async () => undefined,
+  };
 }
