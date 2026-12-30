@@ -34,6 +34,7 @@ export { CopyField } from "./components/copy-field.tsx";
 export {
   columnsFor,
   DataTable,
+  type MoreRows,
   type TableFailure,
 } from "./components/data-table.tsx";
 export { DateTimePicker, PERMANENT } from "./components/date-time-picker.tsx";

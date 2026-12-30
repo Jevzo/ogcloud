@@ -9,7 +9,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn, groupColumn } from "../../columns.tsx";
 import { Unknown } from "../../details.tsx";
-import { loadFailure } from "../../errors.ts";
+import { loadFailure, moreRows } from "../../errors.ts";
 import { useListFilters } from "../../list-filters.ts";
 import { ListCard } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
@@ -79,7 +79,7 @@ export function ScalingTab() {
   return (
     <div className="flex min-h-0 flex-col gap-6">
       <GroupFilterBar groupIds={groupIds} list={list} />
-      <ListCard paged={scaling}>
+      <ListCard>
         <DataTable
           label={t("activity.tabs.scaling")}
           data={scaling.items}
@@ -88,7 +88,7 @@ export function ScalingTab() {
           getRowId={(entry) => entry.id}
           placeholder={placeholderScaling}
           loading={scaling.pending}
-          partial={scaling.hasMore}
+          more={moreRows(scaling, t)}
           fills
           empty={
             <EmptyState

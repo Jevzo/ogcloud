@@ -1,7 +1,7 @@
 import type { Press } from "@ogcloud/ui";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
-/** The API's largest page (D-0101); lists load more as the reader asks. */
+/** The API's largest page (D-0101); lists read the next one as the reader scrolls towards it. */
 export const PAGE_SIZE = 200;
 
 interface Page<T> {
@@ -16,7 +16,7 @@ interface PagedOptions<T> {
 }
 
 /**
- * A cursor-paged list, its pages joined; `loadMore` fetches the next page while there is one. Reading again takes every
+ * A cursor-paged list, its pages joined; `more` fetches the next page while there is one. Reading again takes every
  * loaded page, so neither the timer nor coming back to the tab does it for a list read further than its first; only an
  * event or a change that concerns the list does.
  */
@@ -58,11 +58,15 @@ export function usePaged<T>(
     items: query.data?.pages.flatMap((page) => page.items) ?? [],
     pending: query.isPending,
     error: query.error,
-    hasMore: query.hasNextPage,
-    loadingMore: query.isFetchingNextPage,
-    moreError: query.isFetchNextPageError ? query.error : null,
-    loadMore: () => void query.fetchNextPage(),
     refetch: () => query.refetch(),
+    more: query.hasNextPage
+      ? {
+          load: () => query.fetchNextPage(),
+          // Whatever is read: a next page asked for meanwhile would break it off.
+          loading: query.isFetching,
+          error: query.isFetchNextPageError ? query.error : null,
+        }
+      : undefined,
   };
 }
 
@@ -72,11 +76,8 @@ export interface Loaded<T> {
   pending: boolean;
   error: unknown;
   refetch: Press;
-  hasMore: boolean;
-  loadingMore: boolean;
-  /** Why the next page did not come, or null. */
-  moreError: unknown;
-  loadMore: () => void;
+  /** Its next page, while there is one, and why that did not come, or null. */
+  more: { load: Press; loading: boolean; error: unknown } | undefined;
 }
 
 interface FullQuery<T> {
@@ -102,9 +103,6 @@ export function inFull(
     pending: isPending,
     error,
     refetch,
-    hasMore: false,
-    loadingMore: false,
-    moreError: null,
-    loadMore: () => undefined,
+    more: undefined,
   };
 }

@@ -17,13 +17,20 @@ import {
   RotateCw,
   TriangleAlert,
 } from "lucide-react";
-import { type ReactNode, useMemo, useRef } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
 import type { Press } from "../lib/pending.ts";
+import { useSteadyColumns } from "../lib/steady-columns.ts";
 import { Button } from "./button.tsx";
 import { EmptyState } from "./layout.tsx";
-import { Loading, useLoading, Value } from "./loading.tsx";
+import { Loading, LoadingRow, useLoading, Value } from "./loading.tsx";
 import { inlineItems, type MenuGroup, MoreMenu } from "./menu.tsx";
 
 /** What a column may say about itself to the table. */
@@ -57,6 +64,9 @@ const VIRTUALIZE_FROM = 100;
 const ESTIMATED_ROW_PX = sizes.rowHeight;
 const OVERSCAN_ROWS = 8;
 const LOADING_ROWS = 5;
+// What stands at the end of a list that goes on, and how long before that end its next rows are asked for.
+const COMING_ROWS = 3;
+const AHEAD_PX = 20 * ESTIMATED_ROW_PX;
 // Actions stay in view while a wide table scrolls sideways beneath them.
 const ACTIONS_CELL = "sticky right-0 border-border-subtle border-b px-2";
 // Shown on hover and focus only, so they lie over the row's end instead of keeping room that its columns need.
@@ -77,6 +87,15 @@ export interface TableFailure {
   retry?: Press;
 }
 
+/** The rest of a long list, which comes by itself as one scrolls towards the end of what is there. */
+export interface MoreRows {
+  load: Press;
+  /** The list is being read right now, so nothing is asked for on top. */
+  loading: boolean;
+  /** Why the next rows did not come; they are asked for again only by hand then. */
+  failure?: string | undefined;
+}
+
 interface DataTableProps<T extends RowData> {
   label: string;
   data: readonly T[];
@@ -88,11 +107,14 @@ interface DataTableProps<T extends RowData> {
   /** A row as the contract shapes it, drawn as skeleton rows while the real ones load (D-0228). */
   placeholder: T;
   empty: ReactNode;
-  /** More rows exist than are loaded: sorting these alone would mislead, so it is off. */
-  partial?: boolean;
+  /** Given while more rows exist than are loaded: sorting these alone would mislead, so it is off meanwhile. */
+  more?: MoreRows | undefined;
   /** Set while the rows failed to load; with rows already shown, they stay. */
   failure?: TableFailure | undefined;
-  /** A long list that scrolls within its page: it shrinks to what the flex column around it has left. */
+  /**
+   * Every table scrolls in a box of its own, so none makes its page longer: with this one, as tall as what the flex
+   * column around it has left, else ten rows.
+   */
   fills?: boolean;
   /** Opens a row's drawer: a click on the row, or its details button for the keyboard (D-0231). */
   onRowOpen?: ((row: T) => void) | undefined;
@@ -110,7 +132,7 @@ export function DataTable<T extends RowData>({
   loading: loadingRows = false,
   placeholder,
   empty,
-  partial = false,
+  more,
   failure,
   fills = false,
   onRowOpen,
@@ -122,16 +144,28 @@ export function DataTable<T extends RowData>({
     () => Array.from({ length: LOADING_ROWS }, () => placeholder),
     [placeholder],
   );
+  const goesOn = more !== undefined && more.failure === undefined;
+  const drawn = useMemo(
+    () =>
+      loadingRows
+        ? placeholders
+        : goesOn
+          ? [...data, ...placeholders.slice(0, COMING_ROWS)]
+          : data,
+    [data, goesOn, loadingRows, placeholders],
+  );
+  const isComing = (index: number) => !loadingRows && index >= data.length;
   const table = useTable({
     features: tableFeatureSet,
     columns,
-    data: (loadingRows ? placeholders : data) as T[],
-    getRowId: (row, index) => (loading ? `loading-${index}` : getRowId(row)),
-    enableSorting: !partial,
+    data: drawn as T[],
+    getRowId: (row, index) =>
+      loading || isComing(index) ? `loading-${index}` : getRowId(row),
+    enableSorting: more === undefined,
   });
   const scroller = useRef<HTMLDivElement>(null);
   const rows = table.getRowModel().rows;
-  const virtual = rows.length >= VIRTUALIZE_FROM && fills;
+  const virtual = rows.length >= VIRTUALIZE_FROM;
   const virtualizer = useVirtualizer({
     count: virtual ? rows.length : 0,
     getScrollElement: () => scroller.current,
@@ -147,6 +181,22 @@ export function DataTable<T extends RowData>({
   const paddingBottom = virtual
     ? virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0)
     : 0;
+  useSteadyColumns(scroller, virtual);
+  const end = useRef<HTMLDivElement>(null);
+  const load = useEffectEvent(() => void more?.load());
+  const wantsMore = goesOn && !more.loading && !loading;
+  // Watched anew after each read, so a list whose next rows do not fill the box yet goes on by itself.
+  useEffect(() => {
+    if (!wantsMore || end.current === null) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) load();
+      },
+      { root: scroller.current, rootMargin: `0px 0px ${AHEAD_PX}px 0px` },
+    );
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [wantsMore]);
   const hasActions = actions !== undefined || onRowOpen !== undefined;
   const columnCount = table.getAllLeafColumns().length + (hasActions ? 1 : 0);
 
@@ -157,11 +207,13 @@ export function DataTable<T extends RowData>({
         // Positioned, or what a cell hides for screen readers would lengthen the page instead of this box.
         className={cn(
           "@container/rows relative overflow-auto",
-          fills && "min-h-0",
+          fills ? "min-h-0" : "max-h-rows",
         )}
       >
         <table
           aria-label={label}
+          // How many there are in all is not known before the last ones came.
+          aria-rowcount={more === undefined ? undefined : -1}
           className="w-full border-collapse text-table tabular-nums"
         >
           <thead className="sticky top-0 z-10">
@@ -254,14 +306,16 @@ export function DataTable<T extends RowData>({
               <>
                 {paddingTop > 0 ? <tr style={{ height: paddingTop }} /> : null}
                 {visible.map((row) => {
+                  const coming = isComing(row.index);
                   const rowActions = actions?.(row.original) ?? [];
                   const open =
-                    onRowOpen === undefined || loading
+                    onRowOpen === undefined || loading || coming
                       ? undefined
                       : () => onRowOpen(row.original);
                   return (
-                    <tr
+                    <LoadingRow
                       key={row.id}
+                      when={coming}
                       data-index={virtual ? row.index : undefined}
                       ref={virtual ? virtualizer.measureElement : undefined}
                       onClick={
@@ -302,7 +356,7 @@ export function DataTable<T extends RowData>({
                               text !== undefined && TEXT_CELL[text],
                             )}
                           >
-                            {loading ? (
+                            {loading || coming ? (
                               <Value className="align-middle">{content}</Value>
                             ) : text === undefined ? (
                               content
@@ -358,16 +412,37 @@ export function DataTable<T extends RowData>({
                           </span>
                         </td>
                       ) : null}
-                    </tr>
+                    </LoadingRow>
                   );
                 })}
                 {paddingBottom > 0 ? (
                   <tr style={{ height: paddingBottom }} />
                 ) : null}
+                {more?.failure === undefined ? null : (
+                  <tr>
+                    <td colSpan={columnCount} className="p-3">
+                      {/* In the middle of what one sees, however wide the table is. */}
+                      <div className="sticky left-0 flex w-[100cqw] max-w-full flex-wrap items-center justify-center gap-3">
+                        <p role="alert" className="text-small text-danger">
+                          {more.failure}
+                        </p>
+                        <Button
+                          size="sm"
+                          icon={RotateCw}
+                          loading={more.loading}
+                          onClick={more.load}
+                        >
+                          {t("table.retry")}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                )}
               </>
             )}
           </tbody>
         </table>
+        <div ref={end} />
       </div>
     </Loading>
   );

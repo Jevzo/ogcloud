@@ -1,6 +1,5 @@
 import { Card, cn, Input } from "@ogcloud/ui";
 import type { ReactNode } from "react";
-import { LoadMore, type Paged } from "./load-more.tsx";
 
 /** A page that is one long list: it ends with the window, so the table in its [ListCard] scrolls and the page does not. */
 export function ListPage({
@@ -40,19 +39,11 @@ export function SearchFilter({
   );
 }
 
-/** The card around a [ListPage]'s table (`fills`) and what follows it; as tall as its rows, up to what the page has left. */
-export function ListCard({
-  paged,
-  children,
-}: {
-  /** A list that comes in pages, whose next one the card offers. */
-  paged?: Paged;
-  children: ReactNode;
-}) {
+/** The card around a [ListPage]'s table (`fills`); as tall as its rows, up to what the page has left. */
+export function ListCard({ children }: { children: ReactNode }) {
   return (
     <Card flush className="flex min-h-0 flex-col">
       {children}
-      {paged === undefined ? null : <LoadMore paged={paged} />}
     </Card>
   );
 }

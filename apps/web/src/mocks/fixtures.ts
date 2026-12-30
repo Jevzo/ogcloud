@@ -579,12 +579,29 @@ export function groupById(id: string): GroupView {
   return found;
 }
 
-export const deletedGroups: DeletedGroupView[] = [
-  {
-    group: { ...groupById("lobby"), id: "halloween" },
-    deletedAt: minutesAgo(190),
-  },
+/** What was deleted lately: its name, the group it was made like, and how many minutes ago. */
+const DELETED: readonly (readonly [string, string, number])[] = [
+  ["halloween", "lobby", 190],
+  ["murdermystery", "skywars", 560],
+  ["summer-build", "build", 1_130],
+  ["bedwars-ranked", "bedwars", 1_710],
+  ["proxy-test", "proxy", 2_260],
+  ["skyblock-beta", "smp", 3_020],
+  ["tntrun", "skywars", 3_890],
+  ["modded-old", "modded", 4_740],
+  ["tournament", "bedwars", 5_610],
+  ["hungergames", "skywars", 6_480],
+  ["creative", "build", 7_350],
+  ["lobby-winter", "lobby", 8_220],
+  ["uhc", "skywars", 9_480],
 ];
+
+export const deletedGroups: DeletedGroupView[] = DELETED.map(
+  ([id, like, ago]) => ({
+    group: { ...groupById(like), id },
+    deletedAt: minutesAgo(ago),
+  }),
+);
 
 const NAMES = [
   "mira",

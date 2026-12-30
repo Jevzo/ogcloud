@@ -3,6 +3,7 @@ import type {
   CaseDetailsView,
   CaseView,
   ChatRuleView,
+  DeletedGroupView,
   GroupOverview,
   GroupView,
   JobView,
@@ -99,6 +100,11 @@ export const placeholderGroup: GroupView = {
   settings: { ...newGroupSettings("DYNAMIC", []), profileId: PROFILE },
   runtime: RUNTIME,
   version: 0,
+};
+
+export const placeholderDeletedGroup: DeletedGroupView = {
+  group: placeholderGroup,
+  deletedAt: AT,
 };
 
 export const placeholderPlayer: PlayerView = {

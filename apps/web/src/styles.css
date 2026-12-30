@@ -8,3 +8,8 @@
 @utility max-h-page {
   max-height: max(32rem, calc(100dvh - var(--spacing-header) - 13 * var(--spacing)));
 }
+
+/* A table below a page's own list: three rows and a half on the smallest window, and up to ten where there is room. */
+@utility max-h-second-list {
+  max-height: clamp(4.5 * var(--og-row-height), 50dvh - 15rem, 11.5 * var(--og-row-height));
+}

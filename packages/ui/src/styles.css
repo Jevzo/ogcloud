@@ -232,6 +232,11 @@
   background-image: linear-gradient(to bottom, var(--og-accent-top), var(--og-accent));
 }
 
+/* A table among other cards: its head and ten rows, and half of the next one to show that it goes on. */
+@utility max-h-rows {
+  max-height: calc(11.5 * var(--og-row-height));
+}
+
 /* A clickable card rises one step under the pointer; the stronger shadow fades in on a layer of its own. */
 @utility lift {
   position: relative;

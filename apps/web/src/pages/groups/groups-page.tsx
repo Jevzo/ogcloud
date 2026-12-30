@@ -3,14 +3,9 @@ import type {
   GroupView,
   GroupViewType,
 } from "@ogcloud/api-client";
-import {
-  useGroupDeleted,
-  useGroupList,
-  useOverviewGet,
-} from "@ogcloud/api-client/react";
+import { useGroupList, useOverviewGet } from "@ogcloud/api-client/react";
 import {
   Button,
-  Card,
   columnsFor,
   FilterBar,
   PageHeader,
@@ -18,10 +13,9 @@ import {
   Select,
 } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { Layers, Plus, Undo2 } from "lucide-react";
+import { Layers, Plus } from "lucide-react";
 import { useMemo } from "react";
-import { Trans, useTranslation } from "react-i18next";
-import { Ago } from "../../ago.tsx";
+import { useTranslation } from "react-i18next";
 import { DetailRow, Mono, Unknown } from "../../details.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListPage, SearchFilter } from "../../list-page.tsx";
@@ -33,6 +27,7 @@ import {
   placeholderGroupOverview,
 } from "../../placeholders.ts";
 import { RecordList } from "../../record-list.tsx";
+import { DeletedGroups } from "./deleted-groups.tsx";
 import { useGroupActions } from "./group-actions.tsx";
 import {
   DefaultGroupBadge,
@@ -77,7 +72,6 @@ export function GroupsPage() {
   const groups = useGroupList();
   const canSeeLoad = useCan("overview:read");
   const overview = useOverviewGet({ query: { enabled: canSeeLoad } });
-  const deleted = useGroupDeleted();
   const actions = useGroupActions();
   const { filters, set, clear } = useListFilters(GROUP_FILTERS);
   const { type } = filters;
@@ -162,7 +156,6 @@ export function GroupsPage() {
     [t, canSeeLoad],
   );
 
-  const removed = deleted.data?.data ?? [];
   const createButton = actions.canWrite ? (
     <Button
       kind="primary"
@@ -173,7 +166,7 @@ export function GroupsPage() {
     </Button>
   ) : undefined;
   return (
-    <ListPage fills={removed.length === 0}>
+    <ListPage>
       <PageHeader title={t("nav.groups")} actions={createButton} />
       <FilterBar onClear={active ? clear : undefined}>
         {canSeeLoad ? (
@@ -266,42 +259,7 @@ export function GroupsPage() {
           ),
         })}
       />
-      {removed.length === 0 ? null : (
-        <Card title={t("groups.deleted.title")}>
-          <p className="mb-2 text-small text-text-3">
-            {t("groups.deleted.description")}
-          </p>
-          <ul className="flex flex-col">
-            {removed.map(({ group, deletedAt }) => (
-              <li
-                key={group.id}
-                className="flex h-row items-center gap-3 border-border-subtle border-t first:border-t-0"
-              >
-                <span className="font-label">{group.id}</span>
-                <span className="text-text-2">
-                  {t(`groups.type.${group.type}`)}
-                </span>
-                <span className="flex-1 text-text-3">
-                  <Trans
-                    t={t}
-                    i18nKey="groups.deleted.when"
-                    components={{ ago: <Ago at={deletedAt} className="" /> }}
-                  />
-                </span>
-                {actions.canWrite ? (
-                  <Button
-                    size="sm"
-                    icon={Undo2}
-                    onClick={() => actions.restore(group.id)}
-                  >
-                    {t("groups.actions.restore")}
-                  </Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <DeletedGroups restore={actions.canWrite ? actions.restore : undefined} />
       {actions.dialogs}
     </ListPage>
   );

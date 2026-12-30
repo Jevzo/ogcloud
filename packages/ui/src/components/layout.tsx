@@ -66,7 +66,7 @@ interface CardProps {
   title?: ReactNode;
   /** Small actions or links on the right of the title. */
   actions?: ReactNode;
-  /** Tables reach the card's edges, clipped to its corners; everything else gets the card's padding. */
+  /** It ends with a table that reaches its edges, clipped to its corners; everything else gets the card's padding. */
   flush?: boolean;
   className?: string;
   children: ReactNode;
@@ -86,12 +86,11 @@ export function Card({
       id={id}
       className={cn(
         "min-w-0 rounded-card border border-border-subtle bg-surface shadow-card",
-        // A flush card's title starts as far down as any other card's, so titles side by side line up; without one the
-        // card is its table, and ends with the last row.
+        // A flush card's title starts as far down as any other card's, so titles side by side line up.
         flush
           ? cn(
-              "overflow-hidden",
-              header ? "pt-4 pb-3" : "[&_tbody>tr:last-child>td]:border-b-0",
+              "overflow-hidden [&_tbody>tr:last-child>td]:border-b-0",
+              header && "pt-4",
             )
           : "p-4",
         className,
