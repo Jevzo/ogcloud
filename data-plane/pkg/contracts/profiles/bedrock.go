@@ -27,7 +27,9 @@ const bedrockURLPrefix = "https://download.geysermc.org/v2/projects/"
 
 // BedrockEntry is one of GeyserMC's jars that let Bedrock players in, pinned by its build (D-0284).
 type BedrockEntry struct {
-	ID      string `yaml:"id"`
+	ID string `yaml:"id"`
+	// Line keeps the pin on one version line, such as 2.12, while a newer one does not fit OgCloud.
+	Line    string `yaml:"line,omitempty"`
 	Version string `yaml:"version"`
 	Build   int    `yaml:"build"`
 	URL     string `yaml:"url"`
@@ -58,6 +60,9 @@ func (c Catalog) validateBedrock() []error {
 		if entry.Version == "" || entry.Build <= 0 {
 			problems = append(problems, fmt.Errorf("%s: version and a positive build are required", where))
 		}
+		if !onLine(entry.Version, entry.Line) {
+			problems = append(problems, fmt.Errorf("%s: version %s is not of the line %s", where, entry.Version, entry.Line))
+		}
 		if !strings.HasPrefix(entry.URL, bedrockURLPrefix) {
 			problems = append(problems, fmt.Errorf("%s: url must start with %q", where, bedrockURLPrefix))
 		}
@@ -71,10 +76,15 @@ func (c Catalog) validateBedrock() []error {
 	return problems
 }
 
-// BedrockSource finds a GeyserMC project's newest version and that version's newest build.
+// onLine reports whether a version belongs to a line such as 2.12; without a line every version does.
+func onLine(version, line string) bool {
+	return line == "" || strings.HasPrefix(version, line+".")
+}
+
+// BedrockSource finds a GeyserMC project's newest version, of one line if one is named, and that version's newest build.
 type BedrockSource interface {
 	ServerSource
-	LatestVersion(ctx context.Context) (string, error)
+	LatestVersion(ctx context.Context, line string) (string, error)
 }
 
 // UpdateBedrock moves the bedrock pins to the newest build of the newest version. As UpdatePlugins, only the values
@@ -95,7 +105,7 @@ func UpdateBedrock(ctx context.Context, data []byte, sources map[string]BedrockS
 }
 
 func updateBedrock(ctx context.Context, entry *yaml.Node, lines []string, source BedrockSource) (*Bump, error) {
-	version, err := source.LatestVersion(ctx)
+	version, err := source.LatestVersion(ctx, scalarValue(entry, "line"))
 	if err != nil {
 		return nil, fmt.Errorf("newest version: %w", err)
 	}

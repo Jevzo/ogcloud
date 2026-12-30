@@ -298,13 +298,13 @@ func (b BibliothekBuilds) Latest(ctx context.Context, version string, pinned Ser
 	return newest, nil
 }
 
-// LatestVersion returns the project's newest version without a pre-release suffix.
-func (b BibliothekBuilds) LatestVersion(ctx context.Context) (string, error) {
+// LatestVersion returns the project's newest version without a pre-release suffix, of the line if one is named.
+func (b BibliothekBuilds) LatestVersion(ctx context.Context, line string) (string, error) {
 	var project bibliothekProject
 	if err := b.json(ctx, b.project(), &project); err != nil {
 		return "", err
 	}
-	version := newestVersion(project.Versions)
+	version := newestVersion(slices.DeleteFunc(project.Versions, func(version string) bool { return !onLine(version, line) }))
 	if version == "" {
 		return "", fmt.Errorf("%s has no stable version", b.Project)
 	}
