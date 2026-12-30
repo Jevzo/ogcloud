@@ -18,6 +18,7 @@ import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.RotatedToken
 import io.ogwars.cloud.domain.store.RotatedTokenStore
 import io.ogwars.cloud.domain.store.ScalingCooldownStore
+import io.ogwars.cloud.domain.store.StartFailure
 import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.lettuce.core.ScanArgs
 import io.lettuce.core.ScanCursor
@@ -74,10 +75,14 @@ class ValkeyCrashFailureStore(
     override fun record(
         groupId: GroupId,
         serverId: UUID,
-        at: Instant,
+        failure: StartFailure,
         window: Duration,
     ) {
-        val millis = at.toEpochMilli()
+        val millis = failure.at.toEpochMilli()
+        valkey.sync().hset(
+            ValkeyKeys.crashLoopLast(groupId),
+            mapOf(AT to millis.toString().utf8(), REASON to failure.reason.utf8()),
+        )
         // The server id keeps simultaneous failures of different pods apart.
         valkey.evalLong(
             LuaScripts.RECORD_IN_WINDOW,
@@ -94,8 +99,15 @@ class ValkeyCrashFailureStore(
             .zrangeWithScores(ValkeyKeys.crashLoop(groupId), 0, -1)
             .map { Instant.ofEpochMilli(it.score.toLong()) }
 
+    override fun last(groupId: GroupId): StartFailure? {
+        val (at, reason) =
+            valkey.sync().hmget(ValkeyKeys.crashLoopLast(groupId), AT, REASON).map { it.getValueOrElse(null)?.utf8() }
+        return at?.let { StartFailure(Instant.ofEpochMilli(it.toLong()), reason.orEmpty()) }
+    }
+
     override fun forget(groupId: GroupId) {
         valkey.sync().del(ValkeyKeys.crashLoop(groupId))
+        if (!isPaused(groupId)) valkey.sync().del(ValkeyKeys.crashLoopLast(groupId))
     }
 
     override fun pause(groupId: GroupId) {
@@ -105,10 +117,16 @@ class ValkeyCrashFailureStore(
     override fun isPaused(groupId: GroupId): Boolean = valkey.sync().exists(ValkeyKeys.crashLoopPaused(groupId)) == 1L
 
     override fun clear(groupId: GroupId) {
-        valkey.sync().del(ValkeyKeys.crashLoop(groupId), ValkeyKeys.crashLoopPaused(groupId))
+        valkey.sync().del(
+            ValkeyKeys.crashLoop(groupId),
+            ValkeyKeys.crashLoopPaused(groupId),
+            ValkeyKeys.crashLoopLast(groupId),
+        )
     }
 
     private companion object {
+        const val AT = "at"
+        const val REASON = "reason"
         val PAUSED = "1".utf8()
     }
 }

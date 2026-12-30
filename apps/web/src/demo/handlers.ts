@@ -387,7 +387,10 @@ export function handlersOf(network: DemoNetwork) {
       page(network.online(query.get("name"), query.get("serverId")), query),
     ),
     reads(api.getPlayerKnownUrl(), ({ query }) =>
-      page(network.players(query.get("name")), query),
+      page(
+        network.players(query.get("name"), query.get("permissionGroupId")),
+        query,
+      ),
     ),
     reads(api.getPlayerGetUrl(":id"), ({ id }) => network.player(id)),
     change<SetRankRequest>("put", api.getRankSetUrl(":id"), ({ id, body }) =>

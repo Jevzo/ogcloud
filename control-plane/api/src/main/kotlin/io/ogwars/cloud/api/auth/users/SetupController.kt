@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController
 class SetupController(
     private val setup: Setup,
     private val users: UserManagement,
+    private val views: UserViews,
     private val notes: AuditNotes,
 ) {
     @Operation(summary = "Ask whether the first owner is still missing")
@@ -33,8 +34,7 @@ class SetupController(
     fun complete(
         @RequestBody request: SetupRequest,
     ): UserView =
-        users
-            .get(setup.complete(request.setupToken, request.username, request.email, request.password).id)
-            .toView(linkedPlayerName = null)
+        views
+            .of(users.get(setup.complete(request.setupToken, request.username, request.email, request.password).id))
             .also { notes.target(it.id) }
 }

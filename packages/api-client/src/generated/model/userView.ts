@@ -10,6 +10,7 @@ export interface UserView {
   username: string;
   email: string;
   roleId: string;
+  roleName: string;
   enabled: boolean;
   /** @nullable */
   linkedPlayerUuid?: string | null;

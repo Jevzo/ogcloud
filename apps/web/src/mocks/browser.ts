@@ -169,12 +169,15 @@ export async function startMocks(): Promise<void> {
     getPortalGetMockHandler(({ params }) => portalById(String(params.id))),
     getPlayerOnlineMockHandler({ items: onlinePlayers, nextCursor: null }),
     getPlayerKnownMockHandler(({ request }) => {
-      // Players are found by the start of their name, as the API does.
-      const name =
-        new URL(request.url).searchParams.get("name")?.toLowerCase() ?? "";
+      // Players are found by the start of their name and by their rank, as the API does.
+      const { searchParams } = new URL(request.url);
+      const name = searchParams.get("name")?.toLowerCase() ?? "";
+      const rank = searchParams.get("permissionGroupId");
       return {
-        items: knownPlayers.filter((player) =>
-          player.name.toLowerCase().startsWith(name),
+        items: knownPlayers.filter(
+          (player) =>
+            player.name.toLowerCase().startsWith(name) &&
+            (rank === null || player.permissionGroupId === rank),
         ),
         nextCursor: null,
       };

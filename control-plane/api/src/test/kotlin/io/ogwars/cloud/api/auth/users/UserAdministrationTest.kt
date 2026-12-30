@@ -283,7 +283,11 @@ class UserAdministrationTest(
         created.statusCode() shouldBe CREATED
         val holder = testUsers.create(roleId)
 
-        oauth.json(oauth.call("GET", ME, testUsers.token(holder)))["permissions"] shouldBe listOf("templates:write")
+        val me = oauth.json(oauth.call("GET", ME, testUsers.token(holder)))
+        me["permissions"] shouldBe listOf("templates:write")
+        // They may not read the roles, but see what theirs is called.
+        me["roleName"] shouldBe "Builders"
+        oauth.json(oauth.call("GET", "$USERS/${holder.id}", ownerToken))["roleName"] shouldBe "Builders"
         signInPermissions(holder) shouldContainExactly listOf("templates:write")
         oauth.call("DELETE", "$ROLES/$roleId", ownerToken).statusCode() shouldBe CONFLICT
     }

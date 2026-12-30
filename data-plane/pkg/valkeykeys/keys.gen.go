@@ -131,6 +131,11 @@ func CrashLoopPaused(groupId string) string {
 	return "crashloop:paused:" + groupId
 }
 
+// CrashLoopLast returns the key crashloop:last:{groupId:group}. When and why a server last failed to start; no ttl, the next start that works, a resume or the group's purge clears it (D-0377).
+func CrashLoopLast(groupId string) string {
+	return "crashloop:last:" + groupId
+}
+
 // UnsavedWorld returns the key unsaved-world:{groupId:group}. The STATIC server that ended without saving its files; no ttl, the group's next push or its purge clears it (D-0320).
 func UnsavedWorld(groupId string) string {
 	return "unsaved-world:" + groupId

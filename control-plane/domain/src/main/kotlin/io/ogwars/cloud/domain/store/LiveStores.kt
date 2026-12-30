@@ -138,18 +138,27 @@ interface HeldMessageCounter {
     )
 }
 
+/** A server that ended before it ran, and why (D-0377). */
+data class StartFailure(
+    val at: Instant,
+    val reason: String,
+)
+
 interface CrashFailureStore {
     /** Records [serverId]'s failure and forgets failures older than [window]. */
     fun record(
         groupId: GroupId,
         serverId: UUID,
-        at: Instant,
+        failure: StartFailure,
         window: Duration,
     )
 
     fun failures(groupId: GroupId): List<Instant>
 
-    /** Forgets the failures; a latched pause stays. */
+    /** The newest failure, until a server makes it or, once the group is paused, until an admin resumes it. */
+    fun last(groupId: GroupId): StartFailure?
+
+    /** Forgets the failures; a latched pause stays, and with it why the last server failed. */
     fun forget(groupId: GroupId)
 
     /** Latches the pause; it outlives the failure window. */

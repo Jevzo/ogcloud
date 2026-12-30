@@ -2491,8 +2491,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/SearchResult"
       security:
-      - accessToken:
-        - overview:read
+      - accessToken: []
   /api/v1/runtime:
     get:
       tags:
@@ -2591,6 +2590,7 @@ paths:
       tags:
       - Moderation
       summary: Get a punishment
+      description: Goes in a later release. List a player's punishments instead.
       operationId: punishmentGet
       parameters:
       - name: id
@@ -2606,6 +2606,7 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PunishmentView"
+      deprecated: true
       security:
       - accessToken:
         - moderation:read
@@ -2815,6 +2816,12 @@ paths:
       parameters:
       - name: name
         in: query
+        required: false
+        schema:
+          type: string
+      - name: permissionGroupId
+        in: query
+        description: Only those who hold this rank.
         required: false
         schema:
           type: string
@@ -3512,6 +3519,8 @@ components:
           type: string
         roleId:
           type: string
+        roleName:
+          type: string
         enabled:
           type: boolean
         linkedPlayerUuid:
@@ -3540,6 +3549,7 @@ components:
       - enabled
       - id
       - roleId
+      - roleName
       - username
       - version
     PasswordRequest:
@@ -5083,6 +5093,8 @@ components:
           type: string
         roleId:
           type: string
+        roleName:
+          type: string
         permissions:
           type: array
           items:
@@ -5106,6 +5118,7 @@ components:
       - minecraftLinkMissing
       - permissions
       - roleId
+      - roleName
       - totpEnabled
       - username
     CreateGroupRequest:
@@ -6090,6 +6103,10 @@ components:
           type: boolean
         crashLoopPaused:
           type: boolean
+        lastFailure:
+          oneOf:
+          - $ref: "#/components/schemas/StartFailureView"
+          - type: "null"
         saveFailed:
           type: boolean
         running:
@@ -6213,6 +6230,17 @@ components:
       - groupId
       - id
       - occurredAt
+      - reason
+    StartFailureView:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+      required:
+      - at
       - reason
     LoadHistoryView:
       type: object

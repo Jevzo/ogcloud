@@ -132,6 +132,7 @@ class PlayerAndNpcStoreTest(
             listOf(second)
         players.list(namePrefix = "%", after = null, limit = 10) shouldBe emptyList()
         players.list(namePrefix = null, after = first, limit = 1).map { it.uuid } shouldContainExactly listOf(second)
+        players.list(namePrefix = null, after = null, limit = 10, rank = "nobody-has-it") shouldBe emptyList()
     }
 
     @Test

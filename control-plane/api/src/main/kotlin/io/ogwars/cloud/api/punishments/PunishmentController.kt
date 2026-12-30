@@ -282,7 +282,11 @@ class PunishmentController(
         return Page(page.items.map { it.toView(now, viewer) }, page.nextCursor)
     }
 
-    @Operation(summary = "Get a punishment")
+    @Operation(
+        summary = "Get a punishment",
+        description = "Goes in a later release. List a player's punishments instead.",
+        deprecated = true,
+    )
     @Requires(ApiPermission.MODERATION_READ)
     @GetMapping("/{id}")
     fun get(
