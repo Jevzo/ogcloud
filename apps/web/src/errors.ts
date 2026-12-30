@@ -1,6 +1,7 @@
 import { ApiError } from "@ogcloud/api-client";
 import { DesktopFailure, SignInRequired, Unreachable } from "@ogcloud/auth";
 import {
+  type MoreRows,
   type Press,
   type TableFailure,
   type ToastOptions,
@@ -13,6 +14,7 @@ import { useCallback, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { demoMode } from "./demo/mode.ts";
 import { HttpStatus, ModrinthUnavailable, statusOf } from "./http.ts";
+import type { Loaded } from "./paged.ts";
 import { refreshAudit } from "./queries.ts";
 import { rightName } from "./rights.ts";
 import { useSession, useSignIn } from "./session-context.ts";
@@ -100,6 +102,22 @@ export function loadFailure(
     ...(statusOf(list.error) === HttpStatus.FORBIDDEN
       ? {}
       : { retry: list.refetch }),
+  };
+}
+
+/** The rest of a list as the data table asks for it, or none once all of it is there. */
+export function moreRows(
+  { more }: Pick<Loaded<unknown>, "more">,
+  t: TFunction<"web">,
+): MoreRows | undefined {
+  if (more === undefined) return undefined;
+  const { error, ...rest } = more;
+  return {
+    ...rest,
+    failure:
+      error === null
+        ? undefined
+        : t("errors.load", { detail: messageOf(error, t) }),
   };
 }
 

@@ -184,7 +184,6 @@
     "cancel": "Cancel",
     "choose": "Choose one",
     "continue": "Continue",
-    "loadMore": "Load more",
     "openPage": "Open page",
     "readEula": "Read the Minecraft EULA",
     "reload": "Reload",
@@ -735,6 +734,7 @@
     "byName": "Search by name",
     "case": "Case",
     "created": "Created",
+    "deleted": "Deleted",
     "email": "Email",
     "group": "Group",
     "id": "Id",
@@ -843,8 +843,7 @@
     },
     "deleted": {
       "description": "Deleted groups can be restored while they are kept, 7 days by default.",
-      "title": "Recently deleted",
-      "when": "Deleted <ago/>"
+      "title": "Recently deleted"
     },
     "detail": {
       "back": "Back to groups",

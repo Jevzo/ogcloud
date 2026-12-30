@@ -1,4 +1,9 @@
-import { createContext, type ReactNode, useContext } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  useContext,
+} from "react";
 import { cn } from "../lib/cn.ts";
 
 const LoadingContext = createContext(false);
@@ -34,6 +39,20 @@ export function Loading({
       >
         {children}
       </Box>
+    </LoadingContext.Provider>
+  );
+}
+
+/** A table's row that may still be on its way while the ones above it are there. */
+export function LoadingRow({
+  when,
+  ...props
+}: ComponentProps<"tr"> & { when: boolean }) {
+  const outer = useLoading();
+  if (!when) return <tr {...props} />;
+  return (
+    <LoadingContext.Provider value={outer || when}>
+      <tr {...props} data-loading="" inert />
     </LoadingContext.Provider>
   );
 }

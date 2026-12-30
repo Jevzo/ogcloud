@@ -9,9 +9,8 @@ import { FilterX, type LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Deletion } from "./delete-action.tsx";
-import { loadFailure } from "./errors.ts";
+import { loadFailure, moreRows } from "./errors.ts";
 import { ListCard } from "./list-page.tsx";
-import { LoadMore } from "./load-more.tsx";
 import type { Loaded } from "./paged.ts";
 import {
   type DrawerContent,
@@ -127,10 +126,9 @@ export function RecordTable<T extends object>({
         actions={menuOf}
         onRowOpen={opened.show}
         loading={list.pending}
-        partial={list.hasMore}
+        more={moreRows(list, t)}
         empty={<EmptyList {...empty} />}
       />
-      <LoadMore paged={list} />
       {opened.record === null ? null : (
         <RecordDrawer
           open={opened.open}
