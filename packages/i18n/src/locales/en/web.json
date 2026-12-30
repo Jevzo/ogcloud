@@ -727,8 +727,10 @@
     "entryLong": "“{{entry}}” is longer than {{limit}} characters",
     "grouped": "Type {{whole}} without a comma, or use a point for decimals",
     "invalid": "Check this value",
+    "longer": "At least {{limit}} characters",
     "number": "Enter a number",
     "required": "Fill this in",
+    "shorter": "At most {{limit}} characters",
     "whole": "Enter a whole number"
   },
   "groups": {
@@ -2080,16 +2082,18 @@
   "users": {
     "actions": {
       "delete": "Delete user",
-      "deleteDescription": "The account, its passkeys and its logins go for good. What they did stays, with an id in place of their name.",
-      "deleteTitle": "Delete {{name}}?",
-      "deleted": "Deleted {{name}}",
+      "deleteDescription": "The account, its passkeys and its sign-ins go for good. What they did stays in the audit log under their id.",
+      "deleteOrEraseDescription": "The account, its passkeys and its sign-ins go for good. What they did stays in the audit log under their id; “Erase data” takes that out as well.",
+      "deleteOwnDescription": "This is your own account: you are signed out at once and cannot come back. What you did stays in the audit log under your id.",
       "reset": "Reset password",
-      "resetDescription": "Set a new password and pass it on. Their logins end.",
+      "resetDescription": "Set a new password and pass it on. They are signed out everywhere.",
       "resetDone": "Reset {{name}}'s password",
       "resetTitle": "Reset {{name}}'s password?",
       "signOut": "Sign out everywhere",
       "signOutDescription": "Every app and device of theirs has to sign in again.",
       "signOutDone": "Signed {{name}} out",
+      "signOutOwnDescription": "Every app and device of yours has to sign in again, this one too.",
+      "signOutOwnTitle": "Sign yourself out everywhere?",
       "signOutTitle": "Sign {{name}} out everywhere?",
       "unlink": "Unlink Minecraft",
       "unlinkDescription": "{{player}} is no longer linked. If the network requires a link, they lose access until they link again.",
@@ -2102,19 +2106,18 @@
       "lastLogin": "Last sign-in",
       "minecraft": "Minecraft",
       "role": "Role",
-      "status": "Status",
+      "state": "State",
       "user": "User"
     },
     "create": {
       "description": "The user signs in with this password and can change it in their account.",
-      "done": "Added {{name}}",
-      "submit": "Add user",
-      "title": "Add user"
+      "done": "Created {{name}}",
+      "title": "Create user"
     },
     "detail": {
       "access": "Access",
       "back": "Back to users",
-      "failed": "The user could not be loaded",
+      "failed": "This user could not be loaded",
       "gone": "This user does not exist",
       "goneDescription": "They may have been deleted.",
       "id": "User id",
@@ -2122,13 +2125,21 @@
       "profile": "Profile"
     },
     "empty": "No users",
-    "emptyDescription": "Owners add users with a first password.",
+    "emptyDescription": "Owners create users with a first password.",
+    "filters": {
+      "allRoles": "All roles",
+      "allStates": "All",
+      "empty": "No user matches",
+      "search": "Search by name or email"
+    },
     "form": {
       "email": "Email",
       "enabled": "Can sign in",
       "enabledHint": "Turning this off signs the user out everywhere.",
+      "enabledOwnHint": "This is your own account: turning this off signs you out, and only someone else can turn it on again.",
       "role": "Role",
       "roleHint": "Changing the role signs the user out everywhere.",
+      "roleOwnHint": "This is your own account: changing the role signs you out everywhere.",
       "roleOwnerOnly": "Only owners change roles.",
       "rolePlaceholder": "Choose a role",
       "username": "Username",
@@ -2137,10 +2148,10 @@
     "notLinked": "Not linked",
     "password": {
       "generate": "Generate",
-      "hint": "At least 12 characters.",
+      "hint": "At least 12 characters",
       "label": "Password",
-      "tooLong": "Too long: at most 72 characters, and umlauts or emoji count as several",
-      "tooShort": "Too short: use at least 12 characters"
+      "tooLong": "At most 72 characters; letters such as ü and emoji count as more than one",
+      "tooShort": "At least 12 characters"
     },
     "signInRules": {
       "confirm": "Everyone without a linked Minecraft account loses the dashboard until they link one in game.",
@@ -2148,9 +2159,9 @@
       "confirmTitle": "Require a linked Minecraft account?",
       "confirmUnlinked": "Everyone without a linked Minecraft account, you included, loses the dashboard until they link one in game.",
       "link": "Require a linked Minecraft account",
-      "linkHint": "Users without one see only the link flow until they link their account.",
+      "linkHint": "Users without one can only link their account until they have.",
       "notRequired": "A linked Minecraft account is no longer required",
-      "ownersOnly": "Users without one see only the link flow. Only owners change sign-in rules.",
+      "ownersOnly": "Users without one can only link their account until they have. Only owners change sign-in rules.",
       "required": "A linked Minecraft account is now required",
       "title": "Sign-in rules"
     },

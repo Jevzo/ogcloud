@@ -30,7 +30,7 @@ interface DeleteRecordOptions<T> {
   /** The lists that show it, which are read again. */
   listPaths: readonly string[];
   /** On its own page: leaves it. */
-  onDeleted?: (() => void) | undefined;
+  onDeleted?: ((record: T) => void) | undefined;
 }
 
 export interface Deletion<T> {
@@ -52,7 +52,7 @@ export function useDeleteRecord<T>({
   const pending = usePendingAction<"delete", T>();
   const send = useSend(remove, {
     done: (_, record) => t("delete.done", { name: name(record) }),
-    ...(onDeleted === undefined ? {} : { onDone: onDeleted }),
+    onDone: (_, record) => onDeleted?.(record),
   });
   const { target } = pending;
   return {

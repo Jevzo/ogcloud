@@ -9,12 +9,12 @@ import {
 import {
   ActionDialog,
   ConfirmDialog,
-  type MenuItem,
+  type MenuGroup,
   type Press,
   useOnOpen,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { KeyRound, LogOut, type LucideIcon, Unlink } from "lucide-react";
+import { KeyRound, LogOut, Unlink } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Deletion, useDeleteRecord } from "../../delete-action.tsx";
@@ -23,19 +23,31 @@ import { NewPasswordField, passwordProblem } from "../../passwords.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { isOwner, useCan, useIsOwner, useMe } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
-import { useRoleNames } from "./role-names.ts";
+import { useSignOut } from "../../session-context.ts";
+import {
+  type PrivacySubject,
+  usePrivacyActions,
+} from "../privacy/privacy-actions.tsx";
+import { useRoles } from "./roles.ts";
 
-export type UserAction = "reset" | "signOut" | "unlink";
+type UserAction = "reset" | "signOut" | "unlink";
+
+const subjectOf = (user: UserView): PrivacySubject => ({
+  kind: "user",
+  id: user.id,
+  name: user.username,
+  owner: isOwner(user),
+});
 
 /**
- * A dashboard user's account actions with their confirmations. Holders of `users:write` manage everyone but owners,
- * whom only owners manage (D-0094); each of these ends the user's logins except unlinking.
+ * What can be done with a dashboard user's account, with the confirmations. Holders of `users:write` manage everyone
+ * but owners, whom only owners manage (D-0094). `onGone` leaves the page of a user who was deleted or erased; readers
+ * who did that to themselves, or signed themselves out, leave the dashboard.
  */
-export function useUserActions(onDeleted?: () => void): {
+export function useUserActions(onGone: () => void = () => undefined): {
   canManage: (user: UserView) => boolean;
-  open: (action: UserAction, user: UserView) => void;
-  /** The actions the caller may take on this user, by name; none for a user they may not manage. */
-  itemsFor: (user: UserView) => Partial<Record<UserAction, MenuItem>>;
+  /** A new password is the everyday one, so it is `inline`. */
+  actionsFor: (user: UserView) => MenuGroup[];
   remove: Deletion<UserView>;
   dialogs: ReactNode;
 } {
@@ -44,8 +56,13 @@ export function useUserActions(onDeleted?: () => void): {
   const canWrite = useCan("users:write");
   const callerIsOwner = useIsOwner();
   const { id: ownId, permissions: granted } = useMe();
-  const roles = useRoleNames();
+  const { permissionsOf } = useRoles();
   const pending = usePendingAction<UserAction, UserView>();
+  const leaveDashboard = useSignOut();
+  const isOwn = ({ id }: { id: string }) => id === ownId;
+  const gone = (user: { id: string }) =>
+    isOwn(user) ? void leaveDashboard() : onGone();
+  const privacy = usePrivacyActions(gone);
   const usersPath = getUserListQueryKey()[0];
   const reset = useUserResetPassword();
   const signOut = useUserRevokeLogins();
@@ -56,29 +73,56 @@ export function useUserActions(onDeleted?: () => void): {
   const remove = useDeleteRecord<UserView>({
     label: t("users.actions.delete"),
     name: ({ username }) => username,
-    description: t("users.actions.deleteDescription"),
+    description: (user) =>
+      t(
+        isOwn(user)
+          ? "users.actions.deleteOwnDescription"
+          : privacy.mayErase(subjectOf(user))
+            ? "users.actions.deleteOrEraseDescription"
+            : "users.actions.deleteDescription",
+      ),
     remove: ({ id }) => deleteUser.mutateAsync({ id }),
     listPaths: [usersPath],
-    onDeleted,
+    onDeleted: gone,
   });
 
   const canManage = (user: UserView) =>
     canWrite && (callerIsOwner || !isOwner(user));
-  // Refused for oneself, whose account page asks for the current password (D-0329), and for someone with more rights
-  // (D-0304); without `roles:read` only the API can tell.
+  // Refused for someone with more rights (D-0304); without `roles:read` only the API can tell.
   const canReset = (user: UserView) =>
-    canManage(user) &&
-    user.id !== ownId &&
-    roles
-      .permissionsOf(user.roleId)
-      .every((permission) => granted.includes(permission));
+    permissionsOf(user.roleId).every((permission) =>
+      granted.includes(permission),
+    );
+  // One's own password and Minecraft account are changed on the account page (D-0329).
+  const accountActions = (user: UserView): MenuGroup[] => {
+    const ask = (action: UserAction) => ({
+      label: t(`users.actions.${action}`),
+      onSelect: () => pending.open(action, user),
+    });
+    return [
+      [
+        ...(!isOwn(user) && canReset(user)
+          ? [{ ...ask("reset"), icon: KeyRound, inline: true }]
+          : []),
+        // Whoever may not sign in is signed in nowhere.
+        ...(user.enabled ? [{ ...ask("signOut"), icon: LogOut }] : []),
+      ],
+      isOwn(user) || user.linkedPlayerUuid == null
+        ? []
+        : [{ ...ask("unlink"), icon: Unlink }],
+    ];
+  };
+
   const user = pending.target;
+  const own = user !== undefined && isOwn(user);
   const name = user?.username ?? "";
   const sendReset = useSend(reset.mutateAsync, {
     done: t("users.actions.resetDone", { name }),
   });
   const sendSignOut = useSend(signOut.mutateAsync, {
     done: t("users.actions.signOutDone", { name }),
+    onDone: (_, signedOut) =>
+      isOwn(signedOut) ? void leaveDashboard() : undefined,
   });
   const sendUnlink = useSend(unlink.mutateAsync, {
     done: t("users.actions.unlinkDone", { name }),
@@ -86,23 +130,11 @@ export function useUserActions(onDeleted?: () => void): {
 
   return {
     canManage,
-    open: pending.open,
+    actionsFor: (target) => [
+      ...(canManage(target) ? accountActions(target) : []),
+      privacy.itemsFor(subjectOf(target)),
+    ],
     remove,
-    itemsFor: (target) => {
-      if (!canManage(target)) return {};
-      const item = (action: UserAction, icon: LucideIcon) => ({
-        label: t(`users.actions.${action}`),
-        icon,
-        onSelect: () => pending.open(action, target),
-      });
-      return {
-        ...(canReset(target) ? { reset: item("reset", KeyRound) } : {}),
-        signOut: item("signOut", LogOut),
-        ...(target.linkedPlayerUuid == null
-          ? {}
-          : { unlink: item("unlink", Unlink) }),
-      };
-    },
     dialogs: (
       <>
         <ResetPasswordDialog
@@ -118,10 +150,17 @@ export function useUserActions(onDeleted?: () => void): {
         <ConfirmDialog
           open={pending.isOpen("signOut")}
           onOpenChange={pending.onOpenChange}
-          title={t("users.actions.signOutTitle", { name })}
-          description={t("users.actions.signOutDescription")}
+          title={
+            own
+              ? t("users.actions.signOutOwnTitle")
+              : t("users.actions.signOutTitle", { name })
+          }
+          description={t(
+            own
+              ? "users.actions.signOutOwnDescription"
+              : "users.actions.signOutDescription",
+          )}
           confirmLabel={t("users.actions.signOut")}
-          danger
           onConfirm={() =>
             user === undefined ? undefined : sendSignOut({ id: user.id })
           }
@@ -134,11 +173,11 @@ export function useUserActions(onDeleted?: () => void): {
             player: user?.linkedPlayerName ?? "",
           })}
           confirmLabel={t("users.actions.unlink")}
-          danger
           onConfirm={() =>
             user === undefined ? undefined : sendUnlink({ id: user.id })
           }
         />
+        {privacy.dialogs}
       </>
     ),
   };

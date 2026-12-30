@@ -51,7 +51,7 @@ import { SERVER_FILTERS, ServersPage } from "./pages/servers/servers-page.tsx";
 import { SetupPage, WELCOME_PATH } from "./pages/setup/setup-page.tsx";
 import { WelcomePage } from "./pages/setup/welcome-page.tsx";
 import { UserPage } from "./pages/users/user-page.tsx";
-import { UsersPage } from "./pages/users/users-page.tsx";
+import { USER_FILTERS, UsersPage } from "./pages/users/users-page.tsx";
 import { AppShell } from "./shell/app-shell.tsx";
 import { Broken, NotFound } from "./shell/no-page.tsx";
 
@@ -208,6 +208,7 @@ const rule = createRoute({
 const users = createRoute({
   getParentRoute: () => app,
   path: "/users",
+  validateSearch: (search) => filtersIn(USER_FILTERS, search),
   component: UsersPage,
 });
 const user = createRoute({

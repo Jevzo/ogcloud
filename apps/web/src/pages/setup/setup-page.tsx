@@ -33,6 +33,7 @@ import {
   NO_PASSWORD,
 } from "../../passwords.tsx";
 import { useSession } from "../../session-context.ts";
+import { accountProblems } from "../users/account-rules.ts";
 import {
   SetupFrame,
   type SetupStep,
@@ -228,8 +229,7 @@ function OwnerStep({
     );
   const check = useCheck(
     {
-      username: username.trim() === "" ? t("forms.required") : undefined,
-      email: email.includes("@") ? undefined : t("forms.email"),
+      ...accountProblems({ username, email }, t),
       ...chosenPasswordProblems(chosen, t),
     },
     create,
