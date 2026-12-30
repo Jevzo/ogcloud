@@ -16,7 +16,7 @@ import { Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDeleteRecord } from "../../delete-action.tsx";
 import { GameChip } from "../../game-chip.tsx";
-import { Look } from "../../look-card.tsx";
+import { Look, LookCard } from "../../look-card.tsx";
 import { type Client, isBlank, spansOf, useTextPreview } from "../../texts.ts";
 import { DeleteRankNote } from "./holders.tsx";
 import { useRank } from "./ranks.ts";
@@ -42,7 +42,7 @@ const OTHERS: readonly (readonly GameSpan[])[] = [
 ];
 
 /** How a rank looks in chat, in the tablist and over a player's head, on 1.16+ and on older clients (D-0200). */
-export function RankLook({ display }: { display: RankDisplayView }) {
+export function RankLookCard({ display }: { display: RankDisplayView }) {
   const { t } = useTranslation("web");
   const spansFor = useRankSpans(display);
   const message: GameSpan[] = [
@@ -50,34 +50,36 @@ export function RankLook({ display }: { display: RankDisplayView }) {
     { text: t("permissions.look.message") },
   ];
   return (
-    <Look>
-      {(client) => {
-        const { prefix, name, suffix, tab } = spansFor(client);
-        return (
-          <>
-            <PreviewFrame label={t("permissions.look.chat")}>
-              <ChatPreview
-                lines={[[...prefix, ...name, ...suffix, ...message]]}
-              />
-            </PreviewFrame>
-            <PreviewFrame label={t("permissions.look.tablist")}>
-              <TablistPreview
-                header={[
-                  { text: "OgWars Network", color: minecraftColours.gold },
-                ]}
-                entries={[[...tab, ...name], ...OTHERS]}
-                footer={[
-                  { text: "1,284 online", color: minecraftColours.gray },
-                ]}
-              />
-            </PreviewFrame>
-            <PreviewFrame label={t("permissions.look.nametag")}>
-              <NametagPreview lines={[[...tab, ...name]]} />
-            </PreviewFrame>
-          </>
-        );
-      }}
-    </Look>
+    <LookCard>
+      <Look>
+        {(client) => {
+          const { prefix, name, suffix, tab } = spansFor(client);
+          return (
+            <>
+              <PreviewFrame label={t("permissions.look.chat")}>
+                <ChatPreview
+                  lines={[[...prefix, ...name, ...suffix, ...message]]}
+                />
+              </PreviewFrame>
+              <PreviewFrame label={t("permissions.look.tablist")}>
+                <TablistPreview
+                  header={[
+                    { text: "OgWars Network", color: minecraftColours.gold },
+                  ]}
+                  entries={[[...tab, ...name], ...OTHERS]}
+                  footer={[
+                    { text: "1,284 online", color: minecraftColours.gray },
+                  ]}
+                />
+              </PreviewFrame>
+              <PreviewFrame label={t("permissions.look.nametag")}>
+                <NametagPreview lines={[[...tab, ...name]]} />
+              </PreviewFrame>
+            </>
+          );
+        }}
+      </Look>
+    </LookCard>
   );
 }
 

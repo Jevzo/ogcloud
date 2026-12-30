@@ -19,7 +19,6 @@ import { DetailPage } from "../../detail-page.tsx";
 import { RecordEditor, useRecordForm } from "../../editing.tsx";
 import { settingsSchema } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
-import { LookCard } from "../../look-card.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPermissionGroup } from "../../placeholders.ts";
 import { useTextValidator } from "../../texts.ts";
@@ -27,7 +26,7 @@ import { HoldersCard } from "./holders.tsx";
 import { invalidNode, PermissionsEditor } from "./permissions-editor.tsx";
 import {
   DefaultBadge,
-  RankLook,
+  RankLookCard,
   useDeletePermissionGroup,
 } from "./rank-look.tsx";
 
@@ -91,9 +90,7 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
       canWrite={canWrite}
       aside={
         <>
-          <LookCard>
-            <RankLook display={display} />
-          </LookCard>
+          <RankLookCard display={display} />
           <HoldersCard rank={view.id} />
           <IdentityCard
             label={t("permissions.form.id")}
