@@ -154,10 +154,7 @@ export function GroupsPage() {
           meta: { numeric: true },
           cell: (cell) => (
             <span className="text-text-2">
-              {t("groups.range", {
-                min: cell.getValue().minOnline,
-                max: cell.getValue().maxInstances,
-              })}
+              <Size view={cell.row.original.view} />
             </span>
           ),
         }),
@@ -261,10 +258,7 @@ export function GroupsPage() {
                 </>
               )}
               <DetailRow label={t("groups.columns.scaling")}>
-                {t("groups.range", {
-                  min: view.settings.scaling.minOnline,
-                  max: view.settings.scaling.maxInstances,
-                })}
+                <Size view={view} />
               </DetailRow>
               <DetailRow label={t("groups.create.memory")}>
                 <Mono>{view.settings.resources.memoryLimit}</Mono>
@@ -346,4 +340,12 @@ function Players({ live }: Live) {
 
 function Status({ live }: Live) {
   return live === undefined ? <Unknown /> : <GroupStatusBadges group={live} />;
+}
+
+/** How many servers a group may have: a static one has its one, always or when somebody requests it. */
+function Size({ view: { type, settings } }: { view: GroupView }) {
+  const { t } = useTranslation("web");
+  const { minOnline: min, maxInstances: max } = settings.scaling;
+  if (type !== "STATIC") return t("groups.range", { min, max });
+  return t(min > 0 ? "groups.oneServer" : "groups.oneOnRequest");
 }

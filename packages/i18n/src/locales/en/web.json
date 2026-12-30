@@ -815,7 +815,7 @@
       "failed": "This group could not be loaded",
       "gone": "This group does not exist",
       "goneDescription": "It may have been deleted; recently deleted groups are listed under Groups.",
-      "liveHidden": "Live servers and players show to roles that can read the overview.",
+      "liveHidden": "Your role cannot see live servers and players. An owner can add Overview: View to it.",
       "maintenance": {
         "default": "Players land here, so nobody without ogcloud.maintenance.bypass can join the network. The autoscaler leaves the group alone until maintenance ends.",
         "other": "Only players with ogcloud.maintenance.bypass stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
@@ -935,7 +935,9 @@
       "when": "Last failure, <ago/>:",
       "memory": "It needed more memory than the group allows: raise the memory limit.",
       "help": "<docs>What to look for</docs>"
-    }
+    },
+    "oneServer": "One server",
+    "oneOnRequest": "One, on request"
   },
   "identity": {
     "created": "Created",
