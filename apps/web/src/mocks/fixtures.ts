@@ -914,6 +914,13 @@ export const auditEntries: AuditEntryView[] = [
     31,
   ],
   [
+    "POST /api/v1/players/{uuid}/transfer",
+    "players",
+    String(onlinePlayers[1]?.uuid),
+    OWN_ACTOR,
+    52,
+  ],
+  [
     "DELETE /api/v1/npcs/{id}",
     "npcs",
     "0195b1d2-7c4e-7a10-9f3e-0000000a0004",
@@ -921,6 +928,13 @@ export const auditEntries: AuditEntryView[] = [
     95,
   ],
   ["PUT /api/v1/network", "network", "", "client:ogcloud-discord-bot", 180],
+  [
+    "PUT /api/v1/players/{uuid}/rank",
+    "players",
+    String(onlinePlayers[1]?.uuid),
+    OWN_ACTOR,
+    1_250,
+  ],
   [
     "GET /api/v1/privacy/players/{uuid}",
     "privacy",
