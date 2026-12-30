@@ -176,7 +176,9 @@ backups, orphaned objects).
   - cert-manager's private CA (a ClusterIssuer, D-0041) signs every in-cluster server certificate (gateway,
     controller, Kafka, PostgreSQL, both Valkeys, Infisical) from one helper, keys in PKCS#8; trust-manager publishes
     the CA as ConfigMap `ogcloud-internal-ca` in all three of OgCloud's namespaces (D-0147).
-  - Dependencies run in the release; only S3 may be elsewhere (D-0021, D-0334):
+  - Dependencies run in the release; only S3 may be elsewhere (D-0021, D-0334). Health checks that start a program in a
+    container are rare once it is up (Valkey, its Sentinel and its user reloader, Kafka), since each costs the node about
+    0.2 s of CPU whatever it asks (D-0381):
     - Strimzi `Kafka` on KRaft, with the generated topics and SCRAM users.
     - A CloudNativePG `Cluster` (PostgreSQL 18): Infisical's database from initdb, managed roles for the API and
       the controller.

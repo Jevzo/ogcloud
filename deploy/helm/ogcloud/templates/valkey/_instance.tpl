@@ -1,4 +1,22 @@
 {{- /*
+Each check starts a program, since a bare connection to the TLS port would leave a warning in Valkey's log: often only
+until the container is up, which also makes it ready, and rarely from then on (D-0381). Parameters: checks, every.
+*/}}
+{{- define "ogcloud.valkeyProbes" -}}
+startupProbe:
+  exec:
+    command: [/scripts/probe.sh, {{ quote .checks }}]
+  periodSeconds: 2
+  timeoutSeconds: 6
+  failureThreshold: 150
+livenessProbe:
+  exec:
+    command: [/scripts/probe.sh, {{ quote .checks }}]
+  periodSeconds: {{ .every }}
+  timeoutSeconds: 6
+  failureThreshold: 3
+{{- end -}}
+{{- /*
 One Valkey (D-0021): our own StatefulSet, standalone or three pods that each run Valkey and a Sentinel (D-0048),
 starting with pod 0 as the primary. TLS from the internal CA (D-0041); users are reloaded live (D-0044).
 Parameters: root, name, component, sentinel, rootSecret, usersSecret (empty for none), storage, resources.
@@ -85,17 +103,7 @@ spec:
           ports:
             - name: valkey
               containerPort: 6379
-          readinessProbe:
-            exec:
-              command: [/scripts/probe.sh, "6379"]
-            periodSeconds: 5
-            timeoutSeconds: 6
-          livenessProbe:
-            exec:
-              command: [/scripts/probe.sh, "6379"]
-            periodSeconds: 10
-            timeoutSeconds: 6
-            failureThreshold: 6
+          {{- include "ogcloud.valkeyProbes" (dict "checks" "6379" "every" 20) | nindent 10 }}
           securityContext:
             {{- include "ogcloud.containerSecurity" $root | nindent 12 }}
           resources:
@@ -113,17 +121,7 @@ spec:
           ports:
             - name: sentinel
               containerPort: 26379
-          readinessProbe:
-            exec:
-              command: [/scripts/probe.sh, "26379"]
-            periodSeconds: 5
-            timeoutSeconds: 6
-          livenessProbe:
-            exec:
-              command: [/scripts/probe.sh, "26379"]
-            periodSeconds: 10
-            timeoutSeconds: 6
-            failureThreshold: 6
+          {{- include "ogcloud.valkeyProbes" (dict "checks" "26379" "every" 20) | nindent 10 }}
           securityContext:
             {{- include "ogcloud.containerSecurity" $root | nindent 12 }}
           resources:
@@ -143,15 +141,7 @@ spec:
           command: [/scripts/reload-acl.sh]
           env:
             {{- toYaml $env | nindent 12 }}
-          readinessProbe:
-            exec:
-              command: [/scripts/probe.sh, reloader]
-            periodSeconds: 10
-          livenessProbe:
-            exec:
-              command: [/scripts/probe.sh, reloader]
-            initialDelaySeconds: 30
-            periodSeconds: 30
+          {{- include "ogcloud.valkeyProbes" (dict "checks" "reloader" "every" 60) | nindent 10 }}
           securityContext:
             {{- include "ogcloud.containerSecurity" $root | nindent 12 }}
           resources:

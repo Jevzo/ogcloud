@@ -119,8 +119,42 @@ func checkContainer(t *testing.T, where string, container any, long bool) {
 	if get(container, "resources", "requests", "memory") == nil || get(container, "resources", "limits", "memory") == nil {
 		t.Errorf("%s has no memory request and limit", where)
 	}
-	if long && (get(container, "readinessProbe") == nil || get(container, "livenessProbe") == nil) {
-		t.Errorf("%s has no readiness and liveness probes", where)
+	// Without a readiness probe, a container is ready once its startup probe succeeded.
+	ready := get(container, "readinessProbe") != nil || get(container, "startupProbe") != nil
+	if long && (!ready || get(container, "livenessProbe") == nil) {
+		t.Errorf("%s has no probes for being ready and alive", where)
+	}
+}
+
+// Such a check starts a program in the container each time, which costs the node far more than its answer (D-0381).
+// Only a startup probe may ask often, since it ends.
+func TestChecksThatStartAProgramAreRare(t *testing.T) {
+	for _, values := range valueSets(t) {
+		t.Run(values, func(t *testing.T) {
+			objects := render(t, values)
+			for _, workload := range objects.workloads() {
+				containers, _ := workload.podSpec()["containers"].([]any)
+				for _, container := range containers {
+					for _, probe := range []string{"readinessProbe", "livenessProbe"} {
+						if get(container, probe, "exec") != nil {
+							checkRare(t, workload.kind()+" "+workload.name()+" "+str(container, "name"), container, probe)
+						}
+					}
+				}
+			}
+			// Strimzi runs scripts of its own for both.
+			kafka := get(objects.find(t, "Kafka", "ogcloud"), "spec", "kafka")
+			checkRare(t, "Kafka", kafka, "readinessProbe")
+			checkRare(t, "Kafka", kafka, "livenessProbe")
+		})
+	}
+}
+
+func checkRare(t *testing.T, where string, container any, probe string) {
+	t.Helper()
+	const rare = 20
+	if period, _ := get(container, probe, "periodSeconds").(int); period < rare {
+		t.Errorf("%s: its %s starts a program every %d s, want at least %d s between them", where, probe, period, rare)
 	}
 }
 

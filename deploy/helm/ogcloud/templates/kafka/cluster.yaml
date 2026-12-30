@@ -77,6 +77,15 @@ spec:
             key: tls.key
     authorization:
       type: simple
+    # Each check starts a program in the pod, by Strimzi's default 12 times a minute (D-0381).
+    readinessProbe:
+      initialDelaySeconds: 15
+      periodSeconds: 20
+      timeoutSeconds: 5
+    livenessProbe:
+      initialDelaySeconds: 15
+      periodSeconds: 30
+      timeoutSeconds: 5
     config:
       {{- $isr := min 2 $kafka.replicationFactor }}
       default.replication.factor: {{ $kafka.replicationFactor }}
