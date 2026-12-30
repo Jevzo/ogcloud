@@ -56,7 +56,10 @@ function focusFirstField(event: Event, fields: HTMLElement | null) {
   const first =
     controls.find(
       (control) => !control.matches(":disabled") && control.tabIndex >= 0,
-    ) ?? event.currentTarget;
+    ) ??
+    // Segments are reached through their group, which hands the focus on to the chosen one.
+    fields?.querySelector('[role][tabindex="0"]') ??
+    event.currentTarget;
   if (first instanceof HTMLElement) first.focus();
   if (first instanceof HTMLInputElement) first.select();
 }
