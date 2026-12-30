@@ -159,7 +159,9 @@ export async function startMocks(): Promise<void> {
         ...(search.has("eulaPending") && { eulaAccepted: false }),
       };
     }),
-    getOverviewHistoryMockHandler(loadHistory),
+    getOverviewHistoryMockHandler(({ request }) =>
+      loadHistory(new URL(request.url).searchParams.get("groupId")),
+    ),
     getServerListMockHandler([...servers]),
     getGroupListMockHandler(groups),
     getGroupDeletedMockHandler(deletedGroups),

@@ -244,20 +244,46 @@ const DAY_MINUTES = 24 * 60;
 // Counted from the moment the fixtures pretend it is, so that it is early evening whenever somebody looks.
 const MINUTES_TO_PEAK = 110;
 
-/** A day of players a minute apart: quiet mornings, a peak in the evening, a little jitter. */
-export function loadHistory(): LoadHistoryView {
+/** The players and running servers of a group, or of the network. */
+export function loadOf(
+  { groups, playersOnline }: OverviewView,
+  groupId?: string | null,
+) {
+  const group = groups.find(({ id }) => id === groupId);
+  if (groupId)
+    return { players: group?.players ?? 0, running: group?.running ?? 0 };
+  return {
+    players: playersOnline,
+    running: groups.reduce((sum, { running }) => sum + running, 0),
+  };
+}
+
+/**
+ * A day of players a minute apart: quiet mornings, a peak in the evening, a little jitter. It ends as the network
+ * stands, and a group has its share of it.
+ */
+export function loadHistory(
+  groupId?: string | null,
+  network: OverviewView = overview,
+): LoadHistoryView {
+  const [own, whole] = [loadOf(network, groupId), loadOf(network)];
   const points = Array.from({ length: DAY_MINUTES + 1 }, (_, index) => {
     const minutes = DAY_MINUTES - index;
-    const at = new Date(MOCK_NOW - minutes * MINUTE_MS);
+    const at = new Date(MOCK_NOW - minutes * MINUTE_MS).toISOString();
+    if (minutes === 0) return { at, ...own };
     const evening = Math.cos(
       ((minutes + MINUTES_TO_PEAK) / DAY_MINUTES) * 2 * Math.PI,
     );
     const jitter = Math.sin(index * 0.37) * 18 + Math.sin(index * 0.051) * 35;
-    const players = Math.max(0, Math.round(760 + 640 * evening + jitter));
+    const players = Math.max(0, 760 + 640 * evening + jitter);
+    const running = Math.max(4, players / 56);
     return {
-      at: at.toISOString(),
-      players: minutes === 0 ? overview.playersOnline : players,
-      running: Math.max(4, Math.round(players / 56)),
+      at,
+      players: Math.round((players * own.players) / whole.players),
+      running: Math.max(
+        Math.min(own.running, 1),
+        Math.round((running * own.running) / whole.running),
+      ),
     };
   });
   return { points };
@@ -914,9 +940,23 @@ export function portalById(id: string): PortalView {
   return found;
 }
 
+const RECORDED: Readonly<Record<string, Record<string, string>>> = {
+  "PUT /api/v1/groups/{id}": {
+    "scaling.maxInstances": "5 → 10",
+    maintenance: "true → false",
+  },
+  "POST /api/v1/servers": { groupId: "bedwars" },
+  "PUT /api/v1/players/{uuid}/rank": {
+    permissionGroupId: "vip",
+    expiresAt: "never",
+  },
+  "DELETE /api/v1/npcs/{id}": { name: "Old bedwars" },
+  "PUT /api/v1/network": { maxPlayers: "4000 → 5000" },
+};
+
 export const auditEntries: AuditEntryView[] = [
   ["PUT /api/v1/groups/{id}", "groups", "bedwars", OWN_ACTOR, 4],
-  ["POST /api/v1/servers", "servers", "", OWN_ACTOR, 12],
+  ["POST /api/v1/servers", "servers", serverId(2, 1), OWN_ACTOR, 12],
   [
     "PUT /api/v1/players/{uuid}/rank",
     "players",
@@ -939,9 +979,7 @@ export const auditEntries: AuditEntryView[] = [
   action: String(action),
   targetType: String(targetType),
   targetId: String(targetId),
-  metadata: String(action).startsWith("PUT")
-    ? { "scaling.maxInstances": "5 → 10", maintenance: "true → false" }
-    : {},
+  metadata: RECORDED[String(action)] ?? {},
 }));
 
 /** An import that ended with notes; its version has the job's id (D-0273). */
