@@ -26,6 +26,15 @@ export function filtersIn<T extends Filters>(
   return Object.fromEntries(held) as Partial<T>;
 }
 
+/** The tab an address names, for a route's `validateSearch`; none stands for the page's first. */
+export function sectionIn<S extends string>(
+  sections: readonly S[],
+  search: Record<string, unknown>,
+): { section?: S } {
+  const section = sections.find((name) => name === search.section);
+  return section === undefined ? {} : { section };
+}
+
 /** The filters that narrow the list, trimmed; one still being typed that it does not take yet is left out. */
 function narrowing<T extends Filters>(
   { rest, takes }: ListFilters<T>,

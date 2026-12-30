@@ -20,7 +20,6 @@ export function PasswordCard() {
   const [next, setNext] = useState(NO_PASSWORD);
   const change = useMeChangePassword();
   const send = useSend(change.mutateAsync, {
-    done: t("account.password.changed"),
     onDone: () => void signOut(),
   });
   const check = useCheck(

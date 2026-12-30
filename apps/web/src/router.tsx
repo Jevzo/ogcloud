@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { CALLBACK_PATH, SETUP_PATH } from "./auth.ts";
 import { filtersIn } from "./list-filters.ts";
-import { AccountPage } from "./pages/account/account-page.tsx";
+import { AccountPage, accountSearch } from "./pages/account/account-page.tsx";
 import {
   ActivityPage,
   activitySearch,
@@ -244,6 +244,7 @@ const privacy = createRoute({
 const account = createRoute({
   getParentRoute: () => app,
   path: "/account",
+  validateSearch: accountSearch,
   component: AccountPage,
 });
 // Every other address, so whoever is signed in keeps the sidebar.

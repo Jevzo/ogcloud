@@ -10,11 +10,20 @@ import {
   useNetworkGet,
   useRuntimeList,
 } from "@ogcloud/api-client/react";
-import { Button, Checkbox, Loading, Note, useToast } from "@ogcloud/ui";
+import {
+  Button,
+  Checkbox,
+  CheckedForm,
+  FieldProblem,
+  Loading,
+  Note,
+  useCheck,
+  useToast,
+} from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { CircleCheck, Layers } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { loadFailure, useFailureToast, useSend } from "../../errors.ts";
@@ -71,6 +80,12 @@ function EulaStep({ onNext }: { onNext: () => void }) {
       onNext();
     },
   });
+  const check = useCheck(
+    { agreed: agreed ? undefined : t("setup.eula.missing") },
+    () => void send(undefined),
+  );
+  const missing = check.marked.agreed;
+  const problemId = useId();
   const acceptedAt = network.data?.data.eulaAcceptedAt ?? null;
   const failure =
     network.data === undefined ? loadFailure(network, t) : undefined;
@@ -88,36 +103,40 @@ function EulaStep({ onNext }: { onNext: () => void }) {
       ) : (
         <Loading when={network.isPending}>
           {acceptedAt === null ? (
-            <Checkbox
-              label={t("setup.eula.agree")}
-              description={t("setup.eula.agreeHint")}
-              checked={agreed}
-              onCheckedChange={(checked) => setAgreed(checked === true)}
-            />
-          ) : (
-            <Note tone="success" icon={CircleCheck}>
-              <Trans
-                t={t}
-                i18nKey="setup.eula.accepted"
-                components={{ ago: <Ago at={acceptedAt} className="" /> }}
+            <CheckedForm check={check} className="flex flex-col gap-4">
+              <Checkbox
+                label={t("setup.eula.agree")}
+                description={t("setup.eula.agreeHint")}
+                checked={agreed}
+                onCheckedChange={(checked) => setAgreed(checked === true)}
+                aria-invalid={missing === undefined ? undefined : true}
+                aria-describedby={missing === undefined ? undefined : problemId}
               />
-            </Note>
+              {missing === undefined ? null : (
+                <FieldProblem id={problemId}>{missing}</FieldProblem>
+              )}
+              <StepActions>
+                <Button type="submit" kind="primary" loading={accept.isPending}>
+                  {t("setup.eula.accept")}
+                </Button>
+              </StepActions>
+            </CheckedForm>
+          ) : (
+            <>
+              <Note tone="success" icon={CircleCheck}>
+                <Trans
+                  t={t}
+                  i18nKey="setup.eula.accepted"
+                  components={{ ago: <Ago at={acceptedAt} className="" /> }}
+                />
+              </Note>
+              <StepActions>
+                <Button kind="primary" onClick={onNext}>
+                  {t("setup.next")}
+                </Button>
+              </StepActions>
+            </>
           )}
-          <StepActions>
-            {acceptedAt === null ? (
-              <Button
-                kind="primary"
-                disabled={!agreed}
-                onClick={() => send(undefined)}
-              >
-                {t("setup.eula.accept")}
-              </Button>
-            ) : (
-              <Button kind="primary" onClick={onNext}>
-                {t("setup.next")}
-              </Button>
-            )}
-          </StepActions>
         </Loading>
       )}
     </>
@@ -140,8 +159,10 @@ function GroupsStep() {
   );
   const [creating, setCreating] = useState(false);
   const profiles = runtime.data?.data ?? [];
-  const profileOf = (type: GroupViewType) =>
-    newGroupSettings(type, profiles).profileId;
+  const runtimeOf = (type: GroupViewType) => {
+    const { profileId } = newGroupSettings(type, profiles);
+    return profiles.find(({ id }) => id === profileId)?.name;
+  };
   const finish = () => {
     toast({ message: t("setup.groups.ready") });
     void navigate({ to: "/" });
@@ -202,7 +223,7 @@ function GroupsStep() {
                 <Checkbox
                   className="flex-1"
                   label={t(`setup.groups.${starter.id}`, {
-                    profile: profileOf(starter.type),
+                    runtime: runtimeOf(starter.type),
                   })}
                   description={
                     existing.has(starter.id)
