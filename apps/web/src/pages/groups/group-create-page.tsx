@@ -6,7 +6,7 @@ import {
   useRuntimeList,
 } from "@ogcloud/api-client/react";
 import { GroupCreateBody } from "@ogcloud/api-client/zod";
-import { Card, Note, useToast } from "@ogcloud/ui";
+import { Card, Note, Switch, useToast } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -85,19 +85,23 @@ export function GroupCreatePage() {
     },
     onSubmit: async ({ value }) => {
       const pack = packFor(value.settings.profileId);
+      // No server may start before the pack is in: a STATIC one would push its empty world over it (D-0123).
+      const maintenance = value.settings.maintenance || pack !== undefined;
       try {
-        // No server may start before the pack is in: a STATIC one would push its empty world over it (D-0123).
-        const settings =
-          pack === undefined
-            ? value.settings
-            : { ...value.settings, maintenance: true };
-        await create.mutateAsync({ data: { ...value, settings } });
+        await create.mutateAsync({
+          data: { ...value, settings: { ...value.settings, maintenance } },
+        });
       } catch (error) {
         failed(error);
         return;
       }
       created.current = true;
-      toast({ message: t("groups.create.done", { id: value.id }) });
+      toast({
+        message: t(
+          maintenance ? "groups.create.doneWaiting" : "groups.create.done",
+          { id: value.id },
+        ),
+      });
       if (pack !== undefined) {
         // The group exists either way, and its templates offer the import again.
         const started = await importPack(value.id, pack).catch(
@@ -121,7 +125,7 @@ export function GroupCreatePage() {
       void navigate({
         to: "/groups/$groupId",
         params: { groupId: value.id },
-        search: pack === undefined ? {} : { section: "templates" },
+        search: maintenance ? { section: "templates" } : {},
       });
     },
   });
@@ -212,6 +216,27 @@ export function GroupCreatePage() {
               />
             )}
           </form.AppField>
+          <form.Subscribe
+            selector={(state) => packFor(state.values.settings.profileId)}
+          >
+            {(pack) => (
+              <form.Field name="settings.maintenance">
+                {(field) => (
+                  <Switch
+                    label={t("groups.create.startNow")}
+                    description={t(
+                      pack === undefined
+                        ? "groups.create.startNowHint"
+                        : "groups.create.startNowPack",
+                    )}
+                    disabled={pack !== undefined}
+                    checked={pack === undefined && !field.state.value}
+                    onCheckedChange={(start) => field.handleChange(!start)}
+                  />
+                )}
+              </form.Field>
+            )}
+          </form.Subscribe>
         </div>
       </Card>
       <form.Subscribe selector={(state) => state.values.type}>

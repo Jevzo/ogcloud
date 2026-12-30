@@ -782,7 +782,7 @@
       "done": "Created {{id}}",
       "memory": "Memory",
       "memoryValue": "{{total}} GiB, {{each}} GiB a server",
-      "noRuntimes": "A new group needs a runtime, and your role cannot list them. An owner can add the Network read permission to it.",
+      "noRuntimes": "A new group needs a runtime, and your role cannot see them. An owner can add Network: View to it.",
       "servers": "Servers",
       "slots": "Player slots",
       "slotsValue": "{{slots}}, {{each}} a server",
@@ -795,9 +795,13 @@
         "uploading": "Uploading {{percent}}",
         "use": "Use this pack",
         "remove": "Remove",
-        "maintenance": "The group is created in maintenance, so no server starts before the pack is in. End maintenance once it is imported and active.",
+        "maintenance": "No server starts before the pack is in. End maintenance once it is imported and active.",
         "notSent": "{{pack}} was not sent. {{id}} waits in maintenance; import the pack under its templates."
-      }
+      },
+      "startNow": "Start its servers now",
+      "startNowHint": "They start from an empty template. Switch it off to upload a template first: the group is then created in maintenance, and its servers start once you end that.",
+      "startNowPack": "Not before the modpack is in: the group is created in maintenance.",
+      "doneWaiting": "Created {{id}} in maintenance. End it once its template is in."
     },
     "deleted": {
       "description": "Deleted groups can be restored while they are kept, 7 days by default.",
@@ -870,7 +874,7 @@
       "memoryRequest": "Memory request",
       "minOnline": "Fewest servers",
       "minOnlineHint": "Kept running even when empty.",
-      "pickProfile": "Pick a runtime",
+      "pickProfile": "Choose a runtime",
       "playersPerServer": "Players per server",
       "playersPerServerHint": "Each server's player limit, which the autoscaler measures load against.",
       "playersPerServerStatic": "The server's player limit.",
