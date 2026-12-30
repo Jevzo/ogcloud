@@ -76,35 +76,36 @@ export function TryRuleCard({ settings }: { settings: ChatRuleSettings }) {
   const judged = answer.data?.kind === settings.kind ? answer.data : undefined;
   return (
     <Card title={t("chatRules.try.title")}>
-      <div className="flex flex-col gap-3">
-        <Field label={t("fields.message")} hint={t("chatRules.try.hint")}>
-          {(control) => (
-            <Input
-              {...control}
-              maxLength={LONGEST_MESSAGE}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-            />
-          )}
-        </Field>
-        <div
-          aria-live="polite"
-          aria-busy={behind}
-          className={cn("transition-opacity", behind && "opacity-60")}
-        >
-          {!shown ? null : answer.error !== null ? (
-            <Note tone="danger" icon={TriangleAlert}>
-              {messageOf(answer.error, t)}
-            </Note>
-          ) : judged === undefined ? null : (
-            <Note
-              tone={judged.found.held ? "warning" : "success"}
-              icon={judged.found.held ? MessageSquareOff : CircleCheck}
-            >
-              {verdict(judged.kind, judged.found, t)}
-            </Note>
-          )}
-        </div>
+      <Field label={t("fields.message")} hint={t("chatRules.try.hint")}>
+        {(control) => (
+          <Input
+            {...control}
+            maxLength={LONGEST_MESSAGE}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        )}
+      </Field>
+      <div
+        aria-live="polite"
+        aria-busy={behind}
+        className={cn(
+          "transition-opacity not-empty:pt-3",
+          behind && "opacity-60",
+        )}
+      >
+        {!shown ? null : answer.error !== null ? (
+          <Note tone="danger" icon={TriangleAlert}>
+            {messageOf(answer.error, t)}
+          </Note>
+        ) : judged === undefined ? null : (
+          <Note
+            tone={judged.found.held ? "warning" : "success"}
+            icon={judged.found.held ? MessageSquareOff : CircleCheck}
+          >
+            {verdict(judged.kind, judged.found, t)}
+          </Note>
+        )}
       </div>
     </Card>
   );
