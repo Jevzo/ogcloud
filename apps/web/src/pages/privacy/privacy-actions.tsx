@@ -23,6 +23,8 @@ export interface PrivacySubject {
   name: string;
   /** An owner's account, which only owners may erase (D-0094). */
   owner?: boolean;
+  /** Whether a player is on the network, whom the API erases only once they have left (D-0107). */
+  online?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ export function usePrivacyActions(
   exportData: (subject: PrivacySubject) => Promise<boolean>;
   askErase: (subject: PrivacySubject) => void;
   canExport: boolean;
+  canErase: boolean;
   mayErase: (subject: PrivacySubject) => boolean;
   dialogs: ReactNode;
 } {
@@ -45,7 +48,9 @@ export function usePrivacyActions(
   const canErase = useCan("privacy:erase");
   const callerIsOwner = useIsOwner();
   const mayErase = (target: PrivacySubject) =>
-    canErase && (target.owner !== true || callerIsOwner);
+    canErase &&
+    target.online !== true &&
+    (target.owner !== true || callerIsOwner);
   const exportPlayer = usePrivacyExportPlayerHook();
   const exportUser = usePrivacyExportUserHook();
   const erasePlayer = usePrivacyErasePlayer();
@@ -104,6 +109,7 @@ export function usePrivacyActions(
     exportData,
     askErase: (target) => pending.open("erase", target),
     canExport,
+    canErase,
     mayErase,
     dialogs: (
       <ConfirmDialog

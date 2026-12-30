@@ -27,10 +27,11 @@ import {
   RankChip,
   useDeletePermissionGroup,
 } from "./rank-look.tsx";
+import { byWeight } from "./ranks.ts";
 
 const columns = columnsFor<PermissionGroupView>();
 
-/** Every permission group, heaviest first, with how its players look in game. */
+/** Every rank, heaviest first, with how its players look in game. */
 export function PermissionGroupsPage() {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
@@ -51,9 +52,7 @@ export function PermissionGroupsPage() {
         invalidatePaths(queries, [getPermissionGroupListQueryKey()[0]]),
     },
   });
-  const rows = [...(groups.data?.data ?? [])].sort(
-    (a, b) => b.settings.weight - a.settings.weight,
-  );
+  const rows = (groups.data?.data ?? []).toSorted(byWeight);
 
   const groupColumns = useMemo(
     () =>
@@ -177,7 +176,7 @@ export function PermissionGroupsPage() {
   );
 }
 
-/** A new permission group starts plain: no permissions, the player's name as it is. */
+/** A new rank starts plain: no permissions, the player's name as it is. */
 const blankGroup = (name: string) => ({
   name,
   weight: 0,

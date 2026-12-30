@@ -25,7 +25,7 @@ interface DeleteRecordOptions<T> {
   /** What the record goes by: the question asks for it, it must be typed (D-0210), and the toast says that it is gone. */
   name: (record: T) => string;
   /** What goes with it. */
-  description: string | ((record: T) => string);
+  description: string | ((record: T) => ReactNode);
   remove: (record: T) => Promise<unknown>;
   /** The lists that show it, which are read again. */
   listPaths: readonly string[];

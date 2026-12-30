@@ -13,6 +13,9 @@ func TestIdentifiers(t *testing.T) {
 		if got := Pascal(tt.in); got != tt.pascal {
 			t.Errorf("Pascal(%q) = %q", tt.in, got)
 		}
+		if got := Camel(tt.pascal); got != tt.in {
+			t.Errorf("Camel(%q) = %q", tt.pascal, got)
+		}
 		if got := UpperSnake(tt.in); got != tt.snake {
 			t.Errorf("UpperSnake(%q) = %q", tt.in, got)
 		}

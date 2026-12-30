@@ -118,8 +118,14 @@ const SEED = 20261111;
 // Kept for the page's lifetime, so switching a sign-in rule shows on the next read.
 let signInRules: SignInRulesView = { requireMinecraftLink: false };
 
-/** `?as=` shows the dashboard as others get to see it, for what a role may not do. */
+/** `?as=` shows the dashboard as others get to see it, a built-in role by its id, for what a role may not do. */
 const SEEN_AS: Record<string, Partial<MeView>> = {
+  ...Object.fromEntries(
+    roles.map(({ id, name, permissions }) => [
+      id,
+      { roleId: id, roleName: name, permissions },
+    ]),
+  ),
   helper: {
     roleId: "helper",
     roleName: "Helper",
@@ -181,7 +187,17 @@ export async function startMocks(): Promise<void> {
     getSetupStatusMockHandler({ pending: true }),
     getNpcListMockHandler(npcs),
     getPortalListMockHandler(portals),
-    getLogAuditMockHandler({ items: auditEntries, nextCursor: null }),
+    getLogAuditMockHandler(({ request }) => {
+      const asked = new URL(request.url).searchParams;
+      return {
+        items: auditEntries.filter((entry) =>
+          (["actor", "action", "targetType", "targetId"] as const).every(
+            (field) => !asked.get(field) || entry[field] === asked.get(field),
+          ),
+        ),
+        nextCursor: null,
+      };
+    }),
     getLogScalingMockHandler({
       items: overview.recentScaling,
       nextCursor: null,

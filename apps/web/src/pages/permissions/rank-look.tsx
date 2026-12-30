@@ -2,7 +2,6 @@ import type { PermissionGroupView, RankDisplayView } from "@ogcloud/api-client";
 import {
   getPermissionGroupListQueryKey,
   usePermissionGroupDelete,
-  usePermissionGroupList,
 } from "@ogcloud/api-client/react";
 import {
   Badge,
@@ -17,28 +16,10 @@ import { Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDeleteRecord } from "../../delete-action.tsx";
 import { GameChip } from "../../game-chip.tsx";
-import { Look } from "../../look-card.tsx";
-import { useCan } from "../../permissions.ts";
-import { type Client, spansOf, useTextPreview } from "../../texts.ts";
-
-// Ranks change rarely; one list serves every row.
-const RANKS_STALE_MS = 60_000;
-
-/**
- * What a rank is called and how it looks in game. A role that may not see ranks gets its id for a name and no look
- * (D-0378).
- */
-export function useRank(id: string): {
-  name: string;
-  display: RankDisplayView | undefined;
-} {
-  const canRead = useCan("permissions:read");
-  const ranks = usePermissionGroupList({
-    query: { enabled: canRead, staleTime: RANKS_STALE_MS },
-  });
-  const settings = ranks.data?.data.find((rank) => rank.id === id)?.settings;
-  return { name: settings?.name ?? id, display: settings?.display };
-}
+import { Look, LookCard } from "../../look-card.tsx";
+import { type Client, isBlank, spansOf, useTextPreview } from "../../texts.ts";
+import { DeleteRankNote } from "./holders.tsx";
+import { useRank } from "./ranks.ts";
 
 /** A rank's texts as the API draws them for one kind of client (D-0202); invalid texts draw as nothing. */
 function useRankSpans(display: RankDisplayView) {
@@ -61,7 +42,7 @@ const OTHERS: readonly (readonly GameSpan[])[] = [
 ];
 
 /** How a rank looks in chat, in the tablist and over a player's head, on 1.16+ and on older clients (D-0200). */
-export function RankLook({ display }: { display: RankDisplayView }) {
+export function RankLookCard({ display }: { display: RankDisplayView }) {
   const { t } = useTranslation("web");
   const spansFor = useRankSpans(display);
   const message: GameSpan[] = [
@@ -69,34 +50,36 @@ export function RankLook({ display }: { display: RankDisplayView }) {
     { text: t("permissions.look.message") },
   ];
   return (
-    <Look>
-      {(client) => {
-        const { prefix, name, suffix, tab } = spansFor(client);
-        return (
-          <>
-            <PreviewFrame label={t("permissions.look.chat")}>
-              <ChatPreview
-                lines={[[...prefix, ...name, ...suffix, ...message]]}
-              />
-            </PreviewFrame>
-            <PreviewFrame label={t("permissions.look.tablist")}>
-              <TablistPreview
-                header={[
-                  { text: "OgWars Network", color: minecraftColours.gold },
-                ]}
-                entries={[[...tab, ...name], ...OTHERS]}
-                footer={[
-                  { text: "1,284 online", color: minecraftColours.gray },
-                ]}
-              />
-            </PreviewFrame>
-            <PreviewFrame label={t("permissions.look.nametag")}>
-              <NametagPreview lines={[[...tab, ...name]]} />
-            </PreviewFrame>
-          </>
-        );
-      }}
-    </Look>
+    <LookCard>
+      <Look>
+        {(client) => {
+          const { prefix, name, suffix, tab } = spansFor(client);
+          return (
+            <>
+              <PreviewFrame label={t("permissions.look.chat")}>
+                <ChatPreview
+                  lines={[[...prefix, ...name, ...suffix, ...message]]}
+                />
+              </PreviewFrame>
+              <PreviewFrame label={t("permissions.look.tablist")}>
+                <TablistPreview
+                  header={[
+                    { text: "OgWars Network", color: minecraftColours.gold },
+                  ]}
+                  entries={[[...tab, ...name], ...OTHERS]}
+                  footer={[
+                    { text: "1,284 online", color: minecraftColours.gray },
+                  ]}
+                />
+              </PreviewFrame>
+              <PreviewFrame label={t("permissions.look.nametag")}>
+                <NametagPreview lines={[[...tab, ...name]]} />
+              </PreviewFrame>
+            </>
+          );
+        }}
+      </Look>
+    </LookCard>
   );
 }
 
@@ -106,7 +89,7 @@ export function RankPrefixChip({ id }: { id: string }) {
   const spans = spansOf(
     useTextPreview("CHAT_PREFIX", display?.chatPrefix ?? ""),
   );
-  return spans.every((span) => span.text.trim() === "") ? (
+  return isBlank(spans) ? (
     <span className="text-text-2">{name}</span>
   ) : (
     <GameChip spans={spans} />
@@ -149,7 +132,7 @@ export function useDeletePermissionGroup(onDeleted?: () => void) {
   return useDeleteRecord<PermissionGroupView>({
     label: t("permissions.detail.delete"),
     name: ({ settings }) => settings.name,
-    description: t("permissions.detail.deleteDescription"),
+    description: (rank) => <DeleteRankNote rank={rank} />,
     remove: ({ id }) => remove.mutateAsync({ id }),
     listPaths: [getPermissionGroupListQueryKey()[0]],
     onDeleted,

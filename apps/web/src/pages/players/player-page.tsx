@@ -34,11 +34,11 @@ import {
 } from "../moderation/player-standing.tsx";
 import { usePunishmentActions } from "../moderation/punishment-actions.tsx";
 import { SecondAccounts } from "../moderation/second-accounts.tsx";
-import { TablistEntryChip, useRank } from "../permissions/rank-look.tsx";
-import { usePrivacyActions } from "../privacy/privacy-actions.tsx";
+import { TablistEntryChip } from "../permissions/rank-look.tsx";
+import { useRank } from "../permissions/ranks.ts";
 import { useEveryUser } from "../users/every-user.ts";
 import { OnlineBadge } from "./online-badge.tsx";
-import { usePlayerActions } from "./player-actions.tsx";
+import { refOf, usePlayerActions } from "./player-actions.tsx";
 
 // About as tall as the tiles beside it with the box's padding.
 const BODY_WIDTH = 64;
@@ -52,11 +52,10 @@ export function PlayerPage() {
   const player = usePlayerGet(playerId, {
     query: { refetchInterval: LIVE_REFRESH_MS },
   });
-  const actions = usePlayerActions();
+  const actions = usePlayerActions(useLeaveDeleted("/players"));
   const punishments = usePunishmentActions();
   const standing = useStanding(playerId);
   const seesModeration = useCan("moderation:read");
-  const privacy = usePrivacyActions(useLeaveDeleted("/players"));
 
   return (
     <DetailPage
@@ -69,35 +68,20 @@ export function PlayerPage() {
       waits={standing === undefined}
     >
       {(view, loading) => {
-        const online = view.session != null;
-        const ref = {
-          uuid: view.uuid,
-          name: view.name,
-          permissionGroupId: view.permissionGroupId,
-          online,
-          serverId: view.session?.serverId ?? undefined,
-        };
+        const ref = refOf(view);
         return (
           <div className="flex flex-col gap-6">
             <PageHeader
               title={<Value>{view.name}</Value>}
               badges={
                 <>
-                  <OnlineBadge online={online} />
+                  <OnlineBadge online={ref.online} />
                   <StandingBadges standing={standing} />
                 </>
               }
               actions={
                 <>
-                  <MoreMenu
-                    groups={[
-                      privacy.itemsFor({
-                        kind: "player",
-                        id: view.uuid,
-                        name: view.name,
-                      }),
-                    ]}
-                  />
+                  <MoreMenu groups={[actions.moreFor(ref)]} />
                   {actions.can.punish(ref) ? (
                     <Button
                       icon={Gavel}
@@ -106,7 +90,7 @@ export function PlayerPage() {
                       {t("players.actions.punish")}
                     </Button>
                   ) : null}
-                  {actions.can.move && online ? (
+                  {actions.can.move && ref.online ? (
                     <Button
                       icon={ArrowRightLeft}
                       onClick={() => actions.open("transfer", ref)}
@@ -165,7 +149,6 @@ export function PlayerPage() {
             </PageColumns>
             {actions.dialogs}
             {punishments.dialogs}
-            {privacy.dialogs}
           </div>
         );
       }}
@@ -184,6 +167,7 @@ function PlayerFacts({ view }: { view: PlayerView }) {
   const session = view.session ?? null;
   const canSeeServers = useCan("servers:read");
   const at = (iso: string) => format.dateTime(new Date(iso));
+  const today = format.date(new Date(now));
   const rank = useRank(view.permissionGroupId);
 
   return (
@@ -206,7 +190,10 @@ function PlayerFacts({ view }: { view: PlayerView }) {
             label={t("players.detail.connectedFor")}
             value={format.since(new Date(session.connectedAt), now)}
             caption={t("players.detail.since", {
-              at: at(session.connectedAt),
+              at:
+                format.date(new Date(session.connectedAt)) === today
+                  ? format.clock(new Date(session.connectedAt))
+                  : at(session.connectedAt),
             })}
           />
           {canSeeServers ? <ServerTile session={session} /> : null}
@@ -215,7 +202,9 @@ function PlayerFacts({ view }: { view: PlayerView }) {
       <FactTile
         label={t("players.detail.knownFor")}
         value={format.since(new Date(view.firstSeenAt), now)}
-        caption={t("players.detail.firstSeen", { at: at(view.firstSeenAt) })}
+        caption={t("players.detail.firstSeen", {
+          at: format.date(new Date(view.firstSeenAt)),
+        })}
       />
       <FactTile
         label={t("players.columns.rank")}

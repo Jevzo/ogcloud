@@ -505,8 +505,8 @@ description = "Generate the pod labels for Go and Kotlin from contracts/pod-labe
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/pod-labels.yaml -go-package podlabels -go-out data-plane/pkg/podlabels/labels.gen.go -kotlin-package io.ogwars.cloud.controller.kube -kotlin-out control-plane/controller/src/generated/kotlin/io/ogwars/cloud/controller/kube/PodLabels.kt"
 
 [tasks."gen:permission-nodes"]
-description = "Generate the in-game permission nodes for Go and Kotlin from contracts/permission-nodes.yaml"
-run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/permission-nodes.yaml -go-package permissionnodes -go-out data-plane/pkg/permissionnodes/nodes.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/PermissionNodes.kt"
+description = "Generate the in-game permission nodes for Go, Kotlin and the dashboard from contracts/permission-nodes.yaml"
+run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/permission-nodes.yaml -go-package permissionnodes -go-out data-plane/pkg/permissionnodes/nodes.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/PermissionNodes.kt -ts-out packages/i18n/src/generated/permission-nodes.ts"
 
 [tasks."gen:kafka-keys"]
 description = "Generate the fixed Kafka keys for Go and Kotlin from contracts/kafka/keys.yaml"
@@ -554,7 +554,7 @@ depends = ["gen"]
 shell = "bash -c"
 run = """
 set -euo pipefail
-generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/casefileobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/moderationlimits data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated apps/desktop/src-tauri/contract.gen.json)
+generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/casefileobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/moderationlimits data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/i18n/src/generated packages/tokens/src/generated apps/desktop/src-tauri/contract.gen.json)
 if [ -n "$(git status --porcelain --untracked-files=all -- "${generated[@]}")" ]; then
   git status --short -- "${generated[@]}"
   echo "Generated sources are out of date: run 'mise run gen' and commit the result." >&2

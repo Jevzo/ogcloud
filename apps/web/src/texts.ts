@@ -8,6 +8,7 @@ import { useTextPreviewHook } from "@ogcloud/api-client/react";
 import {
   keepPreviousData,
   type QueryClient,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -31,6 +32,10 @@ export function spansOf(
 ): readonly TextSpanView[] {
   return data?.rendering?.[client] ?? NO_SPANS;
 }
+
+/** Whether nothing of a text is seen, such as one that is only spaces or colours. */
+export const isBlank = (spans: readonly TextSpanView[]): boolean =>
+  spans.every((span) => span.text.trim() === "");
 
 /** Checks and previews of one text share an answer. */
 const previewKey = (
@@ -86,6 +91,43 @@ export function useTextPreview(
     queryFn: () => preview(field, settled, values),
     placeholderData: keepPreviousData,
     staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** What several texts read, without their colours, by the text as it is written; one that is unknown is left out. */
+export function usePlainTexts(
+  field: TextPreviewRequestField,
+  texts: readonly string[],
+): { plain: Readonly<Record<string, string>>; pending: boolean } {
+  const preview = usePreview();
+  const each = [...new Set(texts)];
+  return useQueries({
+    queries: each.map((text) => ({
+      queryKey: previewKey(field, text),
+      queryFn: () => preview(field, text),
+      staleTime: Number.POSITIVE_INFINITY,
+    })),
+    // Compared by what it holds, so it stays the same object while nothing changed.
+    combine: (answers) => ({
+      plain: Object.fromEntries(
+        answers.flatMap(({ data }, index) =>
+          data?.rendering == null
+            ? []
+            : [
+                [
+                  each[index],
+                  spansOf({ data })
+                    .map((span) => span.text)
+                    .join(""),
+                ],
+              ],
+        ),
+      ),
+      // Another try after a failure is not waited for.
+      pending: answers.some(
+        (answer) => answer.isLoading && answer.failureCount === 0,
+      ),
+    }),
   });
 }
 

@@ -383,6 +383,20 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}account-remove-totp-${theme}.png` });
   });
 
+  test(`who has a rank and what it allows, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/players?view=everyone&rank=vip", theme);
+    await page.screenshot({ path: `${OUT}players-by-rank-${theme}.png` });
+    await page.getByText("ends in").first().click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}player-drawer-${theme}.png` });
+    await open(page, "/permissions/vip", theme);
+    await page.getByRole("combobox", { name: "Permission node" }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}rank-permissions-${theme}.png` });
+  });
+
   test(`privacy search and new client, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/privacy", theme);

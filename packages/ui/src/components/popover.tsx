@@ -21,6 +21,8 @@ interface PopoverProps
   align?: "start" | "center" | "end";
   className?: string;
   label?: string;
+  /** Before it closes because of a press or a focus elsewhere, which Escape is not. */
+  onLeave?: () => void;
 }
 
 export function Popover({
@@ -29,6 +31,7 @@ export function Popover({
   align = "start",
   className,
   label,
+  onLeave,
   ...root
 }: PopoverProps) {
   return (
@@ -40,6 +43,10 @@ export function Popover({
           sideOffset={6}
           collisionPadding={8}
           aria-label={label}
+          // Not Radix's "pressed outside", which comes only after the click that left.
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) onLeave?.();
+          }}
           className={cn(
             popoverSurface,
             "origin-(--radix-popover-content-transform-origin)",

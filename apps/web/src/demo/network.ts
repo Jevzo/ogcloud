@@ -204,7 +204,7 @@ export class DemoNetwork {
 
   players(name?: string | null, rankId?: string | null): PlayerView[] {
     const start = name?.toLowerCase() ?? "";
-    const now = this.#settle();
+    this.#settle();
     const sessions = new Map(
       this.#present().map(({ uuid, session }) => [uuid, session]),
     );
@@ -222,7 +222,8 @@ export class DemoNetwork {
           rankExpiresAt:
             person.rankEndsAt === null ? null : iso(person.rankEndsAt),
           firstSeenAt: iso(person.firstSeenAt),
-          lastSeenAt: iso(session === null ? person.leftAt : now),
+          // While somebody is on, that is when they joined, as the API stores it.
+          lastSeenAt: session?.connectedAt ?? iso(person.leftAt),
           session,
         };
       });

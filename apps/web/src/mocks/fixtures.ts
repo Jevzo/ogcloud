@@ -644,8 +644,8 @@ export const knownPlayers: PlayerView[] = [
         ? new Date(MOCK_NOW + (index + 3) * 86_400_000).toISOString()
         : null,
     firstSeenAt: minutesAgo(60 * 24 * (20 + index * 9)),
-    lastSeenAt: minutesAgo(index * 7),
-    session: null,
+    lastSeenAt: player.session.connectedAt,
+    session: player.session,
   })),
   ...AWAY.map(({ name, firstSeenDays, lastSeenMinutes }, index) => ({
     uuid: `5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5c${index.toString(16).padStart(2, "0")}`,
@@ -658,13 +658,12 @@ export const knownPlayers: PlayerView[] = [
   })),
 ];
 
-/** A player by id, online with their session when they are. */
+/** A player by id; an unknown one gets the first. */
 export function playerById(uuid: string): PlayerView {
   const known =
     knownPlayers.find((player) => player.uuid === uuid) ?? knownPlayers[0];
   if (known === undefined) throw new Error("The player fixture is empty");
-  const online = onlinePlayers.find((player) => player.uuid === known.uuid);
-  return { ...known, session: online?.session ?? null };
+  return known;
 }
 
 export const permissionGroups: PermissionGroupView[] = [
@@ -743,7 +742,7 @@ export const permissionGroups: PermissionGroupView[] = [
   },
 ];
 
-/** A permission group by id; unknown ids get the first one. */
+/** A rank by id; unknown ids get the first one. */
 export function permissionGroupById(id: string): PermissionGroupView {
   const found =
     permissionGroups.find((group) => group.id === id) ?? permissionGroups[0];
@@ -965,6 +964,13 @@ export const auditEntries: AuditEntryView[] = [
     31,
   ],
   [
+    "POST /api/v1/players/{uuid}/transfer",
+    "players",
+    String(onlinePlayers[1]?.uuid),
+    OWN_ACTOR,
+    52,
+  ],
+  [
     "DELETE /api/v1/npcs/{id}",
     "npcs",
     "0195b1d2-7c4e-7a10-9f3e-0000000a0004",
@@ -972,6 +978,27 @@ export const auditEntries: AuditEntryView[] = [
     95,
   ],
   ["PUT /api/v1/network", "network", "", "client:ogcloud-discord-bot", 180],
+  [
+    "PUT /api/v1/players/{uuid}/rank",
+    "players",
+    String(onlinePlayers[1]?.uuid),
+    OWN_ACTOR,
+    1_250,
+  ],
+  [
+    "GET /api/v1/privacy/players/{uuid}",
+    "privacy",
+    "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5c00",
+    OWN_ACTOR,
+    1_300,
+  ],
+  [
+    "POST /api/v1/privacy/players/{uuid}/erasure",
+    "privacy",
+    "erased-7f0c5e1a",
+    OWN_ACTOR,
+    2_900,
+  ],
 ].map(([action, targetType, targetId, actor, minutes], index) => ({
   id: `0195b1d2-7c4e-7a10-9f3e-0000000b${index.toString().padStart(4, "0")}`,
   occurredAt: minutesAgo(Number(minutes)),
