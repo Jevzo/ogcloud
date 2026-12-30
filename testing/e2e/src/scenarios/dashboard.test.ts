@@ -51,8 +51,8 @@ test("a group is created from a modpack in the dashboard, and an unfit pack is r
     await imported.waitFor({ timeout: IMPORT_TIMEOUT_MS });
     await imported.getByRole("button", { name: "Make active" }).click();
     await dialog.getByRole("button", { name: "Make active" }).click();
-    // Exact, since the toast is announced to screen readers in a line of its own too.
-    await page.getByText("Active version changed", { exact: true }).waitFor();
+    // From its start, since the toast is announced to screen readers in a line of its own too.
+    await page.getByText(/^Active now: /).waitFor();
 
     await page.getByRole("button", { name: "Import modpack" }).click();
     await dialog.getByRole("radio", { name: "File" }).click();
