@@ -37,7 +37,7 @@ import {
 } from "../../editing.tsx";
 import { loadFailure, useSend } from "../../errors.ts";
 import { keepingMaintenance, settingsSchema } from "../../form.tsx";
-import { JobNotes, useJobStarted } from "../../jobs.tsx";
+import { JobNotes, useStartJob } from "../../jobs.tsx";
 import { EulaLink } from "../../links.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { LookCard } from "../../look-card.tsx";
@@ -90,21 +90,21 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const overview = useOverviewGet({ query: { enabled: canReadOverview } });
   const client = useQueryClient();
   const update = useNetworkUpdate();
-  const jobStarted = useJobStarted();
   const restartNetwork = useNetworkRestart();
   const setMaintenance = useSetNetworkMaintenance();
   // The API restarts only a network in maintenance.
-  const restart = useSend(
+  const restart = useStartJob(
     async (batchSize: number) => {
       if (!view.settings.maintenance) await setMaintenance(true);
       return restartNetwork.mutateAsync({ data: { batchSize } });
     },
-    { done: jobStarted(t("network.restart.started")) },
+    () => t("network.restart.started"),
   );
   const rotateToken = useNetworkRotateForwardingToken();
-  const rotate = useSend(() => rotateToken.mutateAsync(), {
-    done: jobStarted(t("network.rotate.started")),
-  });
+  const rotate = useStartJob(
+    () => rotateToken.mutateAsync(),
+    () => t("network.rotate.started"),
+  );
   const pending = usePendingAction<NetworkAction, true>();
   const section = useSectionInView(SECTION_IDS);
   const validators = {

@@ -29,7 +29,7 @@ import {
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSend } from "../../errors.ts";
-import { useJobStarted } from "../../jobs.tsx";
+import { useStartJob } from "../../jobs.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useCanOpen } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
@@ -59,14 +59,14 @@ function useGroupMutations() {
   const remove = useGroupDeleteHook();
   const restore = useGroupRestoreHook();
   const client = useQueryClient();
-  const refresh = () =>
+  const refresh = (...more: string[]) =>
     invalidatePaths(client, [
       getGroupListQueryKey()[0],
       getGroupDeletedQueryKey()[0],
       getOverviewGetQueryKey()[0],
-      getJobListQueryKey()[0],
+      ...more,
     ]);
-  const settle = { onSettled: refresh };
+  const settle = { onSettled: () => refresh() };
   return {
     maintenance: useMutation({
       mutationFn: (change: { id: string; on: boolean }) =>
@@ -81,8 +81,8 @@ function useGroupMutations() {
     resume: useMutation({ mutationFn: (id: string) => resume(id), ...settle }),
     remove: useMutation({
       mutationFn: (id: string) => remove(id),
-      // Not waited for, so a group's page is left before a read says that it is gone.
-      onSettled: () => void refresh(),
+      // Not waited for, so a group's page is left before a read says that it is gone. Deleting is a job, too.
+      onSettled: () => void refresh(getJobListQueryKey()[0]),
     }),
     restore: useMutation({
       mutationFn: (id: string) => restore(id),
@@ -111,7 +111,6 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   const canRequest = useCan("servers:command");
   const canOpen = useCanOpen("/groups");
   const mutations = useGroupMutations();
-  const jobStarted = useJobStarted();
   const effectOf = useMaintenanceEffect();
   const endMaintenance = useSend(
     (id: string) => mutations.maintenance.mutateAsync({ id, on: false }),
@@ -127,17 +126,14 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   const restore = useSend(mutations.restore.mutateAsync, {
     done: (_, id) => t("groups.actions.restored", { id }),
   });
-  const restart = useSend(
+  const restart = useStartJob(
     async ({ group, batchSize }: { group: GroupState; batchSize: number }) => {
       const { id } = group;
       if (!group.maintenance)
         await mutations.maintenance.mutateAsync({ id, on: true });
       return mutations.restart.mutateAsync({ id, batchSize });
     },
-    {
-      done: (_, { group: { id } }) =>
-        jobStarted(t("groups.actions.restarting", { id })),
-    },
+    ({ group: { id } }) => t("groups.actions.restarting", { id }),
   );
   const remove = useSend(mutations.remove.mutateAsync, {
     done: (_, id) => ({

@@ -10,8 +10,8 @@ import { Package, RefreshCw } from "lucide-react";
 import { Fragment, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn } from "../../columns.tsx";
-import { loadFailure, useSend } from "../../errors.ts";
-import { useJobStarted } from "../../jobs.tsx";
+import { loadFailure } from "../../errors.ts";
+import { useStartJob } from "../../jobs.tsx";
 import { GroupLink } from "../../links.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
@@ -45,10 +45,9 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
   const rollout = useRuntimeRollout();
   const pending = usePendingAction<"rollout", RuntimeProfileView>();
   const name = pending.target?.name ?? "";
-  const jobStarted = useJobStarted();
-  const send = useSend(rollout.mutateAsync, {
-    done: jobStarted(t("network.runtime.started", { name })),
-  });
+  const send = useStartJob(rollout.mutateAsync, () =>
+    t("network.runtime.started", { name }),
+  );
 
   const profileColumns = useMemo(
     () =>

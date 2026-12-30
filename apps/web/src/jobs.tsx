@@ -1,6 +1,7 @@
 import type { JobView } from "@ogcloud/api-client";
-import { useJobList } from "@ogcloud/api-client/react";
-import { Button, Note, type ToastOptions, type Tone } from "@ogcloud/ui";
+import { getJobListQueryKey, useJobList } from "@ogcloud/api-client/react";
+import { Button, Note, type Tone } from "@ogcloud/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   CircleCheck,
@@ -12,9 +13,11 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSend } from "./errors.ts";
 import { Load } from "./load.tsx";
 import { useRuntimeName } from "./pages/network/runtime-names.ts";
 import { useCanOpen } from "./permissions.ts";
+import { invalidatePaths } from "./queries.ts";
 import { HOUR_MS, MINUTE_MS, RUNNING_REFRESH_MS } from "./timing.ts";
 
 // The API names kinds as dotted strings (the domain's JobKinds); the catalog cannot use dots in keys.
@@ -70,22 +73,31 @@ export function useJobName(): {
   return { kindOf, nameOf };
 }
 
-/** The toast about a job that just started, with the way to where all of them stand. */
-export function useJobStarted(): (message: string) => ToastOptions {
+/**
+ * Starts a job and says so, with the way to where all of them stand. The jobs are read again at once, since a page's
+ * note about its own would otherwise wait for the live event.
+ */
+export function useStartJob<A, R>(
+  start: (sent: A) => Promise<R>,
+  started: (sent: A) => string,
+): (sent: A) => Promise<boolean> {
   const { t } = useTranslation("web");
+  const client = useQueryClient();
   const navigate = useNavigate();
   const canOpen = useCanOpen("/activity");
-  return (message) =>
-    canOpen
-      ? {
-          message,
-          action: {
-            label: t("actions.show"),
-            onPress: () =>
-              void navigate({ to: "/activity", search: { section: "jobs" } }),
-          },
-        }
-      : { message };
+  return useSend(start, {
+    done: (_, sent) => ({
+      message: started(sent),
+      ...(canOpen && {
+        action: {
+          label: t("actions.show"),
+          onPress: () =>
+            void navigate({ to: "/activity", search: { section: "jobs" } }),
+        },
+      }),
+    }),
+    onDone: () => void invalidatePaths(client, [getJobListQueryKey()[0]]),
+  });
 }
 
 const RECENT_JOBS = 50;
