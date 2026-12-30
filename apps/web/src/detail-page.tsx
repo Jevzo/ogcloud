@@ -119,6 +119,8 @@ interface DetailPageProps<T>
   extends Omit<DetailFallbackProps, "missing">,
     WhenLoadedProps<T> {
   idOf: (subject: T) => string;
+  /** What decides whether a note stands above the page is still on its way, so nothing moves down once it is known. */
+  waits?: boolean;
 }
 
 /** The page of one record: its skeleton while it loads, then the record, or why there is none and the way back. */
@@ -126,14 +128,15 @@ export function DetailPage<T>({
   area,
   icon,
   query,
+  subject,
+  waits = false,
   ...loaded
 }: DetailPageProps<T>) {
-  const { subject } = loaded;
   const missing = subject === undefined && query.data !== undefined;
   if (missing || isUnavailable(query)) {
     return (
       <DetailFallback area={area} icon={icon} query={query} missing={missing} />
     );
   }
-  return <WhenLoaded {...loaded} />;
+  return <WhenLoaded {...loaded} subject={waits ? undefined : subject} />;
 }
