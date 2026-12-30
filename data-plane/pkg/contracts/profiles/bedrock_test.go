@@ -24,9 +24,12 @@ type fakeBedrock struct {
 	newest string
 }
 
-func (f fakeBedrock) LatestVersion(context.Context) (string, error) {
+func (f fakeBedrock) LatestVersion(_ context.Context, line string) (string, error) {
 	if f.newest == "" {
 		return "", errors.New("no versions")
+	}
+	if line != "" {
+		return line + ".2", nil
 	}
 	return f.newest, nil
 }
@@ -87,8 +90,23 @@ func TestUpdateBedrock(t *testing.T) {
 	}
 }
 
+func TestUpdateBedrockStaysOnThePinsLine(t *testing.T) {
+	held := strings.Replace(pinnedBedrock, "    version:", "    line: \"2.12\"\n    version:", 1)
+	source := fakeBedrock{fakeBuilds{"2.12.2": {Build: 1352, URL: "u", SHA256: strings.Repeat("3", 64), Source: "s"}, "2.13.0": {Build: 7}}, "2.13.0"}
+
+	out, bumps, err := UpdateBedrock(context.Background(), []byte(held), map[string]BedrockSource{"geyser": source})
+
+	want := Bump{ID: "geyser", From: "2.12.2 build 1351", To: "2.12.2 build 1352"}
+	if err != nil || len(bumps) != 1 || bumps[0] != want {
+		t.Fatalf("UpdateBedrock() = %v, %v, want %v", bumps, err, want)
+	}
+	if !strings.Contains(string(out), "    line: \"2.12\"\n") {
+		t.Errorf("the line is gone:\n%s", out)
+	}
+}
+
 func TestBibliothekLatestVersionComparesNumbersAndSkipsPreReleases(t *testing.T) {
-	versions := `["2.9.6", "2.12.2", "2.12.0", "2.13.0-SNAPSHOT"]`
+	versions := `["2.9.6", "2.12.2", "2.12.0", "2.13.0-SNAPSHOT", "2.1.9"]`
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v2/projects/geyser" {
 			http.NotFound(w, r)
@@ -99,11 +117,13 @@ func TestBibliothekLatestVersionComparesNumbersAndSkipsPreReleases(t *testing.T)
 	defer api.Close()
 	geyser := BibliothekBuilds{Lookup: lookupUntil(t, api, "2026-12-18"), Project: "geyser"}
 
-	if got, err := geyser.LatestVersion(context.Background()); err != nil || got != "2.12.2" {
-		t.Errorf("LatestVersion() = %q, %v, want 2.12.2", got, err)
+	for line, want := range map[string]string{"": "2.12.2", "2.9": "2.9.6", "2.1": "2.1.9"} {
+		if got, err := geyser.LatestVersion(context.Background(), line); err != nil || got != want {
+			t.Errorf("LatestVersion(%q) = %q, %v, want %s", line, got, err, want)
+		}
 	}
 	versions = `["2.13.0-SNAPSHOT"]`
-	if _, err := geyser.LatestVersion(context.Background()); err == nil || !strings.Contains(err.Error(), "no stable version") {
+	if _, err := geyser.LatestVersion(context.Background(), ""); err == nil || !strings.Contains(err.Error(), "no stable version") {
 		t.Errorf("LatestVersion() error = %v, want no stable version", err)
 	}
 }
@@ -117,6 +137,7 @@ func TestValidateRejectsInvalidBedrockPins(t *testing.T) {
 		{"no pins", func(c *Catalog) { c.Bedrock = nil }, "must pin geyser and floodgate"},
 		{"one pin twice", func(c *Catalog) { c.Bedrock[1] = c.Bedrock[0] }, "must pin geyser and floodgate"},
 		{"no build", func(c *Catalog) { c.Bedrock[0].Build = 0 }, "positive build"},
+		{"another line than its version's", func(c *Catalog) { c.Bedrock[0].Line = "2.1" }, "is not of the line 2.1"},
 		{"jar from elsewhere", func(c *Catalog) { c.Bedrock[0].URL = "https://example.com/geyser.jar" }, "url must start with"},
 		{"bad hash", func(c *Catalog) { c.Bedrock[1].SHA256 = "abc" }, "sha256 must be"},
 		{"source from elsewhere", func(c *Catalog) { c.Bedrock[1].Source = "https://example.com" }, "source must start with"},
