@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { loadFailure, useSend } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
 import { LoadFailed } from "../../load-failed.tsx";
+import { DAY_SECONDS, SECOND_MS } from "../../timing.ts";
 import { isLength, LengthInput } from "./length-input.tsx";
 import {
   lengthOf,
@@ -36,8 +37,6 @@ interface Own {
   length: number | null;
 }
 
-const DAY_SECONDS = 86_400;
-const SECOND_MS = 1_000;
 const NOTHING: Own = { kind: undefined, reason: "", length: DAY_SECONDS };
 
 /** What pressing the button would do. */

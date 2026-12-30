@@ -19,10 +19,10 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Deletion, useDeleteRecord } from "../../delete-action.tsx";
 import { useSend } from "../../errors.ts";
+import { NewPasswordField, passwordProblem } from "../../passwords.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { isOwner, useCan, useIsOwner, useMe } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
-import { NewPasswordField, passwordProblem } from "./new-password-field.tsx";
 import { useRoleNames } from "./role-names.ts";
 
 export type UserAction = "reset" | "signOut" | "unlink";

@@ -1,5 +1,6 @@
 import { useServerList } from "@ogcloud/api-client/react";
 import { useCallback } from "react";
+import { NO_VALUE } from "../../format.ts";
 import { useCan } from "../../permissions.ts";
 
 const SHORT_ID = 8;
@@ -14,7 +15,7 @@ export function useServerName(): (
   return useCallback(
     (serverId) =>
       serverId == null
-        ? "—"
+        ? NO_VALUE
         : (servers?.find((server) => server.id === serverId)?.displayName ??
           serverId.slice(0, SHORT_ID)),
     [servers],

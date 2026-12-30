@@ -20,11 +20,11 @@ import { useTranslation } from "react-i18next";
 import { loadFailure, useSend } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { invalidatePaths } from "../../queries.ts";
-import { SESSION_FOLLOWS_MS } from "../../timing.ts";
+import { SECOND_MS, SESSION_FOLLOWS_MS } from "../../timing.ts";
+import { useRank } from "../permissions/rank-look.tsx";
 
 // The API takes v1's duration text (D-0102); whole seconds until the chosen time say the same.
 const PERMANENT_DURATION = "-1";
-const SECOND_MS = 1_000;
 
 function durationUntil(until: Date | null, now: number): string {
   if (until === PERMANENT) return PERMANENT_DURATION;
@@ -75,8 +75,9 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
     },
   });
 
+  const rank = useRank(group);
   const send = useSend(setRank.mutateAsync, {
-    done: t("players.rank.done", { name: player.name, group }),
+    done: t("players.rank.done", { name: player.name, group: rank.name }),
   });
 
   return (

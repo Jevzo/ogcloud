@@ -19,7 +19,7 @@ import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { useActionName, useActionOptions } from "../../audit-action.ts";
 import { agoColumn, monoColumn } from "../../columns.tsx";
-import { DetailRow, Details } from "../../details.tsx";
+import { DetailRow, Details, Mono } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
 import { useListFilters } from "../../list-filters.ts";
@@ -197,15 +197,15 @@ function AuditDrawer({
           <Ago at={entry.occurredAt} className="" />
         </DetailRow>
         <DetailRow label={t("activity.audit.actor")}>
-          <span className="font-mono text-mono break-all">{entry.actor}</span>
+          <Mono className="break-all">{entry.actor}</Mono>
         </DetailRow>
         <DetailRow label={t("activity.audit.target")}>
-          <span className="font-mono text-mono break-all">
+          <Mono className="break-all">
             {`${entry.targetType} ${entry.targetId}`.trim()}
-          </span>
+          </Mono>
         </DetailRow>
         <DetailRow label={t("activity.audit.recordedAs")}>
-          <span className="font-mono text-mono break-all">{entry.action}</span>
+          <Mono className="break-all">{entry.action}</Mono>
         </DetailRow>
       </Details>
       {metadata.length === 0 ? null : (
@@ -214,7 +214,7 @@ function AuditDrawer({
           <Details>
             {metadata.map(([key, value]) => (
               <DetailRow key={key} label={key}>
-                <span className="font-mono text-mono break-all">{value}</span>
+                <Mono className="break-all">{value}</Mono>
               </DetailRow>
             ))}
           </Details>

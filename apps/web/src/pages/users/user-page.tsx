@@ -16,7 +16,7 @@ import { z } from "zod";
 import { Ago } from "../../ago.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { DetailRow } from "../../details.tsx";
+import { DetailRow, Mono } from "../../details.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
@@ -166,9 +166,7 @@ function UserEditor({ user }: { user: UserView }) {
               {user.linkedPlayerName == null ? (
                 <span className="text-text-3">{t("users.notLinked")}</span>
               ) : (
-                <span className="font-mono text-mono">
-                  {user.linkedPlayerName}
-                </span>
+                <Mono>{user.linkedPlayerName}</Mono>
               )}
             </DetailRow>
             <DetailRow label={t("users.columns.lastLogin")}>

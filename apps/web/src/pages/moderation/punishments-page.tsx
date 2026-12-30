@@ -14,6 +14,7 @@ import { Gavel } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn } from "../../columns.tsx";
+import { Unknown } from "../../details.tsx";
 import { PlayerLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListPage } from "../../list-page.tsx";
@@ -119,7 +120,7 @@ export function PunishmentsPage() {
           header: () => t("punishments.columns.length"),
           cell: ({ row: { original } }) =>
             original.kind === "KICK" ? (
-              <span className="text-text-2">—</span>
+              <Unknown />
             ) : (
               lengthText(lengthOf(original))
             ),

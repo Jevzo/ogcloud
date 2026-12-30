@@ -1,5 +1,6 @@
 import type { columnsFor } from "@ogcloud/ui";
 import { Ago } from "./ago.tsx";
+import { Mono } from "./details.tsx";
 
 type Columns<T extends object> = ReturnType<typeof columnsFor<T>>;
 
@@ -29,8 +30,6 @@ export function monoColumn<T extends object>(
     id,
     header: () => header,
     ...(truncated ? { meta: { text: "short" } } : {}),
-    cell: (cell) => (
-      <span className="font-mono text-mono text-text-2">{cell.getValue()}</span>
-    ),
+    cell: (cell) => <Mono className="text-text-2">{cell.getValue()}</Mono>,
   });
 }

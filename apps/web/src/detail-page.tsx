@@ -1,4 +1,4 @@
-import { Button, EmptyState, Loading } from "@ogcloud/ui";
+import { Button, EmptyState, Loading, linkLook } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { type LucideIcon, RotateCw } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
@@ -59,7 +59,7 @@ export function DetailFallback({
   const back = (
     <Link
       {...(area === "chatRules" ? CHAT_RULE_LIST : { to: `/${area}` })}
-      className="font-label text-accent"
+      className={linkLook}
     >
       {t(`${area}.detail.back`)}
     </Link>

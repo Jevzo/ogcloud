@@ -9,20 +9,18 @@ import {
   useServerList,
 } from "@ogcloud/api-client/react";
 import {
-  Badge,
   Button,
   cn,
   FactTile,
   Loading,
   MoreMenu,
   PageHeader,
+  type Tone,
   Value,
 } from "@ogcloud/ui";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
   ArrowRightLeft,
-  CircleCheck,
-  CircleDashed,
   Crown,
   Download,
   Gavel,
@@ -35,7 +33,7 @@ import { useTranslation } from "react-i18next";
 import { useActionName } from "../../audit-action.ts";
 import { PlayerBody } from "../../avatar.tsx";
 import { DetailFallback, isUnavailable } from "../../detail-page.tsx";
-import { DetailRow } from "../../details.tsx";
+import { DetailRow, Unknown } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
 import { useFormat } from "../../format.ts";
@@ -55,11 +53,11 @@ import {
 } from "../moderation/player-standing.tsx";
 import { usePunishmentActions } from "../moderation/punishment-actions.tsx";
 import { SecondAccounts } from "../moderation/second-accounts.tsx";
-import { TablistEntryChip } from "../permissions/rank-look.tsx";
+import { TablistEntryChip, useRank } from "../permissions/rank-look.tsx";
 import { usePrivacyActions } from "../privacy/privacy-actions.tsx";
 import { useEveryUser } from "../users/every-user.ts";
+import { OnlineBadge } from "./online-badge.tsx";
 import { usePlayerActions } from "./player-actions.tsx";
-import { useRankDisplay } from "./rank-cell.tsx";
 
 // About as tall as the tiles beside it with the box's padding.
 const BODY_WIDTH = 64;
@@ -103,15 +101,7 @@ export function PlayerPage() {
           title={<Value>{view.name}</Value>}
           badges={
             <>
-              {online ? (
-                <Badge tone="success" icon={CircleCheck}>
-                  {t("players.detail.onlineNow")}
-                </Badge>
-              ) : (
-                <Badge tone="neutral" icon={CircleDashed}>
-                  {t("players.detail.offline")}
-                </Badge>
-              )}
+              <OnlineBadge online={online} />
               <StandingBadges standing={standing} />
             </>
           }
@@ -202,7 +192,7 @@ function PlayerFacts({ view }: { view: PlayerView }) {
   const session = view.session ?? null;
   const canSeeServers = useCan("servers:read");
   const at = (iso: string) => format.dateTime(new Date(iso));
-  const display = useRankDisplay(view.permissionGroupId);
+  const rank = useRank(view.permissionGroupId);
 
   return (
     // Offline drops the session's two tiles for one, so the row keeps no empty column.
@@ -238,10 +228,10 @@ function PlayerFacts({ view }: { view: PlayerView }) {
       <FactTile
         label={t("players.columns.rank")}
         value={
-          display === undefined ? (
-            view.permissionGroupId
+          rank.display === undefined ? (
+            rank.name
           ) : (
-            <TablistEntryChip display={display} name={view.name} />
+            <TablistEntryChip display={rank.display} name={view.name} />
           )
         }
         caption={
@@ -270,7 +260,7 @@ function ServerTile({ session }: { session: SessionView }) {
         label={t("players.detail.onServer")}
         value={
           server === undefined ? (
-            "—"
+            <Unknown />
           ) : (
             <Link
               to="/servers/$serverId"
@@ -301,32 +291,32 @@ function ServerTile({ session }: { session: SessionView }) {
 const CHANGES: readonly {
   match: RegExp;
   icon: LucideIcon;
-  tint: string;
+  tone: Tone;
 }[] = [
   {
     match: /\/rank$/,
     icon: Crown,
-    tint: "bg-accent-soft text-accent",
+    tone: "info",
   },
   {
     match: /\/transfer$/,
     icon: ArrowRightLeft,
-    tint: "bg-info-soft text-info",
+    tone: "info",
   },
   {
     match: /\/punishments(\/|$)/,
     icon: Gavel,
-    tint: "bg-warning-soft text-warning",
+    tone: "warning",
   },
   {
     match: /\/notes(\/|$)/,
     icon: StickyNote,
-    tint: "bg-surface-3 text-text-2",
+    tone: "neutral",
   },
   {
     match: /^GET \/api\/v1\/privacy\//,
     icon: Download,
-    tint: "bg-surface-3 text-text-2",
+    tone: "neutral",
   },
 ];
 
@@ -352,7 +342,7 @@ function RecentChanges({ uuid, enabled }: { uuid: string; enabled: boolean }) {
           ? "players.detail.changes.empty"
           : "players.detail.changes.emptyLately",
       )}
-      all={<ActivityLink section="audit" />}
+      all={<ActivityLink section="audit" narrowed={{ targetId: uuid }} />}
       loading={audit.isPending}
       failure={loadFailure(audit, t)}
     >
@@ -370,7 +360,7 @@ function ChangeItem({ entry }: { entry: AuditEntryView }) {
   return (
     <EventItem
       icon={change?.icon ?? History}
-      tint={change?.tint ?? "bg-surface-3 text-text-2"}
+      tone={change?.tone ?? "neutral"}
       title={nameOf(entry.action)}
       detail={t("players.detail.changes.by", { actor: entry.actor })}
       at={entry.occurredAt}

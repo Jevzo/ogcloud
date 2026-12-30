@@ -11,7 +11,6 @@ import { useCan, useCanOpen } from "../../permissions.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
 import {
   KIND_LOOK,
-  KIND_TINT,
   lengthOf,
   sentenceKey,
   useLengthText,
@@ -58,10 +57,7 @@ export function SecondAccounts({
               return (
                 <EventItem
                   key={playerUuid}
-                  icon={ban == null ? User : KIND_LOOK.BAN.icon}
-                  tint={
-                    ban == null ? "bg-surface-3 text-text-2" : KIND_TINT.BAN
-                  }
+                  {...(ban == null ? { icon: User } : KIND_LOOK.BAN)}
                   title={playerName}
                   detail={
                     ban == null

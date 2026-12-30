@@ -12,6 +12,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { WEB_CLIENT } from "../../auth.ts";
 import { loadFailure, useSend } from "../../errors.ts";
+import { ItemRow } from "../../item-row.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { placeholderLogin, placeholderRows } from "../../placeholders.ts";
 
@@ -97,55 +98,38 @@ export function LoginsCard() {
       <Loading when={loading}>
         <ul className="flex flex-col">
           {list.map((login) => (
-            <li
+            <ItemRow
               key={login.id}
-              className="flex items-center gap-3 border-border-subtle border-t py-2.5 first:border-t-0 first:pt-0"
-            >
-              {login.clientId === WEB_CLIENT ? (
-                <AppWindow
-                  aria-hidden="true"
-                  size={18}
-                  className="shrink-0 text-text-2"
-                />
-              ) : (
-                <MonitorSmartphone
-                  aria-hidden="true"
-                  size={18}
-                  className="shrink-0 text-text-2"
-                />
-              )}
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span
-                  data-skeleton=""
-                  className="flex items-center gap-2 self-start font-label"
-                >
+              icon={
+                login.clientId === WEB_CLIENT ? AppWindow : MonitorSmartphone
+              }
+              title={
+                <>
                   {appOf(login)}
                   {login.current ? (
                     <Badge tone="highlight">
                       {t("account.logins.thisDevice")}
                     </Badge>
                   ) : null}
-                </span>
-                <span
-                  data-skeleton=""
-                  className="self-start text-meta text-text-3"
-                >
-                  <Trans
-                    t={t}
-                    i18nKey="account.logins.detail"
-                    components={{
-                      signedIn: <Ago at={login.signedInAt} className="" />,
-                      active: <Ago at={login.lastActiveAt} className="" />,
-                    }}
-                  />
-                </span>
-              </span>
+                </>
+              }
+              detail={
+                <Trans
+                  t={t}
+                  i18nKey="account.logins.detail"
+                  components={{
+                    signedIn: <Ago at={login.signedInAt} className="" />,
+                    active: <Ago at={login.lastActiveAt} className="" />,
+                  }}
+                />
+              }
+            >
               {login.current ? null : (
                 <Button size="sm" onClick={() => signOut(login)}>
                   {t("account.logins.signOut")}
                 </Button>
               )}
-            </li>
+            </ItemRow>
           ))}
         </ul>
       </Loading>

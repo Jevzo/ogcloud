@@ -179,9 +179,9 @@ export function OnlineTable({
               onlineColumns.accessor("session.serverId", {
                 header: () => t("players.columns.server"),
                 cell: (cell) => (
-                  <span className="font-mono text-mono text-text-2">
+                  <Mono className="text-text-2">
                     {serverName(cell.getValue())}
-                  </span>
+                  </Mono>
                 ),
               }),
             ]),
@@ -191,9 +191,9 @@ export function OnlineTable({
               onlineColumns.accessor("session.proxyId", {
                 header: () => t("players.columns.proxy"),
                 cell: (cell) => (
-                  <span className="font-mono text-mono text-text-2">
+                  <Mono className="text-text-2">
                     {serverName(cell.getValue())}
-                  </span>
+                  </Mono>
                 ),
               }),
             ]),

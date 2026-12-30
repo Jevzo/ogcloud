@@ -22,7 +22,7 @@ import { Layers, Plus, Undo2 } from "lucide-react";
 import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { DetailRow, Mono } from "../../details.tsx";
+import { DetailRow, Mono, Unknown } from "../../details.tsx";
 import { GroupLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { SearchFilter } from "../../list-page.tsx";
@@ -50,7 +50,6 @@ interface GroupRow {
 }
 
 const columns = columnsFor<GroupRow>();
-const UNKNOWN = "—";
 const PLACEHOLDER_ROW: GroupRow = {
   view: placeholderGroup,
   live: placeholderGroupOverview,
@@ -329,7 +328,7 @@ type Live = Pick<GroupRow, "live">;
 
 function Servers({ live }: Live) {
   return live === undefined ? (
-    UNKNOWN
+    <Unknown />
   ) : (
     <ServerCount running={live.running} pending={live.pending} />
   );
@@ -337,12 +336,12 @@ function Servers({ live }: Live) {
 
 function Players({ live }: Live) {
   return live === undefined ? (
-    UNKNOWN
+    <Unknown />
   ) : (
     <Load value={live.players} max={live.capacity} />
   );
 }
 
 function Status({ live }: Live) {
-  return live === undefined ? UNKNOWN : <GroupStatusBadge group={live} />;
+  return live === undefined ? <Unknown /> : <GroupStatusBadge group={live} />;
 }

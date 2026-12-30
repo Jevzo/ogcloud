@@ -40,6 +40,7 @@ import { useCallback, useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn, monoColumn } from "../../columns.tsx";
 import { useDeleteRecord } from "../../delete-action.tsx";
+import { Mono } from "../../details.tsx";
 import { loadFailure, useFailureToast, useSend } from "../../errors.ts";
 import { openDownload, uploadWithProgress } from "../../files.ts";
 import { useFormat } from "../../format.ts";
@@ -174,9 +175,7 @@ export function TemplatesPanel({
           header: () => t("templates.columns.version"),
           cell: (cell) => (
             <span className="flex items-center gap-2">
-              <span className="font-mono text-mono">
-                {cell.getValue().slice(0, SHORT_HASH)}
-              </span>
+              <Mono>{cell.getValue().slice(0, SHORT_HASH)}</Mono>
               {cell.row.original.active ? (
                 <Badge tone="success" icon={CircleCheck}>
                   {t("templates.active")}

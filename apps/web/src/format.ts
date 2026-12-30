@@ -1,8 +1,16 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { GIB, MIB } from "./quantity.ts";
+import {
+  DAY_SECONDS,
+  HOUR_SECONDS,
+  MINUTE_SECONDS,
+  SECOND_MS,
+} from "./timing.ts";
 
-const SECOND_MS = 1_000;
+/** Stands for a value that there is not; in a page of its own it is `<Unknown />`. */
+export const NO_VALUE = "—";
+
 const BYTE_UNITS = [
   "byte",
   "kilobyte",
@@ -12,9 +20,9 @@ const BYTE_UNITS = [
 ] as const;
 const BYTE_STEP = 1_000;
 const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
-  ["day", 86_400],
-  ["hour", 3_600],
-  ["minute", 60],
+  ["day", DAY_SECONDS],
+  ["hour", HOUR_SECONDS],
+  ["minute", MINUTE_SECONDS],
   ["second", 1],
 ];
 

@@ -57,9 +57,7 @@ export function NpcsPage() {
           header: () => t("npcs.columns.location"),
           enableSorting: false,
           cell: (cell) => (
-            <span className="font-mono text-mono text-text-2">
-              {placeOf(cell.getValue())}
-            </span>
+            <Mono className="text-text-2">{placeOf(cell.getValue())}</Mono>
           ),
         }),
         columns.accessor((npc) => clicksOf(npc, t), {

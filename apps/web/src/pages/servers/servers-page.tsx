@@ -11,6 +11,7 @@ import { Plus, Server, SquareTerminal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
+import { Unknown } from "../../details.tsx";
 import { GroupLink, ServerLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListPage, SearchFilter } from "../../list-page.tsx";
@@ -108,7 +109,7 @@ export function ServersPage() {
           const game = cell.getValue();
           return (
             <span className="text-text-2">
-              {game == null ? "—" : t(`servers.game.${game}`)}
+              {game == null ? <Unknown /> : t(`servers.game.${game}`)}
             </span>
           );
         },

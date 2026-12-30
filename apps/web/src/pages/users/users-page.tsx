@@ -28,11 +28,11 @@ import { useSend } from "../../errors.ts";
 import { RECORD_LINK } from "../../links.tsx";
 import { ListPage } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
+import { NewPasswordField, passwordProblem } from "../../passwords.tsx";
 import { useIsOwner, useMe } from "../../permissions.ts";
 import { placeholderUser } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { RecordList } from "../../record-list.tsx";
-import { NewPasswordField, passwordProblem } from "./new-password-field.tsx";
 import { useRoleNames } from "./role-names.ts";
 import { SignInRulesCard } from "./sign-in-rules-card.tsx";
 import { useUserActions } from "./user-actions.tsx";
@@ -97,7 +97,7 @@ export function UsersPage() {
             cell.getValue() === "" ? (
               <span className="text-text-3">{t("users.notLinked")}</span>
             ) : (
-              <span className="font-mono text-mono">{cell.getValue()}</span>
+              <Mono>{cell.getValue()}</Mono>
             ),
         }),
         agoColumn(

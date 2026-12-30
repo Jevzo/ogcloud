@@ -1,5 +1,5 @@
 import { CheckedField, Select } from "@ogcloud/ui";
-import { useTranslation } from "react-i18next";
+import { useGroupChoice } from "./group-ids.ts";
 
 interface GroupSelectFieldProps {
   /** Its name in its dialog's problems. */
@@ -12,6 +12,7 @@ interface GroupSelectFieldProps {
   error?: string | undefined;
 }
 
+/** The choice of a group in a dialog. */
 export function GroupSelectField({
   name,
   label,
@@ -20,16 +21,15 @@ export function GroupSelectField({
   onValueChange,
   error,
 }: GroupSelectFieldProps) {
-  const { t } = useTranslation("web");
+  const choice = useGroupChoice(groupIds);
   return (
     <CheckedField name={name} label={label} error={error}>
       {(control) => (
         <Select
           {...control}
-          options={groupIds.map((id) => ({ value: id, label: id }))}
+          {...choice}
           value={value}
           onValueChange={onValueChange}
-          placeholder={t("servers.request.pickGroup")}
         />
       )}
     </CheckedField>

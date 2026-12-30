@@ -4,9 +4,9 @@ import { Plus, X } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { useFieldContext, useFieldError } from "../../form.tsx";
+import { DAY_SECONDS } from "../../timing.ts";
 import { isLength, LengthInput } from "./length-input.tsx";
 
-const DAY_SECONDS = 86_400;
 // The API's own bound (`PunishmentTemplate.MAX_STEPS`).
 const MOST_STEPS = 20;
 

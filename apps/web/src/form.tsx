@@ -3,6 +3,7 @@ import {
   Combobox,
   Field,
   Input,
+  Segmented,
   Select,
   type SelectOption,
   Switch,
@@ -188,6 +189,8 @@ interface SelectFieldProps {
   hint?: string | undefined;
   options: readonly SelectOption<string>[];
   placeholder?: string;
+  /** What the list says where it has none, such as which right is missing. */
+  empty?: string | undefined;
   /** What stands for a value that is not among the options, where that is an id nobody can read. */
   unlisted?: string;
   disabled?: boolean;
@@ -198,6 +201,7 @@ function SelectField({
   hint,
   options,
   placeholder,
+  empty,
   unlisted,
   disabled = false,
 }: SelectFieldProps) {
@@ -209,9 +213,41 @@ function SelectField({
           {...control}
           options={withCurrent(options, field.state.value, unlisted)}
           placeholder={placeholder}
+          empty={empty}
           disabled={disabled}
           value={field.state.value === "" ? undefined : field.state.value}
           onValueChange={field.handleChange}
+        />
+      )}
+    </Field>
+  );
+}
+
+interface SegmentedFieldProps<T extends string> {
+  label: string;
+  hint?: string;
+  options: readonly SelectOption<T>[];
+  /** For a choice that changes other fields too; it sets this one itself then. */
+  onChange?: (value: T) => void;
+}
+
+/** One of a few choices, all in view. */
+function SegmentedField<T extends string>({
+  label,
+  hint,
+  options,
+  onChange,
+}: SegmentedFieldProps<T>) {
+  const field = useFieldContext<T>();
+  return (
+    <Field label={label} hint={hint} error={useFieldError()}>
+      {(control) => (
+        <Segmented
+          {...control}
+          label={label}
+          options={options}
+          value={field.state.value}
+          onValueChange={onChange ?? field.handleChange}
         />
       )}
     </Field>
@@ -359,6 +395,7 @@ export const { useAppForm, withFieldGroup } = createFormHook({
     TextField,
     NumberField,
     SelectField,
+    SegmentedField,
     ComboboxField,
     SwitchField,
     TagTextFormField,

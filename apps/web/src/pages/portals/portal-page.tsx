@@ -12,14 +12,14 @@ import { DoorOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { DetailRow, Details } from "../../details.tsx";
+import { DetailRow, Details, Mono } from "../../details.tsx";
 import { RecordEditor, useRecordForm } from "../../editing.tsx";
 import { settingsSchema } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
 import { GroupLink } from "../../links.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPortal } from "../../placeholders.ts";
-import { useBackendGroupIds } from "../groups/group-ids.ts";
+import { useBackendGroupIds, useGroupChoice } from "../groups/group-ids.ts";
 import { StrategySelect } from "../network/strategy-select.tsx";
 import { useDeletePortal } from "./portal-delete.tsx";
 import { blocksOf, PortalPreview, placeOf } from "./portal-look.tsx";
@@ -47,7 +47,7 @@ export function PortalPage() {
 function PortalEditor({ view }: { view: PortalView }) {
   const { t } = useTranslation("web");
   const canWrite = useCan("portals:write");
-  const groupIds = useBackendGroupIds();
+  const groups = useGroupChoice(useBackendGroupIds());
   const update = usePortalUpdate();
   const remove = useDeletePortal(useLeaveDeleted("/portals"));
   const { form, ...edits } = useRecordForm({
@@ -91,7 +91,7 @@ function PortalEditor({ view }: { view: PortalView }) {
                 <field.SelectField
                   label={t("portals.form.target")}
                   hint={t("portals.form.targetHint")}
-                  options={groupIds.map((id) => ({ value: id, label: id }))}
+                  {...groups}
                 />
               )}
             </form.AppField>
@@ -129,7 +129,7 @@ function ShapeCard({ view: { place, groupId } }: { view: PortalView }) {
             })}
           </DetailRow>
           <DetailRow label={t("portals.columns.location")}>
-            <span className="font-mono text-mono">{placeOf(place)}</span>
+            <Mono>{placeOf(place)}</Mono>
           </DetailRow>
           <DetailRow label={t("portals.columns.group")}>
             <GroupLink id={groupId} />

@@ -10,7 +10,6 @@ import type { usePunishmentActions } from "./punishment-actions.tsx";
 import { PunishmentDrawer } from "./punishment-drawer.tsx";
 import {
   KIND_LOOK,
-  KIND_TINT,
   lengthOf,
   sentenceKey,
   useLengthText,
@@ -70,8 +69,7 @@ export function PlayerHistory({
           return (
             <EventItem
               key={id}
-              icon={KIND_LOOK[kind].icon}
-              tint={KIND_TINT[kind]}
+              {...KIND_LOOK[kind]}
               title={t(`punishments.history.${sentenceKey(kind, length)}`, {
                 length: lengthText(length),
                 reason,

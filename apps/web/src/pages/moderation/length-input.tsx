@@ -2,9 +2,15 @@ import { punishmentCreateBodyCustomOneDurationSecondsMax as LONGEST } from "@ogc
 import { Input, Select } from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DAY_SECONDS, HOUR_SECONDS, MINUTE_SECONDS } from "../../timing.ts";
 
 // The largest first: a stored length shows in the largest unit it is a whole number of.
-const UNITS = { days: 86_400, hours: 3_600, minutes: 60, seconds: 1 } as const;
+const UNITS = {
+  days: DAY_SECONDS,
+  hours: HOUR_SECONDS,
+  minutes: MINUTE_SECONDS,
+  seconds: 1,
+} as const;
 type Unit = keyof typeof UNITS;
 const UNIT_NAMES = Object.keys(UNITS) as Unit[];
 const FOR_EVER = "forEver";

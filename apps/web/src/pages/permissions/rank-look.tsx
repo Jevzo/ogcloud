@@ -1,11 +1,8 @@
-import type {
-  PermissionGroupView,
-  RankDisplayView,
-  TextPreview,
-} from "@ogcloud/api-client";
+import type { PermissionGroupView, RankDisplayView } from "@ogcloud/api-client";
 import {
   getPermissionGroupListQueryKey,
   usePermissionGroupDelete,
+  usePermissionGroupList,
 } from "@ogcloud/api-client/react";
 import {
   Badge,
@@ -17,23 +14,44 @@ import {
   TablistPreview,
 } from "@ogcloud/ui";
 import { Star } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type Client, ClientSwitch } from "../../client-switch.tsx";
 import { useDeleteRecord } from "../../delete-action.tsx";
 import { GameChip } from "../../game-chip.tsx";
-import { useTextPreview } from "../../texts.ts";
+import { Look } from "../../look-card.tsx";
+import { useCan } from "../../permissions.ts";
+import { type Client, spansOf, useTextPreview } from "../../texts.ts";
+
+// Ranks change rarely; one list serves every row.
+const RANKS_STALE_MS = 60_000;
+
+/**
+ * What a rank is called and how it looks in game. A role that may not see ranks gets its id for a name and no look
+ * (D-0378).
+ */
+export function useRank(id: string): {
+  name: string;
+  display: RankDisplayView | undefined;
+} {
+  const canRead = useCan("permissions:read");
+  const ranks = usePermissionGroupList({
+    query: { enabled: canRead, staleTime: RANKS_STALE_MS },
+  });
+  const settings = ranks.data?.data.find((rank) => rank.id === id)?.settings;
+  return { name: settings?.name ?? id, display: settings?.display };
+}
 
 /** A rank's texts as the API draws them for one kind of client (D-0202); invalid texts draw as nothing. */
-function useRankSpans(display: RankDisplayView, client: Client) {
-  const pick = (preview: { data?: TextPreview | undefined }) =>
-    preview.data?.rendering?.[client] ?? [];
-  return {
-    prefix: pick(useTextPreview("CHAT_PREFIX", display.chatPrefix)),
-    name: pick(useTextPreview("NAME_FORMAT", display.nameFormat)),
-    suffix: pick(useTextPreview("CHAT_SUFFIX", display.chatSuffix)),
-    tab: pick(useTextPreview("TAB_PREFIX", display.tabPrefix)),
-  };
+function useRankSpans(display: RankDisplayView) {
+  const prefix = useTextPreview("CHAT_PREFIX", display.chatPrefix);
+  const name = useTextPreview("NAME_FORMAT", display.nameFormat);
+  const suffix = useTextPreview("CHAT_SUFFIX", display.chatSuffix);
+  const tab = useTextPreview("TAB_PREFIX", display.tabPrefix);
+  return (client?: Client) => ({
+    prefix: spansOf(prefix, client),
+    name: spansOf(name, client),
+    suffix: spansOf(suffix, client),
+    tab: spansOf(tab, client),
+  });
 }
 
 const OTHERS: readonly (readonly GameSpan[])[] = [
@@ -45,48 +63,51 @@ const OTHERS: readonly (readonly GameSpan[])[] = [
 /** How a rank looks in chat, in the tablist and over a player's head, on 1.16+ and on older clients (D-0200). */
 export function RankLook({ display }: { display: RankDisplayView }) {
   const { t } = useTranslation("web");
-  const [client, setClient] = useState<Client>("modern");
-  const spans = useRankSpans(display, client);
+  const spansFor = useRankSpans(display);
   const message: GameSpan[] = [
     { text: ": ", color: minecraftColours.gray },
     { text: t("permissions.look.message") },
   ];
   return (
-    <div className="flex flex-col gap-3">
-      <ClientSwitch value={client} onValueChange={setClient} />
-      <PreviewFrame label={t("permissions.look.chat")}>
-        <ChatPreview
-          lines={[
-            [...spans.prefix, ...spans.name, ...spans.suffix, ...message],
-          ]}
-        />
-      </PreviewFrame>
-      <PreviewFrame label={t("permissions.look.tablist")}>
-        <TablistPreview
-          header={[{ text: "OgWars Network", color: minecraftColours.gold }]}
-          entries={[[...spans.tab, ...spans.name], ...OTHERS]}
-          footer={[{ text: "1,284 online", color: minecraftColours.gray }]}
-        />
-      </PreviewFrame>
-      <PreviewFrame label={t("permissions.look.nametag")}>
-        <NametagPreview lines={[[...spans.tab, ...spans.name]]} />
-      </PreviewFrame>
-    </div>
+    <Look>
+      {(client) => {
+        const { prefix, name, suffix, tab } = spansFor(client);
+        return (
+          <>
+            <PreviewFrame label={t("permissions.look.chat")}>
+              <ChatPreview
+                lines={[[...prefix, ...name, ...suffix, ...message]]}
+              />
+            </PreviewFrame>
+            <PreviewFrame label={t("permissions.look.tablist")}>
+              <TablistPreview
+                header={[
+                  { text: "OgWars Network", color: minecraftColours.gold },
+                ]}
+                entries={[[...tab, ...name], ...OTHERS]}
+                footer={[
+                  { text: "1,284 online", color: minecraftColours.gray },
+                ]}
+              />
+            </PreviewFrame>
+            <PreviewFrame label={t("permissions.look.nametag")}>
+              <NametagPreview lines={[[...tab, ...name]]} />
+            </PreviewFrame>
+          </>
+        );
+      }}
+    </Look>
   );
 }
 
-/** A rank's chat prefix alone, small, for a player's row; the group's id where the rank has none. */
-export function RankPrefixChip({
-  display,
-  id,
-}: {
-  display: RankDisplayView;
-  id: string;
-}) {
-  const preview = useTextPreview("CHAT_PREFIX", display.chatPrefix);
-  const spans = preview.data?.rendering?.modern ?? [];
+/** A rank by its chat prefix, small, for a player's row; by its name where it has none, or none that is seen. */
+export function RankPrefixChip({ id }: { id: string }) {
+  const { name, display } = useRank(id);
+  const spans = spansOf(
+    useTextPreview("CHAT_PREFIX", display?.chatPrefix ?? ""),
+  );
   return spans.every((span) => span.text.trim() === "") ? (
-    <span className="text-text-2">{id}</span>
+    <span className="text-text-2">{name}</span>
   ) : (
     <GameChip spans={spans} />
   );
@@ -102,21 +123,13 @@ export function TablistEntryChip({
 }) {
   const tab = useTextPreview("TAB_PREFIX", display.tabPrefix);
   const named = useTextPreview("NAME_FORMAT", display.nameFormat, { name });
-  return (
-    <GameChip
-      spans={[
-        ...(tab.data?.rendering?.modern ?? []),
-        ...(named.data?.rendering?.modern ?? []),
-      ]}
-      wraps
-    />
-  );
+  return <GameChip spans={[...spansOf(tab), ...spansOf(named)]} wraps />;
 }
 
 /** A rank's chat prefix and name in one line, small, for tables. */
 export function RankChip({ display }: { display: RankDisplayView }) {
-  const spans = useRankSpans(display, "modern");
-  return <GameChip spans={[...spans.prefix, ...spans.name]} />;
+  const { prefix, name } = useRankSpans(display)();
+  return <GameChip spans={[...prefix, ...name]} />;
 }
 
 /** The rank that everybody has who was given no other. */

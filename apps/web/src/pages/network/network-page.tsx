@@ -43,7 +43,7 @@ import { useCan, useIsOwner } from "../../permissions.ts";
 import { placeholderNetwork } from "../../placeholders.ts";
 import { RollDialog } from "../../roll-dialog.tsx";
 import { useTextValidator } from "../../texts.ts";
-import { useBackendGroupIds } from "../groups/group-ids.ts";
+import { useBackendGroupIds, useGroupChoice } from "../groups/group-ids.ts";
 import { MaintenanceBadge } from "./maintenance-badge.tsx";
 import { MaintenanceButton } from "./maintenance-button.tsx";
 import { type LookFocus, NetworkLook } from "./network-look.tsx";
@@ -106,7 +106,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
     tablistHeader: useTextValidator("TABLIST_HEADER"),
     tablistFooter: useTextValidator("TABLIST_FOOTER"),
   };
-  const groupIds = useBackendGroupIds();
+  const groups = useGroupChoice(useBackendGroupIds());
 
   const shown = {
     queryKey: getNetworkGetQueryKey(),
@@ -318,7 +318,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
                   <field.SelectField
                     label={t("network.form.defaultGroup")}
                     hint={t("network.form.defaultGroupHint")}
-                    options={groupIds.map((id) => ({ value: id, label: id }))}
+                    {...groups}
                   />
                 )}
               </form.AppField>

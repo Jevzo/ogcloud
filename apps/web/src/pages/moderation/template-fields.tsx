@@ -1,6 +1,6 @@
 import type { PunishmentTemplateSettings } from "@ogcloud/api-client";
 import { useModerationSettingGet } from "@ogcloud/api-client/react";
-import { Card, Field, Segmented, Switch } from "@ogcloud/ui";
+import { Card, Switch } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -50,20 +50,14 @@ export const TemplateFields = withFieldGroup({
             </group.AppField>
             <group.AppField name="kind">
               {(field) => (
-                <Field label={t("punishments.columns.kind")}>
-                  {(control) => (
-                    <Segmented
-                      {...control}
-                      label={t("punishments.columns.kind")}
-                      options={PUNISHMENT_KINDS.map((value) => ({
-                        value,
-                        label: t(`punishments.kind.${value}`),
-                      }))}
-                      value={field.state.value}
-                      onValueChange={change}
-                    />
-                  )}
-                </Field>
+                <field.SegmentedField
+                  label={t("punishments.columns.kind")}
+                  options={PUNISHMENT_KINDS.map((value) => ({
+                    value,
+                    label: t(`punishments.kind.${value}`),
+                  }))}
+                  onChange={change}
+                />
               )}
             </group.AppField>
           </div>

@@ -13,7 +13,9 @@ import {
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
+import { Unknown } from "../../details.tsx";
 import { useFormat } from "../../format.ts";
+import { SECOND_MS } from "../../timing.ts";
 
 export type PunishmentKind = PunishmentViewKind;
 /** The kinds that last, which a kick does not. */
@@ -29,13 +31,6 @@ export const KIND_LOOK: Record<
   MUTE: { tone: "warning", icon: MicOff },
   KICK: { tone: "neutral", icon: LogOut },
   BAN: { tone: "danger", icon: Ban },
-};
-
-/** A kind's icon on its tint, for a list of events. */
-export const KIND_TINT: Record<PunishmentKind, string> = {
-  MUTE: "bg-warning-soft text-warning",
-  KICK: "bg-surface-3 text-text-2",
-  BAN: "bg-danger-soft text-danger",
 };
 
 /** The kind of a punishment or template, the same in every list and page. */
@@ -68,8 +63,6 @@ export function PunishmentStateBadge({
     </Badge>
   );
 }
-
-const SECOND_MS = 1_000;
 
 /** How long it lasts from its beginning, in seconds; null for one that never ends. */
 export function lengthOf({ issuedAt, endsAt }: PunishmentView): number | null {
@@ -109,7 +102,7 @@ export function useModeratorName(): (moderator: ModeratorView) => string {
 export function EndCell({ punishment }: { punishment: PunishmentView }) {
   const { t } = useTranslation("web");
   const { kind, running, endsAt, liftedAt } = punishment;
-  if (kind === "KICK") return <span className="text-text-2">—</span>;
+  if (kind === "KICK") return <Unknown />;
   if (running && endsAt == null) return t("punishments.never");
   return (
     <Ago at={liftedAt ?? endsAt} className={running ? "" : "text-text-2"} />

@@ -6,7 +6,7 @@ import { loadFailure } from "../../errors.ts";
 import { ALL_LINK, EventItem, EventsCard } from "../../event-item.tsx";
 import { useCan } from "../../permissions.ts";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
-import { caseEventLook, caseName, standingOf } from "./case-look.tsx";
+import { caseLook, caseName, standingOf } from "./case-look.tsx";
 
 const SHOWN = 6;
 
@@ -52,7 +52,7 @@ export function PlayerCases({
       {(cases.data?.data.items ?? []).map((view) => (
         <EventItem
           key={view.id}
-          {...caseEventLook(view)}
+          {...caseLook(view)}
           title={`${caseName(view)} ${view.reasons.join(", ")}`}
           detail={detailOf(view)}
           at={view.openedAt}

@@ -30,6 +30,7 @@ import { useActionName } from "../../audit-action.ts";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { loadFailure } from "../../errors.ts";
 import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
+import { IconDisc } from "../../icon-disc.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { PageColumns } from "../../page-columns.tsx";
 import { isOwner, useCan } from "../../permissions.ts";
@@ -190,12 +191,7 @@ function MatchRow({ match, privacy }: { match: Match; privacy: Privacy }) {
   const { t } = useTranslation("web");
   return (
     <li className="flex items-center gap-3 border-border-subtle border-t py-2.5 first:border-t-0">
-      <span
-        aria-hidden="true"
-        className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-3 text-text-2"
-      >
-        <UserRound size={16} strokeWidth={1.75} />
-      </span>
+      <IconDisc icon={UserRound} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span data-skeleton="" className="self-start font-label">
           {match.name}
@@ -244,7 +240,12 @@ function RecentCard() {
     <EventsCard
       title={t("privacy.recent.title")}
       empty={t("privacy.recent.empty")}
-      all={<ActivityLink section="audit" />}
+      all={
+        <ActivityLink
+          section="audit"
+          narrowed={{ targetType: PRIVACY_TARGET }}
+        />
+      }
       loading={audit.isPending}
       failure={loadFailure(audit, t)}
     >
@@ -263,7 +264,7 @@ function RecentItem({ entry }: { entry: AuditEntryView }) {
   return (
     <EventItem
       icon={erased ? Eraser : Download}
-      tint={erased ? "bg-danger-soft text-danger" : "bg-info-soft text-info"}
+      tone={erased ? "danger" : "info"}
       title={nameOf(entry.action)}
       detail={t("privacy.recent.detail", {
         target: entry.targetId ?? "",
@@ -291,14 +292,9 @@ function EffectsCard() {
   return (
     <Card title={t("privacy.effects.title")}>
       <ul className="flex flex-col gap-4">
-        {EFFECTS.map(({ key, icon: Icon }) => (
+        {EFFECTS.map(({ key, icon }) => (
           <li key={key} className="flex gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-3 text-text-2"
-            >
-              <Icon size={16} strokeWidth={1.75} />
-            </span>
+            <IconDisc icon={icon} />
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="font-label">
                 {t(`privacy.effects.${key}.title`)}

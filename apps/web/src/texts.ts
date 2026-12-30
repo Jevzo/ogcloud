@@ -2,6 +2,7 @@ import type {
   TextErrorView,
   TextPreview,
   TextPreviewRequestField,
+  TextSpanView,
 } from "@ogcloud/api-client";
 import { useTextPreviewHook } from "@ogcloud/api-client/react";
 import {
@@ -17,6 +18,19 @@ import { TYPING_PAUSE_MS, useDebounced } from "./debounce.ts";
 // In-game texts are checked and drawn by the API, never parsed here (D-0202).
 
 const PREVIEW_KEY = "text-preview";
+
+/** Which clients a text is drawn for: 1.16 and newer, or older ones in the nearest colours (D-0204). */
+export type Client = "modern" | "legacy";
+
+const NO_SPANS: readonly TextSpanView[] = [];
+
+/** A previewed text as one kind of client draws it; nothing while it is unknown or invalid. */
+export function spansOf(
+  { data }: { data?: TextPreview | undefined },
+  client: Client = "modern",
+): readonly TextSpanView[] {
+  return data?.rendering?.[client] ?? NO_SPANS;
+}
 
 /** Checks and previews of one text share an answer. */
 const previewKey = (

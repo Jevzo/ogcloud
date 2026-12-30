@@ -10,7 +10,7 @@ import {
   chatRuleUpdateBodySettingsWordsMax as MOST_WORDS,
   chatRuleUpdateBodySettingsWordsItemRegExp as WORD,
 } from "@ogcloud/api-client/zod";
-import { Card, Field, Segmented, Switch } from "@ogcloud/ui";
+import { Card, Switch } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import type { TFunction } from "i18next";
 import { useRef } from "react";
@@ -159,20 +159,14 @@ export const ChatRuleFields = withFieldGroup({
             </group.AppField>
             <group.AppField name="kind">
               {(field) => (
-                <Field label={t("chatRules.columns.kind")}>
-                  {(control) => (
-                    <Segmented
-                      {...control}
-                      label={t("chatRules.columns.kind")}
-                      options={RULE_KINDS.map((value) => ({
-                        value,
-                        label: t(`chatRules.kind.${value}`),
-                      }))}
-                      value={field.state.value}
-                      onValueChange={change}
-                    />
-                  )}
-                </Field>
+                <field.SegmentedField
+                  label={t("chatRules.columns.kind")}
+                  options={RULE_KINDS.map((value) => ({
+                    value,
+                    label: t(`chatRules.kind.${value}`),
+                  }))}
+                  onChange={change}
+                />
               )}
             </group.AppField>
             <group.AppField name="enabled">

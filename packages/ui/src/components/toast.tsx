@@ -26,14 +26,16 @@ export interface ToastOptions {
   action?: { label: string; onPress: () => void };
   /** What it is about: the next toast about the same takes its place, such as a success that of the failure before. */
   about?: string;
+  /** Belongs to the page it came up on and goes with it, such as the failure of one of its actions. */
+  ofPage?: boolean;
 }
 
 interface QueuedToast extends ToastOptions {
   id: number;
 }
 
-// Anything but a confirmation stays longer, since the reader did not just cause it; a failure stays until
-// dismissed, since the reader must act on it (D-0231).
+// Anything but a confirmation stays longer, since the reader did not just cause it; a failure stays until it is
+// dismissed or its page is left, since the reader must act on it (D-0379).
 const LIFETIME_MS: Record<ToastTone, number | null> = {
   success: 5000,
   info: 8000,
@@ -78,6 +80,7 @@ const ICON_COLOURS: Record<ToastTone, string> = {
 interface Toaster {
   show: (toast: ToastOptions) => void;
   clear: (about: string) => void;
+  leavePage: () => void;
 }
 
 const ToastContext = createContext<Toaster | null>(null);
@@ -96,6 +99,11 @@ export function useToast(): Toaster["show"] {
 /** Takes away what was said about something, as an action does with its last failure when it is tried again. */
 export function useClearToast(): Toaster["clear"] {
   return useToaster().clear;
+}
+
+/** Takes away what belonged to the page that is left. */
+export function useLeavePageToasts(): Toaster["leavePage"] {
+  return useToaster().leavePage;
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -118,6 +126,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         setToasts((current) =>
           current.filter((shown) => shown.about !== about),
         ),
+      leavePage: () =>
+        setToasts((current) => current.filter((shown) => !shown.ofPage)),
     }),
     [],
   );

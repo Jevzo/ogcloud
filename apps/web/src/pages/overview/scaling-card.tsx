@@ -1,4 +1,5 @@
 import type { ScalingLogView } from "@ogcloud/api-client";
+import type { Tone } from "@ogcloud/ui";
 import {
   ArrowDownToLine,
   type LucideIcon,
@@ -11,12 +12,12 @@ import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
 
 const ACTION_LOOK: Record<
   ScalingLogView["action"],
-  { icon: LucideIcon; tint: string }
+  { icon: LucideIcon; tone: Tone }
 > = {
-  START: { icon: Play, tint: "bg-success-soft text-success" },
-  DRAIN: { icon: ArrowDownToLine, tint: "bg-warning-soft text-warning" },
-  UNDRAIN: { icon: RotateCcw, tint: "bg-info-soft text-info" },
-  STOP: { icon: Square, tint: "bg-surface-3 text-text-2" },
+  START: { icon: Play, tone: "success" },
+  DRAIN: { icon: ArrowDownToLine, tone: "warning" },
+  UNDRAIN: { icon: RotateCcw, tone: "info" },
+  STOP: { icon: Square, tone: "neutral" },
 };
 
 /** The autoscaler's latest decisions, newest first. */

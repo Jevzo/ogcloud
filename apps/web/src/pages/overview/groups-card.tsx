@@ -10,6 +10,7 @@ import { Link } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { ALL_LINK } from "../../event-item.tsx";
 import { GroupLink } from "../../links.tsx";
 import { Load, ServerCount } from "../../load.tsx";
 import { useCanOpen } from "../../permissions.ts";
@@ -73,10 +74,7 @@ export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
       title={t("overview.groups.title")}
       actions={
         canOpen ? (
-          <Link
-            to="/groups"
-            className="inline-flex min-h-6 items-center font-label text-accent text-small hover:underline"
-          >
+          <Link to="/groups" className={ALL_LINK}>
             {t("overview.groups.all")}
           </Link>
         ) : undefined

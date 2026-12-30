@@ -11,14 +11,12 @@ import {
 import { ModerationSettingUpdateBody } from "@ogcloud/api-client/zod";
 import { Card, Loading } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type Client, ClientSwitch } from "../../client-switch.tsx";
 import { EditorForm, useRecordForm } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import { filledIn, settingsSchema } from "../../form.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
-import { LookCard } from "../../look-card.tsx";
+import { Look, LookCard } from "../../look-card.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderModeration } from "../../placeholders.ts";
 import { useTextValidator } from "../../texts.ts";
@@ -72,7 +70,6 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
   };
   const permanent = useTextValidator("PERMANENT_TEXT");
   const settings = useStore(form.store, (state) => state.values.settings);
-  const [client, setClient] = useState<Client>("modern");
 
   return (
     <EditorForm
@@ -81,17 +78,18 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
       canWrite={canWrite}
       aside={
         <LookCard>
-          <div className="flex flex-col gap-3">
-            <ClientSwitch value={client} onValueChange={setClient} />
-            {PUNISHMENT_KINDS.map((kind) => (
-              <PunishmentText
-                key={kind}
-                kind={kind}
-                text={settings[NETWORK_TEXT[kind]]}
-                client={client}
-              />
-            ))}
-          </div>
+          <Look>
+            {(client) =>
+              PUNISHMENT_KINDS.map((kind) => (
+                <PunishmentText
+                  key={kind}
+                  kind={kind}
+                  text={settings[NETWORK_TEXT[kind]]}
+                  client={client}
+                />
+              ))
+            }
+          </Look>
         </LookCard>
       }
     >

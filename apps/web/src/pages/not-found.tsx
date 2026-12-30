@@ -1,4 +1,4 @@
-import { EmptyState } from "@ogcloud/ui";
+import { EmptyState, linkLook } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { Compass } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -11,9 +11,8 @@ export function NotFound() {
         wholePage
         icon={Compass}
         title={t("errors.notFound")}
-        description=""
         action={
-          <Link to="/" className="font-label text-accent hover:underline">
+          <Link to="/" className={linkLook}>
             {t("errors.back")}
           </Link>
         }

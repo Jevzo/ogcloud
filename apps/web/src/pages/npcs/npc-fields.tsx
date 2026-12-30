@@ -7,6 +7,7 @@ import { Card, Field, Input, Select } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
 import { useFieldContext, useFieldError, withFieldGroup } from "../../form.tsx";
 import { useTextValidator } from "../../texts.ts";
+import { useGroupChoice } from "../groups/group-ids.ts";
 import { StrategySelect } from "../network/strategy-select.tsx";
 
 // No group id can be "*" (they are DNS labels), so it stands for "no transfer".
@@ -20,7 +21,7 @@ export const NpcFields = withFieldGroup({
     const { t } = useTranslation("web");
     const title = useTextValidator("NPC_TITLE");
     const subtitle = useTextValidator("NPC_SUBTITLE");
-    const groupOptions = groupIds.map((id) => ({ value: id, label: id }));
+    const groups = useGroupChoice(groupIds);
     return (
       <div className="flex flex-col gap-6">
         <Card title={t("npcs.form.look")}>
@@ -37,8 +38,7 @@ export const NpcFields = withFieldGroup({
                 <field.SelectField
                   label={t("npcs.form.group")}
                   hint={t("npcs.form.groupHint")}
-                  options={groupOptions}
-                  placeholder={t("servers.request.pickGroup")}
+                  {...groups}
                 />
               )}
             </group.AppField>

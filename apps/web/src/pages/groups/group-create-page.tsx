@@ -6,7 +6,7 @@ import {
   useRuntimeList,
 } from "@ogcloud/api-client/react";
 import { GroupCreateBody } from "@ogcloud/api-client/zod";
-import { Card, Field, Note, Segmented, useToast } from "@ogcloud/ui";
+import { Card, Note, useToast } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -192,36 +192,29 @@ export function GroupCreatePage() {
               />
             )}
           </form.AppField>
-          <form.Field name="type">
+          <form.AppField name="type">
             {(field) => (
-              <Field
+              <field.SegmentedField
                 label={t("groups.form.type")}
                 hint={t(`groups.form.typeHint.${field.state.value}`)}
-              >
-                {() => (
-                  <Segmented
-                    label={t("groups.form.type")}
-                    options={TYPES.map((type) => ({
-                      value: type,
-                      label: t(`groups.type.${type}`),
-                    }))}
-                    value={field.state.value}
-                    onValueChange={(type) => {
-                      form.setFieldValue("settings", (settings) =>
-                        settingsForType(
-                          settings,
-                          field.state.value,
-                          type,
-                          profiles,
-                        ),
-                      );
-                      field.handleChange(type);
-                    }}
-                  />
-                )}
-              </Field>
+                options={TYPES.map((type) => ({
+                  value: type,
+                  label: t(`groups.type.${type}`),
+                }))}
+                onChange={(type) => {
+                  form.setFieldValue("settings", (settings) =>
+                    settingsForType(
+                      settings,
+                      field.state.value,
+                      type,
+                      profiles,
+                    ),
+                  );
+                  field.handleChange(type);
+                }}
+              />
             )}
-          </form.Field>
+          </form.AppField>
         </div>
       </Card>
       <form.Subscribe selector={(state) => state.values.type}>

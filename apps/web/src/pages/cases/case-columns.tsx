@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn } from "../../columns.tsx";
+import { Unknown } from "../../details.tsx";
 import { RECORD_LINK } from "../../links.tsx";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
 import { CaseBadge, caseName } from "./case-look.tsx";
@@ -48,7 +49,7 @@ export function useCaseColumns() {
         columns.accessor(
           ({ holder, closedBy }) => {
             const moderator = closedBy ?? holder;
-            return moderator == null ? "—" : moderatorName(moderator);
+            return moderator == null ? <Unknown /> : moderatorName(moderator);
           },
           {
             id: "moderator",

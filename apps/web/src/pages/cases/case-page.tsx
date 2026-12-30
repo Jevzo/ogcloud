@@ -7,7 +7,6 @@ import {
 } from "@ogcloud/api-client/react";
 import { caseCommentBodyTextMax } from "@ogcloud/api-client/zod";
 import {
-  Badge,
   Button,
   Card,
   Loading,
@@ -17,7 +16,7 @@ import {
 } from "@ogcloud/ui";
 import { Link, useParams } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { CircleCheck, CircleDashed, Flag, Gavel } from "lucide-react";
+import { Flag, Gavel } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLeaveDeleted } from "../../delete-action.tsx";
@@ -42,6 +41,7 @@ import { usePunishmentActions } from "../moderation/punishment-actions.tsx";
 import { usePunishmentRights } from "../moderation/punishment-rights.ts";
 import { SecondAccounts } from "../moderation/second-accounts.tsx";
 import { TeamTexts } from "../moderation/team-texts.tsx";
+import { OnlineBadge } from "../players/online-badge.tsx";
 import { useCaseActions, useRereadCases } from "./case-actions.tsx";
 import { CaseChat } from "./case-chat.tsx";
 import { CaseFacts } from "./case-facts.tsx";
@@ -139,15 +139,7 @@ export function CasePage() {
                   </DetailRow>
                   {known.data === undefined ? null : (
                     <DetailRow label={t("cases.facts.now")}>
-                      {online ? (
-                        <Badge tone="success" icon={CircleCheck}>
-                          {t("players.detail.onlineNow")}
-                        </Badge>
-                      ) : (
-                        <Badge tone="neutral" icon={CircleDashed}>
-                          {t("players.detail.offline")}
-                        </Badge>
-                      )}
+                      <OnlineBadge online={online} />
                     </DetailRow>
                   )}
                   <CaseFacts view={view} />
@@ -213,7 +205,7 @@ function Reports({ reports }: Pick<CaseDetailsView, "reports">) {
         <EventItem
           key={report.id}
           icon={reportIcon(report)}
-          tint="bg-warning-soft text-warning"
+          tone="warning"
           title={report.reason}
           detail={sourceOf(report, t)}
           at={report.reportedAt}

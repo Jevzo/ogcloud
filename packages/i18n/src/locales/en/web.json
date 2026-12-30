@@ -142,6 +142,7 @@
       "mismatch": "The passwords differ.",
       "new": "New password",
       "repeat": "Repeat the new password",
+      "repeatIt": "Repeat the password",
       "signsOut": "Changing your password signs you out everywhere, here too.",
       "submit": "Change password",
       "title": "Password"
@@ -856,7 +857,8 @@
       "DYNAMIC": "Dynamic",
       "PROXY": "Proxy",
       "STATIC": "Static"
-    }
+    },
+    "unseen": "Your role cannot see groups. An owner can add Groups: View to it."
   },
   "identity": {
     "created": "Created",

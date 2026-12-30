@@ -88,6 +88,7 @@ export {
   type ToastOptions,
   type ToastTone,
   useClearToast,
+  useLeavePageToasts,
   useToast,
 } from "./components/toast.tsx";
 export { Tooltip } from "./components/tooltip.tsx";

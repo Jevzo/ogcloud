@@ -65,9 +65,7 @@ export function PortalsPage() {
           header: () => t("portals.columns.location"),
           enableSorting: false,
           cell: (cell) => (
-            <span className="font-mono text-mono text-text-2">
-              {placeOf(cell.getValue())}
-            </span>
+            <Mono className="text-text-2">{placeOf(cell.getValue())}</Mono>
           ),
         }),
         columns.accessor((portal) => blocksOf(portal.place), {

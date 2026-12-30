@@ -1,13 +1,12 @@
 import type { TextPreviewRequestField } from "@ogcloud/api-client";
-import {
-  ChatPreview,
-  DisconnectPreview,
-  type GameSpan,
-  PreviewFrame,
-} from "@ogcloud/ui";
+import { ChatPreview, DisconnectPreview, PreviewFrame } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
-import type { Client } from "../../client-switch.tsx";
-import { type PlaceholderValues, useTextPreview } from "../../texts.ts";
+import {
+  type Client,
+  type PlaceholderValues,
+  spansOf,
+  useTextPreview,
+} from "../../texts.ts";
 import type { PunishmentKind } from "./punishment-look.tsx";
 
 /** What each kind's text is to the API, which decides its placeholders (D-0364). */
@@ -24,8 +23,6 @@ export const NETWORK_TEXT = {
   BAN: "banMessage",
 } as const;
 
-const NOTHING: readonly GameSpan[] = [];
-
 /** What a punished player reads, where the game shows it: the chat while muted, its own screen without a connection. */
 export function PunishmentText({
   kind,
@@ -41,7 +38,7 @@ export function PunishmentText({
 }) {
   const { t } = useTranslation("web");
   const preview = useTextPreview(TEXT_FIELD[kind], text, values);
-  const spans = preview.data?.rendering?.[client] ?? NOTHING;
+  const spans = spansOf(preview, client);
   return (
     <PreviewFrame label={t(`moderation.shown.${kind}`)}>
       {kind === "MUTE" ? (

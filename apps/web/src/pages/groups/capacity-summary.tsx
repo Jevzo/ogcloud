@@ -1,12 +1,11 @@
 import type { GroupSettings, GroupViewType } from "@ogcloud/api-client";
 import { Card } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
-import { DetailRow, Details } from "../../details.tsx";
+import { DetailRow, Details, Unknown } from "../../details.tsx";
 import { type Formats, useFormat } from "../../format.ts";
 import { GIB, quantityOf } from "../../quantity.ts";
 
 const HUNDREDTHS = 100;
-const UNKNOWN = "—";
 
 /** GiB as the form shows them: two decimals at most, in the interface's digits. */
 function gibText(format: Formats, gib: number): string {
@@ -33,23 +32,27 @@ export function CapacitySummary({
     <Card title={t("groups.create.capacity")}>
       <Details>
         <DetailRow label={t("groups.create.servers")}>
-          {servers === null ? UNKNOWN : format.number(servers)}
+          {servers === null ? <Unknown /> : format.number(servers)}
         </DetailRow>
         <DetailRow label={t("groups.create.slots")}>
-          {servers === null || Number.isNaN(playersPerServer)
-            ? UNKNOWN
-            : t("groups.create.slotsValue", {
-                slots: format.number(servers * playersPerServer),
-                each: format.number(playersPerServer),
-              })}
+          {servers === null || Number.isNaN(playersPerServer) ? (
+            <Unknown />
+          ) : (
+            t("groups.create.slotsValue", {
+              slots: format.number(servers * playersPerServer),
+              each: format.number(playersPerServer),
+            })
+          )}
         </DetailRow>
         <DetailRow label={t("groups.create.memory")}>
-          {gib === null || servers === null
-            ? UNKNOWN
-            : t("groups.create.memoryValue", {
-                total: amount(gib * servers),
-                each: amount(gib),
-              })}
+          {gib === null || servers === null ? (
+            <Unknown />
+          ) : (
+            t("groups.create.memoryValue", {
+              total: amount(gib * servers),
+              each: amount(gib),
+            })
+          )}
         </DetailRow>
       </Details>
       {type === "STATIC" ? null : (
