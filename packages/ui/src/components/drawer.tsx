@@ -60,7 +60,7 @@ export function Drawer({
             {children}
           </div>
           {footer === undefined ? null : (
-            <div className="flex justify-end gap-2 border-border-subtle border-t px-5 py-3">
+            <div className="flex flex-wrap justify-end gap-2 border-border-subtle border-t px-5 py-3">
               {footer}
             </div>
           )}
