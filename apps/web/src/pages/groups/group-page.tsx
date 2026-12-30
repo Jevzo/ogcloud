@@ -52,6 +52,7 @@ import {
   placeholderGroupOverview,
   placeholderHistory,
 } from "../../placeholders.ts";
+import { isFirstTry } from "../../queries.ts";
 import { TileLink } from "../../tile-link.tsx";
 import { DAY_MS, HISTORY_REFRESH_MS, LIVE_REFRESH_MS } from "../../timing.ts";
 import { type GroupState, useGroupActions } from "./group-actions.tsx";
@@ -88,7 +89,7 @@ export function GroupPage() {
       subject={group.data?.data}
       placeholder={placeholderGroup}
       idOf={({ id }) => id}
-      waits={canSeeLoad && overview.isPending}
+      waits={isFirstTry(overview)}
     >
       {(view, loading) => (
         <GroupEditor

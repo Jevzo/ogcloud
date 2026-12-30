@@ -56,6 +56,8 @@ export function AccountPage() {
           {
             value: "security",
             label: t("account.tabs.security"),
+            // What was typed for a new password stays while the other tab shows.
+            keepMounted: true,
             content: (
               <div className={COLUMNS}>
                 <div className={COLUMN}>

@@ -15,6 +15,7 @@ import {
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { TYPING_PAUSE_MS, useDebounced } from "./debounce.ts";
+import { isFirstTry } from "./queries.ts";
 
 // In-game texts are checked and drawn by the API, never parsed here (D-0202).
 
@@ -123,10 +124,7 @@ export function usePlainTexts(
               ],
         ),
       ),
-      // Another try after a failure is not waited for.
-      pending: answers.some(
-        (answer) => answer.isLoading && answer.failureCount === 0,
-      ),
+      pending: answers.some(isFirstTry),
     }),
   });
 }

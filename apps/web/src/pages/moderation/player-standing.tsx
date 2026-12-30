@@ -4,6 +4,7 @@ import { Badge, Button, Note } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
 import { useFormat } from "../../format.ts";
 import { useCan } from "../../permissions.ts";
+import { isFirstTry } from "../../queries.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
 import type { usePunishmentActions } from "./punishment-actions.tsx";
 import { KIND_LOOK, LASTING_KINDS } from "./punishment-look.tsx";
@@ -23,8 +24,7 @@ export function useStanding(
       query: { enabled: enabled && canRead, refetchInterval: LIVE_REFRESH_MS },
     },
   );
-  // Another try after a failure is not waited for.
-  if (running.isLoading && running.failureCount === 0) return undefined;
+  if (isFirstTry(running)) return undefined;
   const all = running.data?.data.items ?? [];
   const end = ({ endsAt }: PunishmentView) =>
     endsAt == null ? Number.POSITIVE_INFINITY : Date.parse(endsAt);
