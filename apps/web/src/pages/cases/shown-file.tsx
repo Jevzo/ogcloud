@@ -105,9 +105,11 @@ function Picture({
   const [full, setFull] = useState(false);
   const around = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  // The arrow keys put it in the place of another one, which takes the focus along.
+  // The arrow keys put it in the place of another one, whose focus is nowhere then, or on the dialog after a video.
   useLayoutEffect(() => {
-    if (document.activeElement === document.body) button.current?.focus();
+    const dialog = button.current?.closest("[role=dialog]");
+    if ([document.body, dialog].includes(document.activeElement))
+      button.current?.focus();
   }, []);
   const turn = ({ currentTarget, clientX, clientY }: MouseEvent) => {
     const box = around.current;
