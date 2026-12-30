@@ -1864,7 +1864,8 @@
       "pickGroup": "Choose a group",
       "submit": "Request server",
       "taken": "This group has one server, and it is there already.",
-      "title": "Request a server"
+      "title": "Request a server",
+      "descriptionPaused": "The server waits until somebody resumes the group. Without that, the request ends after a while, 5 minutes by default."
     },
     "state": {
       "DRAINING": "Draining",

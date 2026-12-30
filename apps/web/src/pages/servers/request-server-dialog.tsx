@@ -65,9 +65,11 @@ export function RequestServerDialog({
       onOpenChange={onOpenChange}
       title={t("servers.request.title")}
       description={t(
-        live?.type === "STATIC"
-          ? "servers.request.descriptionStatic"
-          : "servers.request.description",
+        live?.crashLoopPaused === true
+          ? "servers.request.descriptionPaused"
+          : live?.type === "STATIC"
+            ? "servers.request.descriptionStatic"
+            : "servers.request.description",
       )}
       submitLabel={t("servers.request.submit")}
       onSubmit={() =>
