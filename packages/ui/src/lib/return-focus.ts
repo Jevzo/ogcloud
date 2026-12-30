@@ -1,5 +1,10 @@
 import { useRef } from "react";
 
+/** Gives the focus to the page itself, where whatever had it is gone, instead of nowhere. */
+export function focusPage(): void {
+  document.querySelector("main")?.focus({ preventScroll: true });
+}
+
 /** What opened each layer that has closed, since a dialog's opener may stand in a drawer that is gone by then. */
 const openedFrom = new WeakMap<Element, HTMLElement>();
 
@@ -38,6 +43,8 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
     if (back == null) return;
     if (event.currentTarget instanceof Element)
       openedFrom.set(event.currentTarget, back);
-    back.focus();
+    // A dialog that deleted something may have taken along the button that opened it.
+    if (back.isConnected) back.focus();
+    else focusPage();
   };
 }

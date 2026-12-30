@@ -10,6 +10,7 @@ import {
 } from "react";
 import { cn } from "../lib/cn.ts";
 import { usePending } from "../lib/pending.ts";
+import { focusPage } from "../lib/return-focus.ts";
 import { Tooltip } from "./tooltip.tsx";
 
 export type ButtonKind = "primary" | "secondary" | "ghost" | "danger";
@@ -93,8 +94,7 @@ function useKeptFocus(): (event: MouseEvent<HTMLButtonElement>) => void {
         return;
       // Asked again once it is gone: whatever took its place may have taken the focus as well.
       requestAnimationFrame(() => {
-        if (document.activeElement === document.body)
-          document.querySelector("main")?.focus({ preventScroll: true });
+        if (document.activeElement === document.body) focusPage();
       });
     },
     [],
