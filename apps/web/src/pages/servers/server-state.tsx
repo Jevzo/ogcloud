@@ -1,4 +1,4 @@
-import type { ServerViewState } from "@ogcloud/api-client";
+import type { ServerView, ServerViewState } from "@ogcloud/api-client";
 import { Badge, type Tone } from "@ogcloud/ui";
 import {
   CircleCheck,
@@ -9,6 +9,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Ago } from "../../ago.tsx";
+import { DetailRow } from "../../details.tsx";
 
 const STATE_LOOK: Record<ServerViewState, { tone: Tone; icon: LucideIcon }> = {
   REQUESTED: { tone: "info", icon: LoaderCircle },
@@ -24,4 +26,18 @@ const STATE_LOOK: Record<ServerViewState, { tone: Tone; icon: LucideIcon }> = {
 export function ServerStateBadge({ state }: { state: ServerViewState }) {
   const { t } = useTranslation("web");
   return <Badge {...STATE_LOOK[state]}>{t(`servers.state.${state}`)}</Badge>;
+}
+
+/** Since when it is in its state, a row of facts; while it runs, that is when it started, which stands beside it. */
+export function StateSince({
+  server: { state, stateSince },
+}: {
+  server: Pick<ServerView, "state" | "stateSince">;
+}) {
+  const { t } = useTranslation("web");
+  return state === "RUNNING" ? null : (
+    <DetailRow label={t("servers.detail.since")}>
+      <Ago at={stateSince} className="" />
+    </DetailRow>
+  );
 }

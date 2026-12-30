@@ -151,6 +151,7 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
   );
   const mayStillSave =
     view.type === "STATIC" && servers.data?.data.length !== 0;
+  const restart = () => void actions.request("restart", state);
   const { form, changes, saving } = useRecordForm({
     view,
     schema: withGroupRules<{ settings: GroupSettings }>(
@@ -174,7 +175,7 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
             tone: "info",
             action: {
               label: t("groups.actions.restart"),
-              onPress: () => void actions.request("restart", state),
+              onPress: restart,
             },
           },
   });
@@ -295,6 +296,7 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
                   fields="settings"
                   type={view.type}
                   profiles={profiles}
+                  runs={{ id: view.settings.profileId, name: view.runtime }}
                 />
               </EditorForm>
             ),
@@ -315,6 +317,11 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
                         (profile) => profile.id === view.settings.profileId,
                       )}
                       mayStillSave={mayStillSave}
+                      restart={
+                        canWrite && (live?.running ?? 0) > 0
+                          ? restart
+                          : undefined
+                      }
                     />
                   ),
                 },
