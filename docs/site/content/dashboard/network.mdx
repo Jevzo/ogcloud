@@ -58,13 +58,14 @@ An [NPC](/dashboard/npcs/) or a [portal](/dashboard/portals/) can have a strateg
 
 ## Restart everything
 
-While the network is in maintenance, **⋯ › Restart network** replaces every server: first the proxies, then the default group, then the
-others. It runs as a job under Activity.
+**⋯ › Restart network** replaces every server: first the proxies, then the default group, then the others. It starts the network's
+maintenance first, which disconnects everybody without `ogcloud.maintenance.bypass`. The page shows how far it is. End the maintenance
+yourself once it is done.
 
 ## Runtimes
 
-The table at the end lists the software your groups can run. After an upgrade OgCloud replaces the servers by itself. **Roll out**
-does it by hand for one of them, which only a few guides here ask for.
+The table at the end lists the software your groups can run, and which groups use it. After an upgrade OgCloud replaces the servers by
+itself. **Roll out** does it by hand for one of them, which only a few guides here ask for.
 
 **⋯ › Rotate forwarding token** changes the secret with which servers recognise your proxies. Do it if it may have leaked. Both the
 old and the new one count until every old proxy is gone.
