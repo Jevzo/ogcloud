@@ -7,17 +7,16 @@ export function HeldRights({
 }: {
   permissions: readonly string[];
 }) {
-  const { t, i18n } = useTranslation("web");
-  const and = new Intl.ListFormat(i18n.language, { type: "unit" });
+  const { t } = useTranslation("web");
   if (permissions.length === 0)
     return <span className="text-text-3">{t("access.none")}</span>;
   return (
     <ul className="flex flex-col gap-1">
       {heldAreas(permissions).map(([area, actions]) => (
         <li key={area}>
-          {t("access.right", {
+          {t("access.rights", {
             area: areaName(area, t),
-            action: and.format(actions.map((action) => actionName(action, t))),
+            actions: actions.map((action) => actionName(action, t)),
           })}
         </li>
       ))}

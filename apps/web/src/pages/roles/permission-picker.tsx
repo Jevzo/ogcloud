@@ -148,18 +148,15 @@ function MissingRight({
   held: ReadonlySet<string>;
   onAdd: ((permission: string) => void) | undefined;
 }) {
-  const { t, i18n } = useTranslation("web");
+  const { t } = useTranslation("web");
   const missing = missingBeside(area, held);
   if (missing === undefined) return null;
-  const either = new Intl.ListFormat(i18n.language, { type: "disjunction" });
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-2 text-small">
       <span className="flex items-center gap-1.5 text-warning">
         <TriangleAlert aria-hidden="true" size={14} className="shrink-0" />
         {t(missing.partly ? "access.needsPartly" : "access.needs", {
-          rights: either.format(
-            missing.oneOf.map((right) => rightName(right, t)),
-          ),
+          rights: missing.oneOf.map((right) => rightName(right, t)),
         })}
       </span>
       {onAdd === undefined

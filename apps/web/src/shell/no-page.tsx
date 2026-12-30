@@ -24,15 +24,14 @@ export function NotFound() {
 
 /** For a page the role may not open, such as over a colleague's link: which right it needs, any one of [missing]. */
 export function NotAllowed({ missing }: { missing: readonly string[] }) {
-  const { t, i18n } = useTranslation("web");
-  const either = new Intl.ListFormat(i18n.language, { type: "disjunction" });
+  const { t } = useTranslation("web");
   return (
     <EmptyState
       wholePage
       icon={Lock}
       title={t("errors.notAllowed.title")}
       description={t("errors.notAllowed.description", {
-        rights: either.format(missing.map((right) => rightName(right, t))),
+        rights: missing.map((right) => rightName(right, t)),
       })}
       action={<FirstPageLink />}
     />

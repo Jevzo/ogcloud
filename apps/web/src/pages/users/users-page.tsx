@@ -246,7 +246,7 @@ function CreateUserDialog({
     },
   });
   const send = useSend(create.mutateAsync, {
-    done: ({ data }) => t("users.create.done", { name: data.username }),
+    done: ({ data }) => t("editing.created", { name: data.username }),
     onDone: ({ data }) =>
       void navigate({ to: "/users/$userId", params: { userId: data.id } }),
   });

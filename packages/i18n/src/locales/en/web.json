@@ -81,11 +81,12 @@
         "name": "Users"
       }
     },
-    "needs": "Works only with {{rights}}.",
-    "needsPartly": "Some of it works only with {{rights}}.",
+    "needs": "Works only with {{rights, list(type: disjunction)}}.",
+    "needsPartly": "Some of it works only with {{rights, list(type: disjunction)}}.",
     "none": "None yet",
     "pick": "Choose at least one",
     "right": "{{area}}: {{action}}",
+    "rights": "{{area}}: {{actions, list(type: unit)}}",
     "title": "Permissions"
   },
   "account": {
@@ -679,6 +680,7 @@
     "createLeave": "Leave",
     "createLeaveDescription": "What you filled in is lost if you leave now.",
     "createLeaveTitle": "Leave without creating it?",
+    "created": "Created {{name}}",
     "leave": "Leave without saving",
     "leaveDescription_one": "Your change is lost if you leave now.",
     "leaveDescription_other": "Your {{count}} changes are lost if you leave now.",
@@ -700,15 +702,16 @@
       "noBrowser": "Your browser did not open. Try again, or set a default browser first.",
       "passwordStore": "Your computer's password store did not open. Unlock it, then try again.",
       "server": "OgCloud had a problem answering. Try again in a moment.",
-      "signedOut": "Your login has ended. Sign in again to go on.",
+      "signedOut": "You are no longer signed in. Sign in again to go on.",
       "timedOut": "Nobody signed in for a while. Try again.",
       "tooMany": "Too many requests in a short time. Wait a minute, then try again.",
       "unreachable": "OgCloud did not answer. Check your connection, then try again."
     },
     "goTo": "Go to {{page}}",
     "load": "This did not load: {{detail}}",
+    "missingRight": "Your role lacks {{rights, list(type: disjunction)}}. An owner can add that.",
     "notAllowed": {
-      "description": "It needs {{rights}}. An owner can add that to your role.",
+      "description": "It needs {{rights, list(type: disjunction)}}. An owner can add that to your role.",
       "title": "Your role cannot open this page"
     },
     "notFound": {
@@ -1733,7 +1736,6 @@
     },
     "create": {
       "description": "Name the role; you choose its permissions on its page.",
-      "done": "Created {{name}}",
       "title": "Create role"
     },
     "custom": "Custom",
@@ -1980,7 +1982,7 @@
   "signIn": {
     "action": "Sign in",
     "desktop": {
-      "ended": "Your login has ended. Sign in again to go on; what you typed here stays.",
+      "ended": "You are no longer signed in. Sign in again to go on; what you typed here stays.",
       "start": {
         "action": "Sign in",
         "text": "Signing in happens in your browser. This window goes on by itself afterwards.",
@@ -2112,7 +2114,6 @@
     },
     "create": {
       "description": "The user signs in with this password and can change it in their account.",
-      "done": "Created {{name}}",
       "title": "Create user"
     },
     "detail": {

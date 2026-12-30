@@ -132,7 +132,7 @@ export function RolesPage() {
         create={(id, name) =>
           create.mutateAsync({ data: { id, name, permissions: [] } })
         }
-        done={(name) => t("roles.create.done", { name })}
+        done={(name) => t("editing.created", { name })}
         onCreated={(id) => openRole(id)}
       />
     </ListPage>

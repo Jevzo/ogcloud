@@ -73,7 +73,8 @@ const HEAD_CELL = "bg-surface-3 shadow-[1px_0_0_var(--og-surface-3)]";
 /** Why a list could not load, and a way to try again; shown where the rows would be. */
 export interface TableFailure {
   message: string;
-  retry: Press;
+  /** None where another try can only fail again. */
+  retry?: Press;
 }
 
 interface DataTableProps<T extends RowData> {
@@ -239,9 +240,11 @@ export function DataTable<T extends RowData>({
                       title={t("table.failed")}
                       description={failure.message}
                       action={
-                        <Button icon={RotateCw} onClick={failure.retry}>
-                          {t("table.retry")}
-                        </Button>
+                        failure.retry === undefined ? undefined : (
+                          <Button icon={RotateCw} onClick={failure.retry}>
+                            {t("table.retry")}
+                          </Button>
+                        )
                       }
                     />
                   )}
