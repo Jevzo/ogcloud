@@ -72,6 +72,11 @@ export function Menu({
           side={side}
           sideOffset={6}
           collisionPadding={8}
+          // The trigger gets the focus back, unless what was chosen took it on, as the page does that it opened.
+          onCloseAutoFocus={(event) => {
+            if (document.activeElement !== document.body)
+              event.preventDefault();
+          }}
           className={cn(popoverSurface, "min-w-52 p-1")}
         >
           {header === undefined ? null : (
