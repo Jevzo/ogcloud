@@ -120,6 +120,9 @@ export function PortalsPage() {
               <DetailRow label={t("portals.columns.location")}>
                 <Mono>{placeOf(portal.place)}</Mono>
               </DetailRow>
+              <DetailRow label={t("portals.columns.blocks")}>
+                {format.number(blocksOf(portal.place))}
+              </DetailRow>
             </>
           ),
         })}

@@ -1203,7 +1203,7 @@
     "look": {
       "over": "Over the NPC"
     },
-    "noMatch": "No NPC in this group",
+    "noMatch": "No NPC matches",
     "untitled": "NPC at {{at}}"
   },
   "overview": {
@@ -1430,7 +1430,7 @@
       "description": "A group places the player by the network's routing strategy; a server takes them directly.",
       "done": "Moving {{name}}",
       "group": "Group",
-      "pickServer": "Pick a server",
+      "pickServer": "Choose a server",
       "server": "Server",
       "submit": "Move player",
       "title": "Move {{name}}",
@@ -1467,14 +1467,15 @@
     "form": {
       "name": "Name",
       "nameHint": "Letters, digits, - and _, for the commands in game. No other portal of its group may have the same.",
-      "target": "Group",
+      "target": "Leads to",
       "targetHint": "Whoever walks in moves to a server of this group.",
       "title": "Where it leads"
     },
-    "noMatch": "No portal in this group",
+    "noMatch": "No portal matches",
     "shape": {
       "blocks_one": "{{count}} block",
       "blocks_other": "{{count}} blocks",
+      "group": "Stands in",
       "kind": {
         "END": "An end portal, seen from above with north at the top.",
         "NETHER_X": "A nether portal, facing north and south.",
@@ -1520,7 +1521,7 @@
       "idle": "Search for someone",
       "idleDescription": "Find a player by the start of their name, or a dashboard user by name or email, to export or erase what OgCloud stores about them.",
       "kind": "Who to find",
-      "nobody": "Your role may read neither players nor users, so there is nobody to look up here.",
+      "nobody": "Your role can see neither players nor users. An owner can add Players: View or Users: View to it.",
       "title": "Find a person"
     },
     "findPlayer": "Player name",

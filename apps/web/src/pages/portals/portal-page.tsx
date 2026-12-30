@@ -141,7 +141,7 @@ function ShapeCard({ view: { place, groupId } }: { view: PortalView }) {
           <DetailRow label={t("portals.columns.location")}>
             <Mono>{placeOf(place)}</Mono>
           </DetailRow>
-          <DetailRow label={t("portals.columns.group")}>
+          <DetailRow label={t("portals.shape.group")}>
             <GroupLink id={groupId} />
           </DetailRow>
         </Details>
