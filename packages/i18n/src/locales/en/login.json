@@ -27,6 +27,7 @@
     "failed": "Registering the passkey failed: {{detail}}",
     "label": "Passkey name",
     "labelHint": "So you can tell it apart later, for example Work laptop.",
+    "labelMissing": "Give it a name",
     "limited": "Too many tries from your connection. Wait a minute, then try again.",
     "passkey": "Passkey",
     "passkeyDescription": "Your device's fingerprint, face or PIN, or a security key.",
@@ -35,6 +36,7 @@
     "secret": "Secret",
     "title": "Add a second factor"
   },
+  "otherAccount": "Use another account",
   "passkey": {
     "description": "This account confirms sign-ins with a passkey.",
     "failed": "The passkey did not sign you in: {{detail}}",

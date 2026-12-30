@@ -3,10 +3,13 @@ import { meRenamePasskeyBodyLabelMax } from "@ogcloud/api-client/zod";
 import {
   BrandedPage,
   Button,
+  CheckedField,
+  CheckedForm,
   CopyField,
   Field,
   Input,
   Note,
+  useCheck,
 } from "@ogcloud/ui";
 import {
   ArrowLeft,
@@ -38,12 +41,15 @@ import {
 export interface LoginSource {
   state: () => Promise<LoginState>;
   totpSetup: () => Promise<TotpSetup>;
+  /** Ends the login session a password began, so somebody else can sign in. */
+  leave: () => Promise<void>;
 }
 
+const LOGIN = "/login";
 const CONTINUE = "/login/mfa/continue";
 // The account page sends users here to add a passkey, and gets them back (D-0218).
 const ADD_PASSKEY = "/login/passkeys/new";
-const ACCOUNT = "/account";
+const ACCOUNT = "/account?section=security";
 
 /**
  * Why the API sent a step back: what was entered is wrong, the account (D-0293) or this connection has to wait, or the
@@ -121,9 +127,9 @@ export function LoginApp({ source }: { source: LoginSource }) {
         ) : state.step === "CREDENTIALS" ? (
           <Credentials csrf={state.csrf} refusal={refusal} />
         ) : state.step === "TOTP" ? (
-          <TotpCode csrf={state.csrf} refusal={refusal} />
+          <TotpCode csrf={state.csrf} refusal={refusal} leave={source.leave} />
         ) : state.step === "PASSKEY" ? (
-          <PasskeyFactor csrf={state.csrf} />
+          <PasskeyFactor csrf={state.csrf} leave={source.leave} />
         ) : (
           <Enrolment
             csrf={state.csrf}
@@ -155,9 +161,20 @@ function CsrfField({ csrf }: { csrf: LoginCsrf }) {
   return <input type="hidden" name={csrf.parameterName} value={csrf.token} />;
 }
 
-function Actions({ children }: { children: ReactNode }) {
+/** A step's buttons at its end: the way back on the left, the one that goes on on the right. */
+function StepActions({
+  secondary,
+  children,
+}: {
+  secondary?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div className="mt-2 flex flex-wrap justify-end gap-2">{children}</div>
+    <div className="mt-2 flex items-center gap-2">
+      {secondary}
+      <span className="flex-1" />
+      {children}
+    </div>
   );
 }
 
@@ -244,14 +261,14 @@ function Credentials({
         )}
       </Field>
       <CsrfField csrf={csrf} />
-      <Actions>
+      <StepActions>
         <Button icon={KeyRound} loading={passkey.busy} onClick={passkey.run}>
           {t("credentials.passkey")}
         </Button>
         <Button type="submit" kind="primary">
           {t("credentials.submit")}
         </Button>
-      </Actions>
+      </StepActions>
     </form>
   );
 }
@@ -296,29 +313,63 @@ function CodeForm({
         )}
       </Field>
       <CsrfField csrf={csrf} />
-      <div className="mt-2 flex items-center gap-2">
-        {secondary}
-        <span className="flex-1" />
+      <StepActions secondary={secondary}>
         <Button type="submit" kind="primary">
           {submit}
         </Button>
-      </div>
+      </StepActions>
     </form>
   );
+}
+
+/** The way back from a step that only the account's owner can pass, to the sign-in page for another account. */
+function useOtherAccount(leave: () => Promise<void>) {
+  const { t } = useTranslation("login");
+  const [leaving, setLeaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return {
+    problem: failed ? <Problem>{t("unavailable")}</Problem> : null,
+    button: (
+      <Button
+        kind="ghost"
+        icon={ArrowLeft}
+        loading={leaving}
+        onClick={() => {
+          setLeaving(true);
+          setFailed(false);
+          leave().then(
+            () => window.location.replace(LOGIN),
+            (error: unknown) => {
+              console.warn("Could not end the login session", error);
+              setLeaving(false);
+              setFailed(true);
+            },
+          );
+        }}
+      >
+        {t("otherAccount")}
+      </Button>
+    ),
+  };
+}
+
+interface FactorProps {
+  csrf: LoginCsrf;
+  leave: LoginSource["leave"];
 }
 
 function TotpCode({
   csrf,
   refusal,
-}: {
-  csrf: LoginCsrf;
-  refusal: Refusal | null;
-}) {
+  leave,
+}: FactorProps & { refusal: Refusal | null }) {
   const { t } = useTranslation("login");
   const problemId = useId();
+  const other = useOtherAccount(leave);
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <Heading title={t("totp.title")} description={t("totp.description")} />
+      {other.problem}
       {refusal === null ? null : (
         <Problem id={problemId}>{t(`totp.${refusal}`)}</Problem>
       )}
@@ -328,26 +379,29 @@ function TotpCode({
         label={t("totp.code")}
         submit={t("totp.submit")}
         refused={refusedField(refusal, problemId)}
+        secondary={other.button}
       />
-    </>
+    </div>
   );
 }
 
-function PasskeyFactor({ csrf }: { csrf: LoginCsrf }) {
+function PasskeyFactor({ csrf, leave }: FactorProps) {
   const { t } = useTranslation("login");
+  const other = useOtherAccount(leave);
   const passkey = usePasskey(async () =>
     window.location.assign(await signInWithPasskey(csrf)),
   );
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <Heading
         title={t("passkey.title")}
         description={t("passkey.description")}
       />
+      {other.problem}
       {passkey.problem === null ? null : (
         <Problem>{t("passkey.failed", { detail: passkey.problem })}</Problem>
       )}
-      <Actions>
+      <StepActions secondary={other.button}>
         <Button
           kind="primary"
           icon={Fingerprint}
@@ -356,8 +410,8 @@ function PasskeyFactor({ csrf }: { csrf: LoginCsrf }) {
         >
           {t("passkey.use")}
         </Button>
-      </Actions>
-    </>
+      </StepActions>
+    </div>
   );
 }
 
@@ -545,18 +599,20 @@ function PasskeySetup({
     await registerPasskey(csrf, label.trim());
     await onRegistered();
   });
+  const check = useCheck(
+    { label: label.trim() === "" ? t("enrol.labelMissing") : undefined },
+    passkey.run,
+  );
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        passkey.run();
-      }}
-    >
+    <CheckedForm check={check} className="flex flex-col gap-4">
       {passkey.problem === null ? null : (
         <Problem>{t("enrol.failed", { detail: passkey.problem })}</Problem>
       )}
-      <Field label={t("enrol.label")} hint={t("enrol.labelHint")}>
+      <CheckedField
+        name="label"
+        label={t("enrol.label")}
+        hint={t("enrol.labelHint")}
+      >
         {(control) => (
           <Input
             {...control}
@@ -564,24 +620,20 @@ function PasskeySetup({
             onChange={(event) => setLabel(event.target.value)}
             // The API refuses longer names only after the device made the passkey.
             maxLength={meRenamePasskeyBodyLabelMax}
-            required
             autoFocus
           />
         )}
-      </Field>
-      <div className="flex items-center gap-2">
-        {back}
-        <span className="flex-1" />
+      </CheckedField>
+      <StepActions secondary={back}>
         <Button
           type="submit"
           kind="primary"
           icon={Fingerprint}
           loading={passkey.busy}
-          disabled={label.trim() === ""}
         >
           {t("enrol.register")}
         </Button>
-      </div>
-    </form>
+      </StepActions>
+    </CheckedForm>
   );
 }

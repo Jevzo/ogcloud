@@ -2,12 +2,14 @@ import "../styles.css";
 import { loginState, mfaSetup } from "@ogcloud/api-client";
 import { createI18n } from "@ogcloud/i18n";
 import { renderApp } from "@ogcloud/ui";
+import { endLoginSession } from "../login-session.ts";
 import { applyPreferences, readPreferences } from "../preferences.ts";
 import { LoginApp, type LoginSource } from "./login-app.tsx";
 
 const API: LoginSource = {
   state: async () => (await loginState()).data,
   totpSetup: async () => (await mfaSetup()).data,
+  leave: () => endLoginSession(window.location.origin),
 };
 
 async function sourceFor(): Promise<LoginSource> {
