@@ -2,33 +2,34 @@
   "access": {
     "actions": {
       "ban": "Ban",
-      "command": "Command",
+      "command": "Control",
       "configure": "Configure",
-      "custom": "Own reasons",
+      "custom": "Without a template",
       "erase": "Erase",
       "export": "Export",
       "kick": "Kick",
       "lift": "Lift",
       "mute": "Mute",
-      "override": "Protected",
+      "override": "Anyone",
       "read": "View",
       "write": "Change"
     },
+    "add": "Add {{right}}",
     "areas": {
       "groups": {
-        "description": "Groups with their scaling, resources and restarts.",
+        "description": "Groups of servers. Change: create, set up, restart and delete them.",
         "name": "Groups"
       },
       "logs": {
-        "description": "The audit and scaling logs and jobs.",
+        "description": "The Activity page: changes, scaling and jobs. Also Grafana, where monitoring is on.",
         "name": "Activity"
       },
       "moderation": {
-        "description": "Punishments, their templates and notes about players. Changing covers the notes, configuring the templates, texts, chat rules and muted commands.",
+        "description": "Cases, punishments and notes about players. Change: work on cases and write notes. Configure: templates, chat rules, texts and reasons.",
         "name": "Moderation"
       },
       "network": {
-        "description": "Network texts, maintenance, limits, runtimes and the EULA.",
+        "description": "The network's texts, maintenance, limits and runtimes.",
         "name": "Network"
       },
       "npcs": {
@@ -36,19 +37,19 @@
         "name": "NPCs"
       },
       "oauth-clients": {
-        "description": "Machine clients for scripts, bots and CI.",
+        "description": "Machine clients for scripts, bots and CI. Only owners change them.",
         "name": "OAuth clients"
       },
       "overview": {
-        "description": "Players, servers and capacity at a glance.",
+        "description": "The start page: players, servers and capacity, and alerts.",
         "name": "Overview"
       },
       "permissions": {
-        "description": "Ranks and what they allow in game; changing covers who holds them.",
-        "name": "Permission groups"
+        "description": "Ranks and what they allow in game. Change: also who holds them.",
+        "name": "Ranks"
       },
       "players": {
-        "description": "Players and their sessions; changing covers moves.",
+        "description": "Who is and was on the network. Change: move players and kick a whole server.",
         "name": "Players"
       },
       "portals": {
@@ -56,31 +57,34 @@
         "name": "Portals"
       },
       "privacy": {
-        "description": "A person's data: exports and erasure.",
+        "description": "Everything stored about a person. Export: as a file. Erase: for good.",
         "name": "Privacy"
       },
       "punishments": {
-        "description": "What somebody may do to players. Own reasons work without a template, and Protected reaches players whose rank protects them.",
+        "description": "Which punishments somebody may give. Without a template: with a reason and length of their own. Anyone: also players whose rank protects them.",
         "name": "Punishments"
       },
       "roles": {
-        "description": "Roles and their permissions.",
+        "description": "Dashboard roles and what they allow. Only owners change them.",
         "name": "Roles"
       },
       "servers": {
-        "description": "Live servers; commands start, stop and kill them and run console commands.",
+        "description": "The running servers. Control: request, stop and kill them, run console commands.",
         "name": "Servers"
       },
       "templates": {
-        "description": "Template versions: uploads, promotes and rollbacks.",
+        "description": "The files groups start from. Change: upload, import and make a version active.",
         "name": "Templates"
       },
       "users": {
-        "description": "Dashboard users; changing covers passwords, access and sign-outs.",
+        "description": "Dashboard users. Change: edit, disable and delete them, reset passwords, sign them out. Only owners create them and choose roles.",
         "name": "Users"
       }
     },
-    "pick": "Pick at least one",
+    "needs": "Works only with {{rights}}.",
+    "needsPartly": "Some of it works only with {{rights}}.",
+    "none": "None yet",
+    "pick": "Choose at least one",
     "right": "{{area}}: {{action}}",
     "title": "Permissions"
   },
@@ -595,20 +599,19 @@
     "columns": {
       "clientId": "Client id",
       "created": "Created",
-      "kind": "Kind",
       "name": "Name",
-      "permissions": "Permissions"
+      "permissions": "Permissions",
+      "type": "Type"
     },
     "create": {
       "description": "Name it after what will use it, and give it only the permissions it needs.",
-      "submit": "Create client",
       "title": "Create client"
     },
     "detail": {
       "back": "Back to OAuth clients",
       "delete": "Delete client",
-      "deleteDescription": "The client and its tokens stop working for good.",
-      "failed": "The client could not be loaded",
+      "deleteDescription": "The client stops working for good. Tokens it already got last until they expire, 5 minutes at most.",
+      "failed": "This client could not be loaded",
       "firstPartyNote": "One of OgCloud's own apps. It acts with the signed-in user's permissions, so it cannot be changed here.",
       "gone": "This client does not exist",
       "goneDescription": "It may have been deleted.",
@@ -626,14 +629,19 @@
       "nameHint": "Shown here and in the audit log.",
       "namePlaceholder": "Discord bot"
     },
-    "fromUser": "Signs users in",
+    "fromUser": "Those of whoever signs in",
     "machine": "Machine",
     "secret": {
-      "description": "The client signs in with its id and this secret through the client credentials grant.",
+      "description": "The client gets its tokens with these, by OAuth's client credentials grant.",
       "done": "Done",
       "once": "Copy the secret now. OgCloud keeps only its hash and cannot show it again.",
       "secret": "Client secret",
       "title": "{{name}}'s secret"
+    },
+    "tokens": {
+      "address": "Token address",
+      "hint": "The client sends its id and secret here, by OAuth's client credentials grant, and gets a token for the API.",
+      "title": "Tokens"
     }
   },
   "commands": {
@@ -1716,23 +1724,22 @@
     "builtIn": "Built in",
     "columns": {
       "id": "Id",
-      "kind": "Kind",
       "name": "Role",
-      "permissions": "Permissions"
+      "permissions": "Permissions",
+      "type": "Type"
     },
     "create": {
-      "description": "Name the role and give it an id; you pick its permissions on its page.",
+      "description": "Name the role; you choose its permissions on its page.",
       "done": "Created {{name}}",
-      "submit": "Create role",
       "title": "Create role"
     },
     "custom": "Custom",
     "detail": {
       "back": "Back to roles",
-      "builtInNote": "Built-in roles keep their permissions in OgCloud's code. Create a role to choose your own.",
+      "builtInNote": "OgCloud brings this role along, and it cannot be changed. Create a role to choose your own permissions.",
       "delete": "Delete role",
-      "deleteDescription": "The role goes for good. A role that users still hold cannot be deleted.",
-      "failed": "The role could not be loaded",
+      "deleteDescription": "The role goes for good. One that users still hold cannot be deleted.",
+      "failed": "This role could not be loaded",
       "gone": "This role does not exist",
       "goneDescription": "It may have been deleted.",
       "membersTitle": "Members",

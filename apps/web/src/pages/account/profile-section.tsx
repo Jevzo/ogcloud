@@ -16,10 +16,14 @@ import { DetailRow, Details } from "../../details.tsx";
 import { useSend } from "../../errors.ts";
 import { isOwner, useMe } from "../../permissions.ts";
 import { type ThemeChoice, usePreferences } from "../../preferences.ts";
+import {
+  actionName,
+  areaDescription,
+  areaName,
+  heldAreas,
+} from "../../rights.ts";
 import { useSession } from "../../session-context.ts";
 import { LinkFlow } from "../../shell/link-required.tsx";
-import { heldAreas, isAction, isArea } from "../roles/permission-picker.tsx";
-import { useRoleNames } from "../users/role-names.ts";
 
 // The head is the Minecraft card's picture, as large as the name beside it is tall with its caption.
 const HEAD_SIZE = 56;
@@ -28,7 +32,6 @@ const HEAD_SIZE = 56;
 export function ProfileCard() {
   const { t } = useTranslation("web");
   const me = useMe();
-  const roles = useRoleNames();
   return (
     <Card title={t("account.profile.title")}>
       <div className="flex flex-col gap-4">
@@ -39,7 +42,7 @@ export function ProfileCard() {
             <span className="truncate text-text-2">{me.email}</span>
           </div>
           <Badge tone="neutral" icon={KeyRound}>
-            {roles.nameOf(me.roleId)}
+            {me.roleName}
           </Badge>
         </div>
         <CopyField value={me.id} label={t("account.profile.userId")} />
@@ -67,19 +70,15 @@ export function AccessCard() {
             className="flex items-center gap-4 border-border-subtle border-t py-2.5 first:border-t-0 first:pt-0 last:pb-0"
           >
             <div className="min-w-0 flex-1">
-              <div className="font-label">
-                {isArea(area) ? t(`access.areas.${area}.name`) : area}
+              <div className="font-label">{areaName(area, t)}</div>
+              <div className="text-meta text-text-3">
+                {areaDescription(area, t)}
               </div>
-              {isArea(area) ? (
-                <div className="text-meta text-text-3">
-                  {t(`access.areas.${area}.description`)}
-                </div>
-              ) : null}
             </div>
             <div className="flex max-w-1/2 shrink-0 flex-wrap justify-end gap-1.5">
               {actions.map((action) => (
                 <Badge key={action} tone="neutral" icon={Check}>
-                  {isAction(action) ? t(`access.actions.${action}`) : action}
+                  {actionName(action, t)}
                 </Badge>
               ))}
             </div>

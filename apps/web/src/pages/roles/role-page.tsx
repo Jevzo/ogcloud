@@ -6,7 +6,7 @@ import {
 } from "@ogcloud/api-client/react";
 import { RoleUpdateBody } from "@ogcloud/api-client/zod";
 import { Card, Loading, useLoading, Value } from "@ogcloud/ui";
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { KeyRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -16,7 +16,7 @@ import { RecordEditor, useListSave } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
-import { RECORD_LINK } from "../../links.tsx";
+import { UserLink } from "../../links.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useCan, useIsOwner } from "../../permissions.ts";
 import { placeholderRole } from "../../placeholders.ts";
@@ -107,6 +107,7 @@ function RoleEditor({ role }: { role: RoleView }) {
       <form.Field name="settings.permissions">
         {(field) => (
           <PermissionsCard
+            forPeople
             value={field.state.value}
             onChange={field.handleChange}
             disabled={!canWrite}
@@ -147,13 +148,9 @@ function MembersCard({ roleId }: { roleId: string }) {
               key={user.id}
               className="flex items-center justify-between gap-3"
             >
-              <Link
-                to="/users/$userId"
-                params={{ userId: user.id }}
-                className={RECORD_LINK}
-              >
+              <UserLink own id={user.id}>
                 {user.username}
-              </Link>
+              </UserLink>
               <span className="truncate text-meta text-text-3">
                 {user.email}
               </span>

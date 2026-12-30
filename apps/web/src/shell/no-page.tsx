@@ -5,7 +5,7 @@ import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { firstPageFor } from "../navigation.ts";
 import { MeContext, useMe } from "../permissions.ts";
-import { rightName } from "../right-name.ts";
+import { rightName } from "../rights.ts";
 import { FailurePage } from "./shell-failure.tsx";
 
 /** For an address that leads nowhere. */

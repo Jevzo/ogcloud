@@ -23,7 +23,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { agoColumn, monoColumn } from "../../columns.tsx";
-import { DetailRow, Mono } from "../../details.tsx";
+import { DetailRow, Mono, Unknown } from "../../details.tsx";
 import { useSend } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
 import { RECORD_LINK } from "../../links.tsx";
@@ -33,9 +33,10 @@ import { useIsOwner } from "../../permissions.ts";
 import { placeholderClient } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { RecordList } from "../../record-list.tsx";
+import { HeldRights } from "../roles/held-rights.tsx";
 import { PermissionPicker } from "../roles/permission-picker.tsx";
 import { ClientBadge, useDeleteClient } from "./client-look.tsx";
-import { SecretDialog } from "./secret-dialog.tsx";
+import { SecretDialog, useRotateSecret } from "./secret-dialog.tsx";
 
 const columns = columnsFor<OAuthClientView>();
 
@@ -47,6 +48,7 @@ export function ClientsPage() {
   const isOwner = useIsOwner();
   const clients = useOauthClientList();
   const remove = useDeleteClient();
+  const secret = useRotateSecret();
   const openClient = (clientId: string) =>
     void navigate({ to: "/clients/$clientId", params: { clientId } });
   const [creating, setCreating] = useState(false);
@@ -75,7 +77,7 @@ export function ClientsPage() {
           (client) => client.clientId,
         ),
         columns.accessor("firstParty", {
-          header: () => t("clients.columns.kind"),
+          header: () => t("clients.columns.type"),
           cell: ({ row }) => <ClientBadge client={row.original} />,
         }),
         columns.accessor((client) => client.scopes.length, {
@@ -83,9 +85,11 @@ export function ClientsPage() {
           header: () => t("clients.columns.permissions"),
           meta: { numeric: true },
           cell: (cell) =>
-            cell.row.original.firstParty
-              ? t("clients.fromUser")
-              : format.number(cell.getValue()),
+            cell.row.original.firstParty ? (
+              <Unknown />
+            ) : (
+              format.number(cell.getValue())
+            ),
         }),
         agoColumn(
           columns,
@@ -122,6 +126,9 @@ export function ClientsPage() {
           to: "/clients/$clientId",
           params: { clientId },
         })}
+        actions={(client) =>
+          isOwner && !client.firstParty ? [[secret.itemFor(client)]] : []
+        }
         remove={isOwner ? remove : undefined}
         mayRemove={({ firstParty }) => !firstParty}
         drawer={(client) => ({
@@ -133,9 +140,11 @@ export function ClientsPage() {
                 <Mono>{client.clientId}</Mono>
               </DetailRow>
               <DetailRow label={t("clients.columns.permissions")}>
-                {client.firstParty
-                  ? t("clients.fromUser")
-                  : format.number(client.scopes.length)}
+                {client.firstParty ? (
+                  t("clients.fromUser")
+                ) : (
+                  <HeldRights permissions={client.scopes} />
+                )}
               </DetailRow>
               <DetailRow label={t("clients.columns.created")}>
                 <Ago at={client.createdAt} className="" />
@@ -157,6 +166,7 @@ export function ClientsPage() {
           if (clientId !== undefined) openClient(clientId);
         }}
       />
+      {secret.dialogs}
     </ListPage>
   );
 }
@@ -196,7 +206,7 @@ function CreateClientDialog({
       size="wide"
       title={t("clients.create.title")}
       description={t("clients.create.description")}
-      submitLabel={t("clients.create.submit")}
+      submitLabel={t("clients.create.title")}
       onSubmit={() => send({ data: { name: name.trim(), scopes } })}
       problems={{
         name: name.trim() === "" ? t("forms.required") : undefined,
