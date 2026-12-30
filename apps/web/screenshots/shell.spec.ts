@@ -367,7 +367,7 @@ for (const theme of THEMES) {
     await page.getByRole("dialog").waitFor();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}player-drawer-${theme}.png` });
-    await page.goto("/permissions/vip");
+    await open(page, "/permissions/vip", theme);
     await page.getByRole("combobox", { name: "Permission node" }).click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}rank-permissions-${theme}.png` });
