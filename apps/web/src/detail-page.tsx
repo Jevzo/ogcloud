@@ -1,7 +1,7 @@
 import { Button, EmptyState, Loading, linkLook } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { type LucideIcon, RotateCw } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { messageOf } from "./errors.ts";
 import { HttpStatus, statusOf } from "./http.ts";
@@ -119,7 +119,10 @@ interface DetailPageProps<T>
   extends Omit<DetailFallbackProps, "missing">,
     WhenLoadedProps<T> {
   idOf: (subject: T) => string;
-  /** What decides whether a note stands above the page is still on its way, so nothing moves down once it is known. */
+  /**
+   * What decides whether a note stands above the page is still on its way, so nothing moves down once it is known. It
+   * holds back only a record that was not shown yet: a page on screen may hold edits.
+   */
   waits?: boolean;
 }
 
@@ -132,11 +135,15 @@ export function DetailPage<T>({
   waits = false,
   ...loaded
 }: DetailPageProps<T>) {
+  const id = subject === undefined ? undefined : loaded.idOf(subject);
+  const shownId = useRef<string>(undefined);
+  if (!waits) shownId.current = id;
+  const holdsBack = id !== shownId.current;
   const missing = subject === undefined && query.data !== undefined;
   if (missing || isUnavailable(query)) {
     return (
       <DetailFallback area={area} icon={icon} query={query} missing={missing} />
     );
   }
-  return <WhenLoaded {...loaded} subject={waits ? undefined : subject} />;
+  return <WhenLoaded {...loaded} subject={holdsBack ? undefined : subject} />;
 }

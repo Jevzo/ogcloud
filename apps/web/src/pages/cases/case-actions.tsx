@@ -80,12 +80,15 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
   const release = useCaseRelease({ mutation: { onSettled: reread } });
   const goThere = useCaseJoin();
   const takeIt = useSend(({ id }: CaseView) => take.mutateAsync({ id }), {
+    record: caseName,
     done: (_, view) => t("cases.take.done", { name: caseName(view) }),
   });
   const giveBack = useSend(({ id }: CaseView) => release.mutateAsync({ id }), {
+    record: caseName,
     done: (_, view) => t("cases.release.done", { name: caseName(view) }),
   });
   const joinThem = useSend(({ id }: CaseView) => goThere.mutateAsync({ id }), {
+    record: caseName,
     done: (_, { playerName: name }) => t("cases.join.done", { name }),
   });
   const remove = useCaseDelete();
@@ -253,6 +256,7 @@ function CloseDialog({
   useOnOpen(open, () => setOutcome(answer));
   const name = caseName(view);
   const send = useSend(close.mutateAsync, {
+    record: () => name,
     done: t("cases.close.done", { name }),
   });
   return (
@@ -303,6 +307,7 @@ function AssignDialog({ open, onOpenChange, view }: DialogProps) {
   });
   const assign = useCaseAssign({ mutation: { onSettled: useRereadCases() } });
   const send = useSend(assign.mutateAsync, {
+    record: () => caseName(view),
     done: ({ data: { holder } }) =>
       t("cases.assign.done", {
         name: caseName(view),

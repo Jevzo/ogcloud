@@ -54,8 +54,10 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
   const rollout = useRuntimeRollout();
   const pending = usePendingAction<"rollout", RuntimeProfileView>();
   const name = pending.target?.name ?? "";
-  const send = useStartJob(rollout.mutateAsync, () =>
-    t("network.runtime.started", { name }),
+  const send = useStartJob(
+    rollout.mutateAsync,
+    () => t("network.runtime.started", { name }),
+    () => name,
   );
 
   const profileColumns = useMemo(

@@ -115,14 +115,17 @@ export function useUserActions(onGone: () => void = () => undefined): {
   const own = user !== undefined && isOwn(user);
   const name = user?.username ?? "";
   const sendReset = useSend(reset.mutateAsync, {
+    record: () => name,
     done: t("users.actions.resetDone", { name }),
   });
   const sendSignOut = useSend(signOut.mutateAsync, {
+    record: () => name,
     done: t("users.actions.signOutDone", { name }),
     onDone: (_, signedOut) =>
       isOwn(signedOut) ? void leaveDashboard() : undefined,
   });
   const sendUnlink = useSend(unlink.mutateAsync, {
+    record: () => name,
     done: t("users.actions.unlinkDone", { name }),
   });
 

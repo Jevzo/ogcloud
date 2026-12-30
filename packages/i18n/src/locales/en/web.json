@@ -724,7 +724,8 @@
     "notFound": {
       "description": "The address may have a typo, or what it led to is gone.",
       "title": "There is no page here"
-    }
+    },
+    "ofRecord": "{{record}}: {{reason}}"
   },
   "fields": {
     "all": "All",

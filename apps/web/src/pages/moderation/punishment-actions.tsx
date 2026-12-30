@@ -92,6 +92,7 @@ function LiftDialog({ open, onOpenChange, punishment }: DialogProps) {
   const { kind, playerUuid } = punishment;
   const name = nameOf(punishment);
   const send = useSend(lift.mutateAsync, {
+    record: () => name,
     done: t(`punishments.lift.done.${kind}`, { name }),
   });
   return (
@@ -113,6 +114,7 @@ function ShortenDialog({ open, onOpenChange, punishment }: DialogProps) {
     mutation: { onSettled: useRereadPunishments() },
   });
   const send = useSend(shorten.mutateAsync, {
+    record: () => nameOf(punishment),
     done: ({ data }) =>
       t("punishments.shorten.done", {
         at: data.endsAt == null ? "" : format.dateTime(new Date(data.endsAt)),

@@ -23,6 +23,7 @@ export function MovePlayersDialog({
     ({ to }: { to: Destination; target: string }) =>
       move.mutateAsync({ id: server.id, data: to }),
     {
+      record: () => server.name,
       done: (_, { target }) =>
         t("servers.move.done", { name: server.name, target }),
     },

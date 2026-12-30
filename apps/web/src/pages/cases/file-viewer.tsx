@@ -42,6 +42,7 @@ export function FileViewer({
     mutation: { onSettled: useRereadCases() },
   });
   const send = useSend(remove.mutateAsync, {
+    record: () => file?.name ?? "",
     done: t("delete.done", { name: file?.name }),
     onDone: () => onShow(undefined),
   });

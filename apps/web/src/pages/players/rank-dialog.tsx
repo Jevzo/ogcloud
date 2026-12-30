@@ -78,6 +78,7 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
   const unchanged =
     group === known?.permissionGroupId && chosenEnd === undefined;
   const send = useSend(setRank.mutateAsync, {
+    record: () => player.name,
     done: t("players.rank.done", { name: player.name, rank: rank.name }),
   });
 

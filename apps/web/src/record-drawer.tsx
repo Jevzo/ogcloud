@@ -34,7 +34,7 @@ export function usePageItem(label?: string): (page: RecordPage) => MenuItem {
 
 /**
  * Which of a list's records its drawer shows, kept by its id: the drawer follows the list's refreshes and slides out,
- * still showing the record, once that is closed or gone.
+ * still showing the record, once that is closed or gone. One that comes back does not open it again.
  */
 export function useOpened<T>(
   records: readonly T[],
@@ -47,6 +47,7 @@ export function useOpened<T>(
 } {
   const [id, setId] = useState<string | null>(null);
   const current = records.find((record) => idOf(record) === id) ?? null;
+  if (id !== null && current === null) setId(null);
   return {
     record: useHeld(current),
     open: current !== null,

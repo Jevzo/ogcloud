@@ -526,6 +526,8 @@ export interface SettingsFormOptions<
   settingsOf: (view: V) => S;
   schema: StandardSchemaV1<{ settings: S }>;
   save: (settings: S, base: V) => Promise<A>;
+  /** As a save goes out. */
+  onSending: () => void;
   /** `base` is what the edits began from. */
   onSaved: (answer: A, base: V) => void;
   /** `showLatest` makes the form take that view, dropping the edits. */
@@ -550,6 +552,7 @@ export function useSettingsForm<
   settingsOf,
   schema,
   save,
+  onSending,
   onSaved,
   onFailed,
 }: SettingsFormOptions<V, S, A>) {
@@ -565,6 +568,7 @@ export function useSettingsForm<
     // Without it, a Save pressed while a text is still being checked is dropped; saving checks every field anyway.
     canSubmitWhenInvalid: true,
     onSubmit: async ({ value }) => {
+      onSending();
       try {
         const answer = await save(value.settings, base);
         setStart({ base: answer.data, seen: view, sent: value.settings });

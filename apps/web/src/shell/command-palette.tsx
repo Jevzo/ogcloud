@@ -1,6 +1,6 @@
 import type { SearchResult } from "@ogcloud/api-client";
 import { useSearchFind } from "@ogcloud/api-client/react";
-import { focusPage, overlayLook, useReturnFocus } from "@ogcloud/ui";
+import { overlayLook, useReturnFocus } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Layers, Search, Server, UserRound } from "lucide-react";
@@ -111,13 +111,8 @@ export function CommandPalette({
         <Dialog.Content
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {
-            if (!picked.current) {
-              returnFocus(event);
-              return;
-            }
+            returnFocus(event, picked.current);
             picked.current = false;
-            event.preventDefault();
-            focusPage();
           }}
           className="fixed top-[12vh] left-1/2 z-50 w-palette max-w-[calc(100vw-(--spacing(8)))] -translate-x-1/2 glass overflow-hidden rounded-popover border border-border shadow-overlay data-[state=closed]:animate-palette-out data-[state=open]:animate-palette-in"
         >

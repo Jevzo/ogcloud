@@ -2,7 +2,7 @@ import {
   getLogAuditQueryKey,
   getOverviewHistoryQueryKey,
 } from "@ogcloud/api-client/react";
-import type { Query, QueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient, UseQueryResult } from "@tanstack/react-query";
 
 // The controller samples it once a minute, and its readers follow on a timer: no change makes it stale sooner.
 const [SAMPLED] = getOverviewHistoryQueryKey();
@@ -18,6 +18,14 @@ export function invalidatePaths(
   paths: readonly string[],
 ): Promise<void> {
   return client.invalidateQueries({ predicate: isUnder(paths) });
+}
+
+/** Whether a read is on its first try; another one after a failure is not worth waiting for. */
+export function isFirstTry({
+  isLoading,
+  failureCount,
+}: Pick<UseQueryResult, "isLoading" | "failureCount">): boolean {
+  return isLoading && failureCount === 0;
 }
 
 /** Every change goes into the audit log, so what shows that is read again after one. */

@@ -76,10 +76,11 @@ export function useRotateSecret(): {
   const { t } = useTranslation("web");
   const pending = usePendingAction<"rotate", OAuthClientView>();
   const [rotated, setRotated] = useState<OAuthClientCredentials | null>(null);
+  const { target } = pending;
   const rotate = useSend(useOauthClientRotateSecret().mutateAsync, {
+    record: () => target?.name ?? "",
     onDone: ({ data }) => setRotated(data),
   });
-  const { target } = pending;
   return {
     itemFor: (client) => ({
       label: t("clients.detail.rotate"),

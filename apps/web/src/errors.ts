@@ -103,22 +103,34 @@ export function loadFailure(
   };
 }
 
+interface Failed {
+  /** The action, whose next toast then takes this one's place. */
+  about?: string;
+  /** The name of the record it was for, which the message says where the reason does not. */
+  record?: string | undefined;
+}
+
 /**
  * Says why an action failed and logs the cause. One that finds the login gone offers to sign in rather than leave at
- * once: the page may hold unsaved edits. `about` names the action, whose next toast then takes this one's place.
+ * once: the page may hold unsaved edits.
  */
-export function useFailureToast(): (error: unknown, about?: string) => void {
+export function useFailureToast(): (error: unknown, of?: Failed) => void {
   const { t } = useTranslation("web");
   const toast = useToast();
   const session = useSession();
   const signIn = useSignIn();
   return useCallback(
-    function failed(error: unknown, about?: string) {
+    function failed(error: unknown, of: Failed = {}) {
       console.error("An action failed", error);
+      const { record, ...about } = of;
+      const reason = refusalOf(error, t);
       toast({
-        ...(about === undefined ? {} : { about }),
+        ...about,
         ofPage: true,
-        message: refusalOf(error, t),
+        message:
+          record === undefined || reason.includes(record)
+            ? reason
+            : t("errors.ofRecord", { record, reason }),
         // The demo refuses whatever it does not play along with, which is nobody's fault.
         tone:
           demoMode && statusOf(error) === HttpStatus.FORBIDDEN
@@ -129,7 +141,7 @@ export function useFailureToast(): (error: unknown, about?: string) => void {
               action: {
                 label: t("signIn.action"),
                 onPress: () =>
-                  void signIn().catch((refused) => failed(refused, about)),
+                  void signIn().catch((refused) => failed(refused, of)),
               },
             }
           : {}),
@@ -144,6 +156,11 @@ export interface SendOptions<A, R> {
   done?: Said | ((answer: R, sent: A) => Said | undefined);
   /** What follows once it worked, such as leaving the page. */
   onDone?: (answer: R, sent: A) => void;
+  /**
+   * The name of the record it changes, where one page can send it for several: what is said about one then leaves what
+   * was said about another, and a failure says which it was.
+   */
+  record?: ((sent: A) => string) | undefined;
 }
 type Said = string | Omit<ToastOptions, "about">;
 
@@ -153,20 +170,22 @@ type Said = string | Omit<ToastOptions, "about">;
  */
 export function useSend<A, R>(
   mutate: (sent: A) => Promise<R>,
-  { done, onDone }: SendOptions<A, R> = {},
+  { done, onDone, record }: SendOptions<A, R> = {},
 ): (sent: A) => Promise<boolean> {
   const toast = useToast();
   const clear = useClearToast();
   const failed = useFailureToast();
   const client = useQueryClient();
-  const about = useId();
+  const action = useId();
   return async (sent) => {
+    const name = record?.(sent);
+    const about = name === undefined ? action : `${action} ${name}`;
     clear(about);
     let answer: R;
     try {
       answer = await mutate(sent);
     } catch (error) {
-      failed(error, about);
+      failed(error, { about, record: name });
       return false;
     }
     refreshAudit(client);
