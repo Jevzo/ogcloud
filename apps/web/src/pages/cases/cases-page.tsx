@@ -6,8 +6,6 @@ import {
 import { FilterBar, PageHeader, Segmented } from "@ogcloud/ui";
 import { Flag } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { DetailRow } from "../../details.tsx";
-import { PlayerLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListPage } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
@@ -16,8 +14,6 @@ import { RecordList } from "../../record-list.tsx";
 import { PlayerSearch } from "../players/player-search.tsx";
 import { useCaseActions } from "./case-actions.tsx";
 import { useCaseColumns } from "./case-columns.tsx";
-import { CaseFacts } from "./case-facts.tsx";
-import { CaseBadge, caseName } from "./case-look.tsx";
 
 /** What each view of the list asks the API for. */
 const VIEWS = {
@@ -90,26 +86,6 @@ export function CasesPage() {
         }}
         page={({ id }) => ({ to: "/cases/$caseId", params: { caseId: id } })}
         actions={actions.all}
-        drawer={(view) => ({
-          title: caseName(view),
-          badges: <CaseBadge view={view} />,
-          facts: (
-            <>
-              <DetailRow label={t("fields.player")}>
-                <PlayerLink uuid={view.playerUuid}>
-                  {view.playerName}
-                </PlayerLink>
-              </DetailRow>
-              <DetailRow label={t("cases.columns.reasons")}>
-                {view.reasons.join(", ")}
-              </DetailRow>
-              <DetailRow label={t("cases.columns.reports")}>
-                {view.reports}
-              </DetailRow>
-              <CaseFacts view={view} />
-            </>
-          ),
-        })}
       />
       {actions.dialogs}
     </ListPage>

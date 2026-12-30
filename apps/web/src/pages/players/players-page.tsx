@@ -7,7 +7,7 @@ import { columnsFor, FilterBar, PageHeader, Segmented } from "@ogcloud/ui";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn } from "../../columns.tsx";
-import { DetailRow, Unknown } from "../../details.tsx";
+import { Unknown } from "../../details.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListCard, ListPage } from "../../list-page.tsx";
 import { usePaged } from "../../paged.ts";
@@ -22,9 +22,7 @@ import { KnownTable } from "./known-table.tsx";
 import { usePlayerActions } from "./player-actions.tsx";
 import {
   nameColumn,
-  PlayerBadges,
   type PlayerListProps,
-  SessionRows,
   usePlayerList,
 } from "./player-list.tsx";
 import { PlayerSearch } from "./player-search.tsx";
@@ -175,18 +173,6 @@ export function OnlineTable({
       columns={onlineColumns}
       placeholder={placeholderOnlinePlayer}
       fills={server === undefined}
-      drawer={({ uuid, name, session }) => ({
-        title: name,
-        badges: <PlayerBadges uuid={uuid} online />,
-        facts: (
-          <>
-            <DetailRow label={t("fields.rank")}>
-              <RankCell groupId={session.permissionGroupId} />
-            </DetailRow>
-            <SessionRows session={session} />
-          </>
-        ),
-      })}
     />
   );
 }

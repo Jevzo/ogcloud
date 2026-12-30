@@ -83,10 +83,8 @@
     },
     "needs": "Works only with {{rights, list(type: disjunction)}}.",
     "needsPartly": "Some of it works only with {{rights, list(type: disjunction)}}.",
-    "none": "None yet",
     "pick": "Choose at least one",
-    "right": "{{area}}: {{action}}",
-    "rights": "{{area}}: {{actions, list(type: unit)}}"
+    "right": "{{area}}: {{action}}"
   },
   "account": {
     "access": {
@@ -190,6 +188,7 @@
     "remove": "Remove",
     "retry": "Try again",
     "show": "Show",
+    "showDetails": "Show details",
     "signOut": "Sign out"
   },
   "activity": {
@@ -641,7 +640,6 @@
       "nameHint": "Shown here and in the audit log.",
       "namePlaceholder": "Discord bot"
     },
-    "fromUser": "Those of whoever signs in",
     "machine": "Machine",
     "secret": {
       "description": "The client gets its tokens with these, by OAuth's client credentials grant.",

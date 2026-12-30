@@ -555,13 +555,11 @@ function Table() {
             {
               label: "Stop",
               icon: Square,
-              inline: true,
               onSelect: () => toast({ message: `Stopping ${row.id}` }),
             },
             {
               label: "Push template",
               icon: Upload,
-              inline: true,
               onSelect: () => toast({ message: `Pushing ${row.id}` }),
             },
           ],

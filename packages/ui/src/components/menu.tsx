@@ -18,7 +18,7 @@ export type MenuItem = Action &
   (
     | {
         icon: LucideIcon;
-        /** One of a record's few most frequent actions (D-0210): an icon in its row, a button in its drawer. */
+        /** One of a record's few most frequent actions (D-0210): a button in its drawer or on its page. */
         inline?: boolean;
       }
     | { icon?: LucideIcon; inline?: false }

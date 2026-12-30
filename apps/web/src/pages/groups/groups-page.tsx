@@ -16,7 +16,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Layers, Plus } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { DetailRow, Mono, Unknown } from "../../details.tsx";
+import { Unknown } from "../../details.tsx";
 import { useListFilters } from "../../list-filters.ts";
 import { ListPage, SearchFilter } from "../../list-page.tsx";
 import { Load, ServerCount } from "../../load.tsx";
@@ -30,7 +30,6 @@ import { RecordList } from "../../record-list.tsx";
 import { DeletedGroups } from "./deleted-groups.tsx";
 import { useGroupActions } from "./group-actions.tsx";
 import {
-  DefaultGroupBadge,
   GROUP_STATUSES,
   GroupName,
   type GroupStatus,
@@ -223,41 +222,11 @@ export function GroupsPage() {
                 }
               : undefined,
         }}
-        page={({ view }) => actions.pageOf(view)}
-        actions={({ view, live }) => actions.actionsFor(live ?? stateOf(view))}
-        drawer={({ view, live }) => ({
-          title: view.id,
-          badges: (
-            <>
-              {live === undefined ? null : <Status live={live} />}
-              <DefaultGroupBadge id={view.id} />
-            </>
-          ),
-          facts: (
-            <>
-              <DetailRow label={t("fields.type")}>
-                {t(`groups.type.${view.type}`)}
-              </DetailRow>
-              <DetailRow label={t("fields.runtime")}>{view.runtime}</DetailRow>
-              {live === undefined ? null : (
-                <>
-                  <DetailRow label={t("fields.servers")}>
-                    <Servers live={live} />
-                  </DetailRow>
-                  <DetailRow label={t("fields.players")}>
-                    <Players live={live} />
-                  </DetailRow>
-                </>
-              )}
-              <DetailRow label={t("groups.columns.scaling")}>
-                <Size view={view} />
-              </DetailRow>
-              <DetailRow label={t("fields.memory")}>
-                <Mono>{view.settings.resources.memoryLimit}</Mono>
-              </DetailRow>
-            </>
-          ),
+        page={({ view }) => ({
+          to: "/groups/$groupId",
+          params: { groupId: view.id },
         })}
+        actions={({ view, live }) => actions.actionsFor(live ?? stateOf(view))}
       />
       <DeletedGroups restore={actions.canWrite ? actions.restore : undefined} />
       {actions.dialogs}

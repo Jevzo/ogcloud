@@ -12,7 +12,6 @@ import { KeyRound, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { monoColumn } from "../../columns.tsx";
-import { DetailRow, Mono } from "../../details.tsx";
 import { RECORD_LINK } from "../../links.tsx";
 import { ListPage } from "../../list-page.tsx";
 import { NameIdDialog } from "../../name-id-dialog.tsx";
@@ -21,7 +20,6 @@ import { useIsOwner } from "../../permissions.ts";
 import { placeholderRole } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { RecordList } from "../../record-list.tsx";
-import { HeldRights } from "./held-rights.tsx";
 import { RoleBadge, useDeleteRole } from "./role-look.tsx";
 
 const columns = columnsFor<RoleView>();
@@ -97,20 +95,6 @@ export function RolesPage() {
         page={({ id }) => ({ to: "/roles/$roleId", params: { roleId: id } })}
         remove={isOwner ? remove : undefined}
         mayRemove={({ builtIn }) => !builtIn}
-        drawer={(role) => ({
-          title: role.name,
-          badges: <RoleBadge role={role} />,
-          facts: (
-            <>
-              <DetailRow label={t("fields.id")}>
-                <Mono>{role.id}</Mono>
-              </DetailRow>
-              <DetailRow label={t("fields.permissions")}>
-                <HeldRights permissions={role.permissions} />
-              </DetailRow>
-            </>
-          ),
-        })}
       />
       <NameIdDialog
         open={creating}

@@ -308,7 +308,6 @@ export function TemplatesPanel({
               {
                 label: t("templates.download"),
                 icon: Download,
-                inline: true,
                 onSelect: () => download(version),
               },
               ...(canWrite && !version.active
@@ -316,7 +315,6 @@ export function TemplatesPanel({
                     {
                       label: t("templates.activate"),
                       icon: Undo2,
-                      inline: true,
                       onSelect: () => pending.open("activate", version),
                     },
                   ]

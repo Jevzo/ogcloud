@@ -128,7 +128,6 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
                         {
                           label: t("network.runtime.rollout"),
                           icon: RefreshCw,
-                          inline: true,
                           onSelect: () => pending.open("rollout", profile),
                         },
                       ],

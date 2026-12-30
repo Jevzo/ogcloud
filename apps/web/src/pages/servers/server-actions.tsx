@@ -50,8 +50,6 @@ export const SERVER_ACTION_ICONS: Record<ServerAction, LucideIcon> = {
 };
 /** Red in the menu as in their confirmation (D-0332). */
 const DANGEROUS: readonly ServerAction[] = ["stop", "kick", "kill"];
-/** Those a server's row and drawer show beside the menu. */
-const EVERYDAY: readonly ServerAction[] = ["move", "stop"];
 
 // Only these have players, a console and files to push.
 const IN_SERVICE: readonly ServerViewState[] = ["RUNNING", "DRAINING"];
@@ -126,7 +124,6 @@ export function useServerActions(): {
         label: t(`servers.actions.${action}`),
         icon: SERVER_ACTION_ICONS[action],
         danger: DANGEROUS.includes(action),
-        inline: EVERYDAY.includes(action),
         onSelect: () => open(action, server),
       }));
 

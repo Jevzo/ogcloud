@@ -12,7 +12,6 @@ import { Plus, Shield } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { monoColumn } from "../../columns.tsx";
-import { DetailRow, Mono } from "../../details.tsx";
 import { useFormat } from "../../format.ts";
 import { RECORD_LINK } from "../../links.tsx";
 import { ListPage } from "../../list-page.tsx";
@@ -127,26 +126,6 @@ export function PermissionGroupsPage() {
         })}
         remove={canWrite ? remove : undefined}
         mayRemove={({ settings }) => !settings.defaultGroup}
-        drawer={({ id, settings }) => ({
-          title: settings.name,
-          badges: settings.defaultGroup ? <DefaultBadge /> : null,
-          facts: (
-            <>
-              <DetailRow label={t("fields.id")}>
-                <Mono>{id}</Mono>
-              </DetailRow>
-              <DetailRow label={t("permissions.columns.look")}>
-                <RankChip display={settings.display} />
-              </DetailRow>
-              <DetailRow label={t("fields.weight")}>
-                {format.number(settings.weight)}
-              </DetailRow>
-              <DetailRow label={t("fields.permissions")}>
-                {Object.keys(settings.permissions).length}
-              </DetailRow>
-            </>
-          ),
-        })}
       />
       <NameIdDialog
         open={creating}

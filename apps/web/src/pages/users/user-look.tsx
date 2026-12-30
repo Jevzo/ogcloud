@@ -28,7 +28,7 @@ export function YouBadge({ user }: { user: UserView }) {
   ) : null;
 }
 
-/** What stands beside the user's name, on their page and in their drawer. */
+/** What stands beside the user's name on their page. */
 export function UserBadges({ user }: { user: UserView }) {
   return (
     <>
@@ -50,7 +50,7 @@ export function LinkedPlayer({ user }: { user: UserView }) {
   );
 }
 
-/** Who the user is in game and when they were here last, on their page and in their drawer. */
+/** Who the user is in game and when they were here last. */
 export function UserPresence({ user }: { user: UserView }) {
   const { t } = useTranslation("web");
   return (

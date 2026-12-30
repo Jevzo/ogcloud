@@ -6,7 +6,7 @@ import {
   EmptyState,
   type MenuGroup,
 } from "@ogcloud/ui";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,6 +29,7 @@ interface GroupsCardProps {
 /** Every group with its state, servers, and players against capacity; the Groups page has the rest. */
 export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
   const { t } = useTranslation("web");
+  const navigate = useNavigate();
   const canOpen = useCanOpen("/groups");
 
   const groupColumns = useMemo(
@@ -78,6 +79,15 @@ export function GroupsCard({ groups, menuOf }: GroupsCardProps) {
         getRowId={(group) => group.id}
         placeholder={placeholderGroupOverview}
         actions={menuOf}
+        onRowOpen={
+          canOpen
+            ? ({ id }) =>
+                void navigate({
+                  to: "/groups/$groupId",
+                  params: { groupId: id },
+                })
+            : undefined
+        }
         empty={
           <EmptyState
             icon={Layers}

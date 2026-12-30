@@ -73,7 +73,6 @@ export function DeletedGroups({
                     {
                       label: t("groups.actions.restore"),
                       icon: Undo2,
-                      inline: true,
                       onSelect: () => restore(group.id),
                     },
                   ],

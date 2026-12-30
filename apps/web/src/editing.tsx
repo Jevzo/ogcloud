@@ -294,7 +294,7 @@ export function EditorForm({
 
 interface RecordEditorProps<T> extends EditorFormProps {
   title: string;
-  /** The record's state beside its name, as in its list's drawer. */
+  /** The record's state beside its name. */
   badges?: ReactNode;
   record: T;
   /** What else can be done with it, as in its list: `inline` entries are buttons here, the others in the ⋯ menu. */

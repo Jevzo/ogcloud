@@ -5,7 +5,6 @@ import { Link } from "@tanstack/react-router";
 import { MessageSquareOff } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { DetailRow } from "../../details.tsx";
 import { RECORD_LINK } from "../../links.tsx";
 import { inFull } from "../../paged.ts";
 import { placeholderChatRule } from "../../placeholders.ts";
@@ -92,25 +91,6 @@ export function ChatRulesTab({ createButton, canConfigure }: SettingsTabProps) {
         params: { ruleId: id },
       })}
       remove={canConfigure ? remove : undefined}
-      drawer={({ settings }) => ({
-        title: settings.name,
-        badges: (
-          <>
-            <RuleKindBadge kind={settings.kind} />
-            <RuleStateBadge enabled={settings.enabled} />
-          </>
-        ),
-        facts: (
-          <>
-            <DetailRow label={t("chatRules.columns.what")}>
-              {ruleText(settings)}
-            </DetailRow>
-            <DetailRow label={t("chatRules.columns.punishment")}>
-              {punishmentText(settings)}
-            </DetailRow>
-          </>
-        ),
-      })}
     />
   );
 }

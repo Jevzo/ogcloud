@@ -21,7 +21,7 @@ export type RecordPage = {
     : never;
 }[keyof Routes];
 
-/** The way to a record's own page, first in its row's menu and last in its drawer. */
+/** The way to a record's page, first in its row's menu. */
 export function usePageItem(label?: string): (page: RecordPage) => MenuItem {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
@@ -59,10 +59,7 @@ export function useOpened<T>(
 /** What a drawer shows of its record. */
 export interface DrawerContent {
   title: ReactNode;
-  /** The ones its page has beside the title. */
   badges?: ReactNode;
-  /** What the record looks like, above its facts. */
-  picture?: ReactNode;
   /** Detail rows: the list's columns in their order, then what the list has no room for. */
   facts: ReactNode;
   /** What belongs to it below its facts, such as what a change carried. */
@@ -73,19 +70,18 @@ interface RecordDrawerProps extends DrawerContent {
   /** False slides the drawer out, still showing its record. */
   open: boolean;
   onClose: () => void;
-  /** The row's menu, whose `inline` entries are the drawer's buttons in the same order. */
+  /** What can be done with it, whose `inline` entries are the drawer's buttons in the same order. */
   actions?: readonly MenuGroup[] | undefined;
-  /** The primary button: the record's own page, which stays its editor (D-0210). */
+  /** The primary button: the page of what the record is about. */
   openPage?: MenuItem | undefined;
 }
 
-/** A list row's record beside the list: its key facts, its everyday actions and the way to its page (D-0231). */
+/** A record without a page of its own beside its list: all there is to know of it, and what can be done (D-0383). */
 export function RecordDrawer({
   open,
   onClose,
   title,
   badges,
-  picture,
   facts,
   more,
   actions = [],
@@ -128,7 +124,6 @@ export function RecordDrawer({
         )
       }
     >
-      {picture}
       <Details>{facts}</Details>
       {more}
     </Drawer>

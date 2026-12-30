@@ -5,18 +5,13 @@ import { Link } from "@tanstack/react-router";
 import { ScrollText } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { DetailRow } from "../../details.tsx";
 import { RECORD_LINK } from "../../links.tsx";
 import { inFull } from "../../paged.ts";
 import { placeholderPunishmentTemplate } from "../../placeholders.ts";
 import { RecordList } from "../../record-list.tsx";
 import type { SettingsTabProps } from "./moderation-page.tsx";
 import { PunishmentKindBadge } from "./punishment-look.tsx";
-import {
-  TemplateText,
-  useDeleteTemplate,
-  useStepsText,
-} from "./template-look.tsx";
+import { useDeleteTemplate, useStepsText } from "./template-look.tsx";
 
 const columns = columnsFor<PunishmentTemplateView>();
 
@@ -87,16 +82,6 @@ export function TemplatesTab({ createButton, canConfigure }: SettingsTabProps) {
         params: { templateId: id },
       })}
       remove={canConfigure ? remove : undefined}
-      drawer={({ settings }) => ({
-        title: settings.name,
-        badges: <PunishmentKindBadge kind={settings.kind} />,
-        picture: <TemplateText settings={settings} />,
-        facts: (
-          <DetailRow label={t("fields.length")}>
-            {stepsText(settings)}
-          </DetailRow>
-        ),
-      })}
     />
   );
 }

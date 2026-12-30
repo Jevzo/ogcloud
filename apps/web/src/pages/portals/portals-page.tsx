@@ -6,20 +6,18 @@ import { DoorOpen } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { groupColumn, placeColumn } from "../../columns.tsx";
-import { DetailRow, Mono } from "../../details.tsx";
 import { useFormat } from "../../format.ts";
-import { GroupLink, RECORD_LINK } from "../../links.tsx";
+import { RECORD_LINK } from "../../links.tsx";
 import { ListPage } from "../../list-page.tsx";
 import { inFull } from "../../paged.ts";
 import { useCan } from "../../permissions.ts";
-import { placeOf } from "../../place.ts";
 import { placeholderPortal } from "../../placeholders.ts";
 import { RecordList } from "../../record-list.tsx";
 import { GroupFilterBar, useGroupRecords } from "../groups/group-filter.tsx";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { LeadsTo } from "../groups/leads-to.tsx";
 import { useDeletePortal } from "./portal-delete.tsx";
-import { blocksOf, PortalPreview, PortalThumb } from "./portal-look.tsx";
+import { blocksOf, PortalThumb } from "./portal-look.tsx";
 
 const columns = columnsFor<PortalView>();
 
@@ -95,29 +93,6 @@ export function PortalsPage() {
           params: { portalId: id },
         })}
         remove={canWrite ? remove : undefined}
-        drawer={(portal) => ({
-          title: portal.settings.name,
-          picture: <PortalPreview place={portal.place} />,
-          facts: (
-            <>
-              <DetailRow label={t("fields.group")}>
-                <GroupLink id={portal.groupId} />
-              </DetailRow>
-              <DetailRow label={t("fields.leadsTo")}>
-                <LeadsTo
-                  groupId={portal.settings.targetGroupId}
-                  strategy={portal.settings.routingStrategy}
-                />
-              </DetailRow>
-              <DetailRow label={t("fields.where")}>
-                <Mono>{placeOf(portal.place)}</Mono>
-              </DetailRow>
-              <DetailRow label={t("portals.columns.blocks")}>
-                {format.number(blocksOf(portal.place))}
-              </DetailRow>
-            </>
-          ),
-        })}
       />
     </ListPage>
   );

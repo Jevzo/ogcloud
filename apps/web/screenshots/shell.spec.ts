@@ -209,10 +209,7 @@ for (const theme of THEMES) {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/cases", theme);
     await page.getByRole("cell", { name: "Griefing" }).click();
-    await page.getByRole("dialog").waitFor();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${OUT}case-drawer-${theme}.png` });
-    await page.getByRole("button", { name: "Open page" }).click();
+    await page.waitForURL(/\/cases\/./);
     await page.getByRole("button", { name: "More actions" }).click();
     await page.getByRole("menuitem", { name: "Hand on" }).click();
     await page.getByRole("dialog").waitFor();
@@ -254,10 +251,6 @@ for (const theme of THEMES) {
       .or(page.getByRole("cell", { name: "All but" }))
       .first()
       .click();
-    await page.getByRole("dialog").waitFor();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${OUT}chat-rule-drawer-${theme}.png` });
-    await page.getByRole("button", { name: "Open page" }).click();
     await page
       .getByRole("textbox", { name: "Message" })
       .fill("Look at shop.example.org");
@@ -393,10 +386,6 @@ for (const theme of THEMES) {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/players?view=everyone&rank=vip", theme);
     await page.screenshot({ path: `${OUT}players-by-rank-${theme}.png` });
-    await page.getByText("ends in").first().click();
-    await page.getByRole("dialog").waitFor();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${OUT}player-drawer-${theme}.png` });
   });
 
   test(`what a rank allows, ${theme}`, async ({ page }) => {
@@ -510,7 +499,12 @@ for (const theme of THEMES) {
   test(`a rollout, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/network", theme);
-    await page.getByRole("button", { name: "Roll out" }).first().click();
+    await page
+      .getByRole("row", { name: "Paper" })
+      .getByRole("button", { name: "More actions" })
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: "Roll out" }).click();
     await page.getByLabel("Servers at a time").fill("2");
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}rollout-dialog-${theme}.png` });

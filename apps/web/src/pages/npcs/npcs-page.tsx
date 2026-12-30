@@ -10,12 +10,10 @@ import { Bot, Plus } from "lucide-react";
 import { useMemo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { groupColumn, placeColumn } from "../../columns.tsx";
-import { DetailRow, Mono } from "../../details.tsx";
-import { GroupLink, RECORD_LINK } from "../../links.tsx";
+import { RECORD_LINK } from "../../links.tsx";
 import { ListPage } from "../../list-page.tsx";
 import { inFull } from "../../paged.ts";
 import { useCan } from "../../permissions.ts";
-import { placeOf } from "../../place.ts";
 import { placeholderNpc } from "../../placeholders.ts";
 import { RecordList } from "../../record-list.tsx";
 import { GroupFilterBar, useGroupRecords } from "../groups/group-filter.tsx";
@@ -109,25 +107,6 @@ export function NpcsPage() {
         }}
         page={({ id }) => ({ to: "/npcs/$npcId", params: { npcId: id } })}
         remove={canWrite ? remove : undefined}
-        drawer={(npc) => ({
-          title: nameOf(npc),
-          facts: (
-            <>
-              <DetailRow label={t("npcs.columns.title")}>
-                <NpcTitleChip title={npc.settings.title} name={nameOf(npc)} />
-              </DetailRow>
-              <DetailRow label={t("fields.group")}>
-                <GroupLink id={npc.settings.groupId} />
-              </DetailRow>
-              <DetailRow label={t("fields.where")}>
-                <Mono>{placeOf(npc.settings.location)}</Mono>
-              </DetailRow>
-              <DetailRow label={t("npcs.columns.click")}>
-                <Clicks settings={npc.settings} />
-              </DetailRow>
-            </>
-          ),
-        })}
       />
     </ListPage>
   );

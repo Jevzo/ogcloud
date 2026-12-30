@@ -10,13 +10,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-  ArrowDown,
-  ArrowUp,
-  PanelRight,
-  RotateCw,
-  TriangleAlert,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, RotateCw, TriangleAlert } from "lucide-react";
 import {
   type ReactNode,
   useEffect,
@@ -31,7 +25,7 @@ import { useSteadyColumns } from "../lib/steady-columns.ts";
 import { Button } from "./button.tsx";
 import { EmptyState } from "./layout.tsx";
 import { Loading, LoadingRow, useLoading, Value } from "./loading.tsx";
-import { inlineItems, type MenuGroup, MoreMenu } from "./menu.tsx";
+import { type MenuGroup, MoreMenu } from "./menu.tsx";
 
 /** What a column may say about itself to the table. */
 interface ColumnMeta {
@@ -67,11 +61,8 @@ const LOADING_ROWS = 5;
 // What stands at the end of a list that goes on, and how long before that end its next rows are asked for.
 const COMING_ROWS = 3;
 const AHEAD_PX = 20 * ESTIMATED_ROW_PX;
-// Actions stay in view while a wide table scrolls sideways beneath them.
+// The ⋯ menu stays in view while a wide table scrolls sideways beneath it.
 const ACTIONS_CELL = "sticky right-0 border-border-subtle border-b px-2";
-// Shown on hover and focus only, so they lie over the row's end instead of keeping room that its columns need.
-const HOVER_ACTIONS =
-  "absolute inset-y-0 right-full flex items-center gap-0.5 bg-linear-to-r from-transparent to-surface-2 to-20% pr-0.5 pl-5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100";
 // The limits stand on the cell: text inside it asks for no more, and still fills a column that got wider.
 const TEXT_CELL = {
   short: "max-w-60",
@@ -101,7 +92,7 @@ interface DataTableProps<T extends RowData> {
   data: readonly T[];
   columns: Columns<T>;
   getRowId: (row: T) => string;
-  /** Everything that can be done with a row, in its ⋯ menu; the `inline` ones also show as icons on hover and focus (D-0210). */
+  /** Everything that can be done with a row, in its ⋯ menu and nowhere else (D-0383). */
   actions?: ((row: T) => readonly MenuGroup[]) | undefined;
   loading?: boolean;
   /** A row as the contract shapes it, drawn as skeleton rows while the real ones load (D-0228). */
@@ -116,11 +107,16 @@ interface DataTableProps<T extends RowData> {
    * column around it has left, else ten rows.
    */
   fills?: boolean;
-  /** Opens a row's drawer: a click on the row, or its details button for the keyboard (D-0231). */
-  onRowOpen?: ((row: T) => void) | undefined;
+  /**
+   * What a click on a row opens, which its link or its menu does as well, for the keyboard. It gets the button of that
+   * menu, for a layer that has to give the focus back.
+   */
+  onRowOpen?: ((row: T, menu: HTMLElement | null) => void) | undefined;
+  /** Where the list was scrolled to when it was left, which it starts with, and what keeps that. */
+  place?: { read: () => number; keep: (top: number) => void } | undefined;
 }
 
-// Clicks on the row's own links and buttons do what they say, not open the drawer.
+// Clicks on the row's own links and buttons do what they say, not open the row.
 const INTERACTIVE = "a, button, input, select, textarea, [role=menuitem]";
 
 export function DataTable<T extends RowData>({
@@ -136,6 +132,7 @@ export function DataTable<T extends RowData>({
   failure,
   fills = false,
   onRowOpen,
+  place,
 }: DataTableProps<T>) {
   const { t } = useTranslation("ui");
   // A loading view passes its own placeholder rows; a table loading alone draws a few of its placeholder.
@@ -172,6 +169,8 @@ export function DataTable<T extends RowData>({
     estimateSize: () => ESTIMATED_ROW_PX,
     getItemKey: (index) => rows[index]?.id ?? index,
     overscan: OVERSCAN_ROWS,
+    // It scrolls there as it takes over the box, for short lists too.
+    initialOffset: () => place?.read() ?? 0,
   });
   const items = virtualizer.getVirtualItems();
   const visible = virtual
@@ -197,13 +196,16 @@ export function DataTable<T extends RowData>({
     observer.observe(end.current);
     return () => observer.disconnect();
   }, [wantsMore]);
-  const hasActions = actions !== undefined || onRowOpen !== undefined;
+  const hasActions = actions !== undefined;
   const columnCount = table.getAllLeafColumns().length + (hasActions ? 1 : 0);
 
   return (
     <Loading when={loading}>
       <div
         ref={scroller}
+        onScroll={
+          place && ((event) => place.keep(event.currentTarget.scrollTop))
+        }
         // Positioned, or what a cell hides for screen readers would lengthen the page instead of this box.
         className={cn(
           "@container/rows relative overflow-auto",
@@ -307,11 +309,7 @@ export function DataTable<T extends RowData>({
                 {paddingTop > 0 ? <tr style={{ height: paddingTop }} /> : null}
                 {visible.map((row) => {
                   const coming = isComing(row.index);
-                  const rowActions = actions?.(row.original) ?? [];
-                  const open =
-                    onRowOpen === undefined || loading || coming
-                      ? undefined
-                      : () => onRowOpen(row.original);
+                  const open = loading || coming ? undefined : onRowOpen;
                   return (
                     <LoadingRow
                       key={row.id}
@@ -329,11 +327,12 @@ export function DataTable<T extends RowData>({
                                 event.target.closest(INTERACTIVE) === null &&
                                 (window.getSelection()?.toString() ?? "") === ""
                               ) {
-                                // Where the drawer, or a dialog opened from it, gives the focus back to.
-                                event.currentTarget
-                                  .querySelector<HTMLElement>("[data-opens]")
-                                  ?.focus({ preventScroll: true });
-                                open();
+                                open(
+                                  row.original,
+                                  event.currentTarget.querySelector<HTMLElement>(
+                                    "[aria-haspopup=menu]",
+                                  ),
+                                );
                               }
                             }
                       }
@@ -379,36 +378,8 @@ export function DataTable<T extends RowData>({
                             "bg-surface text-right whitespace-nowrap group-focus-within:bg-surface-2 group-hover:bg-surface-2",
                           )}
                         >
-                          <span className="relative inline-flex h-button-sm items-center align-middle">
-                            <span className={HOVER_ACTIONS}>
-                              {open === undefined ? null : (
-                                <Button
-                                  kind="ghost"
-                                  size="sm"
-                                  icon={PanelRight}
-                                  iconOnly
-                                  data-opens=""
-                                  onClick={open}
-                                >
-                                  {t("table.details")}
-                                </Button>
-                              )}
-                              {inlineItems(rowActions).map(
-                                ({ label: name, icon, onSelect }) => (
-                                  <Button
-                                    key={name}
-                                    kind="ghost"
-                                    size="sm"
-                                    icon={icon}
-                                    iconOnly
-                                    onClick={onSelect}
-                                  >
-                                    {name}
-                                  </Button>
-                                ),
-                              )}
-                            </span>
-                            <MoreMenu inRow groups={rowActions} />
+                          <span className="inline-flex h-button-sm items-center align-middle">
+                            <MoreMenu inRow groups={actions(row.original)} />
                           </span>
                         </td>
                       ) : null}

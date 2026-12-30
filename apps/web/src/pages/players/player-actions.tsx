@@ -75,7 +75,6 @@ export function usePlayerActions(onErased?: () => void): {
   ): MenuItem => ({
     label: t(`players.actions.${action}`),
     icon,
-    inline: true,
     onSelect: () => pending.open(action, player),
   });
   const moreFor = ({ uuid, name, online }: PlayerRef) =>

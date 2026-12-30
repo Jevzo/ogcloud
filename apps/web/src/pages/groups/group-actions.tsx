@@ -191,11 +191,11 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
     action: GroupAction,
     group: GroupState,
     icon: LucideIcon,
-    look: { danger?: boolean; inline?: boolean } = {},
+    danger = false,
   ): MenuItem => ({
     label: t(`groups.actions.${action}`),
     icon,
-    ...look,
+    danger,
     onSelect: () => request(action, group),
   });
   // Their players have nowhere else to go, so starting maintenance throws them off the network.
@@ -208,30 +208,25 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
     const danger = disconnects(group);
     const items = [
       ...(canWrite && group.crashLoopPaused
-        ? [item("resume", group, CirclePlay, { inline: true })]
+        ? [item("resume", group, CirclePlay)]
         : []),
-      ...(canRequest
-        ? [item("requestServer", group, Plus, { inline: true })]
-        : []),
+      ...(canRequest ? [item("requestServer", group, Plus)] : []),
       ...(canWrite
         ? [
             group.maintenance
-              ? item("endMaintenance", group, Play, { inline: true })
-              : item("startMaintenance", group, Construction, {
-                  inline: true,
-                  danger,
-                }),
-            item("restart", group, RotateCw, { danger }),
+              ? item("endMaintenance", group, Play)
+              : item("startMaintenance", group, Construction, danger),
+            item("restart", group, RotateCw, danger),
             // The API keeps the group where players land.
             ...(effectOf(group) === "default"
               ? []
-              : [item("delete", group, Trash2, { danger: true })]),
+              : [item("delete", group, Trash2, true)]),
           ]
         : []),
     ];
     return [
-      items.filter((entry) => entry.danger !== true),
-      items.filter((entry) => entry.danger === true),
+      items.filter((entry) => !entry.danger),
+      items.filter((entry) => entry.danger),
     ];
   };
 

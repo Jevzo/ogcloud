@@ -18,6 +18,7 @@ import {
   alertMessage,
   useAlertList,
 } from "../alerts.ts";
+import { useForgetPlaces } from "../list-place.ts";
 import { type Alert, useLiveEvents } from "../live.ts";
 import { missingFor, navItemOf, PRIMARY_PERMISSIONS } from "../navigation.ts";
 import { MeContext } from "../permissions.ts";
@@ -72,6 +73,7 @@ export function AppShell() {
   );
 
   const section = navItemOf(pathname);
+  useForgetPlaces(section?.path);
   const page = usePage(
     pathname,
     section === undefined ? undefined : t(`nav.${section.label}`),

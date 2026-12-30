@@ -117,14 +117,12 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
       return {
         label: t("cases.take.action"),
         icon: Hand,
-        inline: true,
         onSelect: () => takeIt(view),
       };
     return isOwn(view)
       ? {
           label: t("cases.close.action"),
           icon: CircleCheck,
-          inline: true,
           onSelect: () => pending.open("close", { view }),
         }
       : undefined;

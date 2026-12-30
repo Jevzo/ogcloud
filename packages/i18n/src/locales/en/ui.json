@@ -92,7 +92,6 @@
   },
   "table": {
     "actions": "Actions",
-    "details": "Show details",
     "failed": "This list did not load",
     "retry": "Try again",
     "sortedAscending": "Sorted ascending",

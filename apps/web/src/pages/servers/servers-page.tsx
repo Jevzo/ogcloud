@@ -24,7 +24,6 @@ import { useGroupIds } from "../groups/group-ids.ts";
 import { CommandDialog } from "./command-dialog.tsx";
 import { RequestServerDialog } from "./request-server-dialog.tsx";
 import { useServerActions } from "./server-actions.tsx";
-import { useServerContent } from "./server-content.tsx";
 import { ServerStateBadge } from "./server-state.tsx";
 import { Tps } from "./server-vitals.tsx";
 
@@ -53,7 +52,6 @@ export function ServersPage() {
   const actions = useServerActions();
   const { filters, set, active, clear } = useListFilters(SERVER_FILTERS);
   const { phase, group } = filters;
-  const serverContent = useServerContent();
   const [requesting, setRequesting] = useState(false);
   const [commanding, setCommanding] = useState(false);
 
@@ -186,7 +184,6 @@ export function ServersPage() {
           params: { serverId: id },
         })}
         actions={actions.actionsFor}
-        drawer={serverContent}
       />
       {actions.dialogs}
       <RequestServerDialog

@@ -5,12 +5,13 @@ import {
   type MenuGroup,
   type MenuItem,
 } from "@ogcloud/ui";
-import { FilterX, type LucideIcon } from "lucide-react";
+import { FilterX, type LucideIcon, PanelRight } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Deletion } from "./delete-action.tsx";
 import { loadFailure, moreRows } from "./errors.ts";
 import { ListCard } from "./list-page.tsx";
+import { listPlace } from "./list-place.ts";
 import type { Loaded } from "./paged.ts";
 import {
   type DrawerContent,
@@ -52,31 +53,35 @@ function EmptyList({ icon, narrowed, ...nothing }: EmptyListProps) {
   );
 }
 
-interface RecordTableProps<T extends object>
-  extends Pick<
+/** What a click on a row opens (D-0383): the record's own page, or, for one without, a drawer beside the list. */
+type Opens<T> =
+  | { page: (record: T) => RecordPage; pageLabel?: never; drawer?: never }
+  | {
+      drawer: (record: T) => DrawerContent;
+      /** The page of what the record is about, where there is one that the role may open. */
+      page?: (record: T) => RecordPage | undefined;
+      pageLabel?: string;
+    };
+
+type RecordTableProps<T extends object> = Opens<T> &
+  Pick<
     ComponentProps<typeof DataTable<T>>,
     "label" | "columns" | "placeholder" | "getRowId" | "fills"
-  > {
-  /** What was read: `inFull(query)`, or what `usePaged` answers. */
-  list: Loaded<T>;
-  empty: EmptyListProps;
-  /** The record's own page; none where it has none, or for a role that may not open it. */
-  page?: (record: T) => RecordPage | undefined;
-  /** What leads there, unless it is the record's own page. */
-  pageLabel?: string;
-  /** What else can be done with a record; `inline` entries also stand in its row and its drawer (D-0210). */
-  actions?: ((record: T) => readonly MenuGroup[]) | undefined;
-  /** Its deletion, last in the menu, for those who may. */
-  remove?: Deletion<T> | undefined;
-  /** False for a record that has to stay, such as the default rank. */
-  mayRemove?: (record: T) => boolean;
-  /** What a click on a row shows beside the list. */
-  drawer: (record: T) => DrawerContent;
-}
+  > & {
+    /** What was read: `inFull(query)`, or what `usePaged` answers. */
+    list: Loaded<T>;
+    empty: EmptyListProps;
+    /** What else can be done with a record; `inline` entries are buttons in its drawer too (D-0210). */
+    actions?: ((record: T) => readonly MenuGroup[]) | undefined;
+    /** Its deletion, last in the menu, for those who may. */
+    remove?: Deletion<T> | undefined;
+    /** False for a record that has to stay, such as the default rank. */
+    mayRemove?: (record: T) => boolean;
+  };
 
 /** The one list of a [ListPage], which scrolls inside its card while the page stands still. */
 export function RecordList<T extends object>(
-  props: Omit<RecordTableProps<T>, "fills">,
+  props: RecordTableProps<T> & { fills?: never },
 ) {
   return (
     <ListCard>
@@ -85,10 +90,7 @@ export function RecordList<T extends object>(
   );
 }
 
-/**
- * A table of records with a drawer for each, the same actions in both (D-0231), for a flush card that is one of
- * several on its page.
- */
+/** A table of records, each with its whole menu, for a flush card that is one of several on its page. */
 export function RecordTable<T extends object>({
   list,
   empty,
@@ -110,7 +112,18 @@ export function RecordTable<T extends object>({
   const menuOf = (record: T): MenuGroup[] => {
     const open = openPage(record);
     return [
-      ...(open === undefined ? [] : [[open]]),
+      [
+        ...(drawer === undefined
+          ? []
+          : [
+              {
+                label: t("actions.showDetails"),
+                icon: PanelRight,
+                onSelect: () => opened.show(record),
+              },
+            ]),
+        ...(open === undefined ? [] : [open]),
+      ],
       ...(actions?.(record) ?? []),
       ...(remove === undefined || !mayRemove(record)
         ? []
@@ -122,14 +135,22 @@ export function RecordTable<T extends object>({
       <DataTable
         {...table}
         data={list.items}
+        place={table.fills === true ? listPlace : undefined}
         failure={loadFailure(list, t)}
         actions={menuOf}
-        onRowOpen={opened.show}
+        onRowOpen={
+          drawer === undefined
+            ? (record) => openPage(record)?.onSelect()
+            : (record, menu) => {
+                menu?.focus({ preventScroll: true });
+                opened.show(record);
+              }
+        }
         loading={list.pending}
         more={moreRows(list, t)}
         empty={<EmptyList {...empty} />}
       />
-      {opened.record === null ? null : (
+      {drawer === undefined || opened.record === null ? null : (
         <RecordDrawer
           open={opened.open}
           onClose={opened.close}

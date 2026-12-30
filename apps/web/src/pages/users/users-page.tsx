@@ -17,9 +17,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Plus, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Ago } from "../../ago.tsx";
 import { agoColumn } from "../../columns.tsx";
-import { DetailRow } from "../../details.tsx";
 import { useSend } from "../../errors.ts";
 import { UserLink } from "../../links.tsx";
 import { useListFilters } from "../../list-filters.ts";
@@ -35,13 +33,7 @@ import { useEveryUser } from "./every-user.ts";
 import { rolesOf, useRoles } from "./roles.ts";
 import { SignInRulesCard } from "./sign-in-rules-card.tsx";
 import { useUserActions } from "./user-actions.tsx";
-import {
-  LinkedPlayer,
-  UserBadges,
-  UserPresence,
-  UserStatusBadge,
-  YouBadge,
-} from "./user-look.tsx";
+import { LinkedPlayer, UserStatusBadge, YouBadge } from "./user-look.tsx";
 
 const columns = columnsFor<UserView>();
 const STATES = ["all", "enabled", "disabled"] as const;
@@ -187,20 +179,6 @@ export function UsersPage() {
         actions={actions.actionsFor}
         remove={actions.remove}
         mayRemove={actions.canManage}
-        drawer={(user) => ({
-          title: user.username,
-          badges: <UserBadges user={user} />,
-          facts: (
-            <>
-              <DetailRow label={t("fields.email")}>{user.email}</DetailRow>
-              <DetailRow label={t("fields.role")}>{user.roleName}</DetailRow>
-              <UserPresence user={user} />
-              <DetailRow label={t("fields.created")}>
-                <Ago at={user.createdAt} className="" />
-              </DetailRow>
-            </>
-          ),
-        })}
       />
       <CreateUserDialog open={creating} onOpenChange={setCreating} />
       {actions.dialogs}

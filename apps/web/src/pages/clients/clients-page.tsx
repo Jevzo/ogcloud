@@ -21,9 +21,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Bot, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Ago } from "../../ago.tsx";
 import { agoColumn, monoColumn } from "../../columns.tsx";
-import { DetailRow, Mono, Unknown } from "../../details.tsx";
+import { Unknown } from "../../details.tsx";
 import { useSend } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
 import { RECORD_LINK } from "../../links.tsx";
@@ -33,7 +32,6 @@ import { useIsOwner } from "../../permissions.ts";
 import { placeholderClient } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { RecordList } from "../../record-list.tsx";
-import { HeldRights } from "../roles/held-rights.tsx";
 import { PermissionPicker } from "../roles/permission-picker.tsx";
 import { ClientBadge, useDeleteClient } from "./client-look.tsx";
 import { SecretDialog, useRotateSecret } from "./secret-dialog.tsx";
@@ -131,27 +129,6 @@ export function ClientsPage() {
         }
         remove={isOwner ? remove : undefined}
         mayRemove={({ firstParty }) => !firstParty}
-        drawer={(client) => ({
-          title: client.name,
-          badges: <ClientBadge client={client} />,
-          facts: (
-            <>
-              <DetailRow label={t("clients.columns.clientId")}>
-                <Mono>{client.clientId}</Mono>
-              </DetailRow>
-              <DetailRow label={t("fields.permissions")}>
-                {client.firstParty ? (
-                  t("clients.fromUser")
-                ) : (
-                  <HeldRights permissions={client.scopes} />
-                )}
-              </DetailRow>
-              <DetailRow label={t("fields.created")}>
-                <Ago at={client.createdAt} className="" />
-              </DetailRow>
-            </>
-          ),
-        })}
       />
       <CreateClientDialog
         open={creating}

@@ -8,7 +8,6 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { agoColumn } from "../../columns.tsx";
-import { DetailRow } from "../../details.tsx";
 import { usePaged } from "../../paged.ts";
 import { placeholderPlayer } from "../../placeholders.ts";
 import { RecordTable } from "../../record-list.tsx";
@@ -17,9 +16,7 @@ import { OnlineBadge } from "./online-badge.tsx";
 import { refOf } from "./player-actions.tsx";
 import {
   nameColumn,
-  PlayerBadges,
   type PlayerListProps,
-  SessionRows,
   usePlayerList,
 } from "./player-list.tsx";
 import { RankCell } from "./rank-cell.tsx";
@@ -99,30 +96,6 @@ export function KnownTable({
       columns={knownColumns}
       placeholder={placeholderPlayer}
       fills
-      drawer={({ session, ...player }) => ({
-        title: player.name,
-        badges: <PlayerBadges uuid={player.uuid} online={session != null} />,
-        facts: (
-          <>
-            <DetailRow label={t("fields.rank")}>
-              <RankCell
-                groupId={player.permissionGroupId}
-                expiresAt={player.rankExpiresAt}
-              />
-            </DetailRow>
-            {session == null ? (
-              <DetailRow label={t("players.columns.lastSeen")}>
-                <Ago at={player.lastSeenAt} className="" />
-              </DetailRow>
-            ) : (
-              <SessionRows session={session} />
-            )}
-            <DetailRow label={t("players.columns.firstSeen")}>
-              <Ago at={player.firstSeenAt} className="" />
-            </DetailRow>
-          </>
-        ),
-      })}
     />
   );
 }
