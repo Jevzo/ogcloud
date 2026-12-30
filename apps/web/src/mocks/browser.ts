@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import type {
+  MeView,
   SignInRulesView,
   TextPreviewRequest,
   TryChatRuleRequest,
@@ -45,6 +46,7 @@ import {
   getRoleListMockHandler,
   getRolePermissionsMockHandler,
   getRuntimeListMockHandler,
+  getSearchFindMockHandler,
   getSecondAccountListMockHandler,
   getServerGetMockHandler,
   getServerListMockHandler,
@@ -107,6 +109,7 @@ import {
   secondAccountsOf,
 } from "./moderation.ts";
 import { modrinthHandlers } from "./modrinth.ts";
+import { searchIn } from "./search.ts";
 import { previewOf } from "./text.ts";
 
 // The generated mocks draw from faker; one seed keeps every screenshot run identical.
@@ -114,6 +117,17 @@ const SEED = 20261111;
 
 // Kept for the page's lifetime, so switching a sign-in rule shows on the next read.
 let signInRules: SignInRulesView = { requireMinecraftLink: false };
+
+/** `?as=` shows the dashboard as others get to see it, for what a role may not do. */
+const SEEN_AS: Record<string, Partial<MeView>> = {
+  helper: {
+    roleId: "helper",
+    roleName: "Helper",
+    permissions: ["servers:read", "players:read"],
+  },
+  nobody: { roleId: "nobody", roleName: "Nobody", permissions: [] },
+  unlinked: { permissions: [], minecraftLinkMissing: true },
+};
 
 /** As much of a list as a request asks for. */
 function firstPage<T>(
@@ -132,7 +146,10 @@ function firstPage<T>(
 export async function startMocks(): Promise<void> {
   faker.seed(SEED);
   const worker = setupWorker(
-    getMeGetMockHandler(me),
+    getMeGetMockHandler(() => ({
+      ...me,
+      ...SEEN_AS[new URLSearchParams(window.location.search).get("as") ?? ""],
+    })),
     // `?problems` shows a platform in trouble, for the Activity page's screenshots.
     getOverviewGetMockHandler(() =>
       new URLSearchParams(window.location.search).has("problems")
@@ -182,6 +199,12 @@ export async function startMocks(): Promise<void> {
         nextCursor: null,
       };
     }),
+    getSearchFindMockHandler(({ request }) =>
+      searchIn(
+        { groups, servers, players: knownPlayers },
+        new URL(request.url).searchParams.get("q") ?? "",
+      ),
+    ),
     getRoleListMockHandler(roles),
     getRolePermissionsMockHandler(ALL_PERMISSIONS),
     getUserListMockHandler({ items: users, nextCursor: null }),

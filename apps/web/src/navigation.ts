@@ -15,6 +15,7 @@ import {
   Server,
   Shield,
   UserCog,
+  UserRound,
   Users,
 } from "lucide-react";
 
@@ -34,7 +35,8 @@ export type NavLabel =
   | "users"
   | "roles"
   | "clients"
-  | "privacy";
+  | "privacy"
+  | "account";
 
 export type NavPath =
   | "/"
@@ -52,7 +54,8 @@ export type NavPath =
   | "/users"
   | "/roles"
   | "/clients"
-  | "/privacy";
+  | "/privacy"
+  | "/account";
 
 /** Where the chat rules are listed, which have a tab instead of a page of their own. */
 export const CHAT_RULE_LIST = {
@@ -78,8 +81,10 @@ export interface NavItem {
   path: NavPath;
   label: NavLabel;
   icon: LucideIcon;
-  /** The API permissions that open the page, any one of them (D-0092); the item is hidden without one. */
+  /** The API permissions that open the page, any one of them (D-0092); none where everybody signed in may. */
   permissions: readonly string[];
+  /** What its pages for something new need as well. */
+  create?: string;
 }
 
 export const PRIMARY_NAV: readonly NavItem[] = [
@@ -100,6 +105,7 @@ export const PRIMARY_NAV: readonly NavItem[] = [
     label: "groups",
     icon: Layers,
     permissions: ["groups:read"],
+    create: "groups:write",
   },
   {
     path: "/players",
@@ -119,7 +125,13 @@ export const PRIMARY_NAV: readonly NavItem[] = [
     icon: Globe,
     permissions: ["network:read"],
   },
-  { path: "/npcs", label: "npcs", icon: Bot, permissions: ["npcs:read"] },
+  {
+    path: "/npcs",
+    label: "npcs",
+    icon: Bot,
+    permissions: ["npcs:read"],
+    create: "npcs:write",
+  },
   {
     path: "/portals",
     label: "portals",
@@ -152,6 +164,7 @@ export const MODERATION_NAV: readonly NavItem[] = [
     label: "moderation",
     icon: ScrollText,
     permissions: ["moderation:read"],
+    create: "moderation:configure",
   },
 ];
 
@@ -182,10 +195,19 @@ export const ADMIN_NAV: readonly NavItem[] = [
   },
 ];
 
+// The sidebar has it in the menu at its foot; ⌘K lists it with the others.
+const ACCOUNT: NavItem = {
+  path: "/account",
+  label: "account",
+  icon: UserRound,
+  permissions: [],
+};
+
 export const ALL_NAV: readonly NavItem[] = [
   ...PRIMARY_NAV,
   ...MODERATION_NAV,
   ...ADMIN_NAV,
+  ACCOUNT,
 ];
 
 /** Opens every primary page, so the sidebar's skeleton shows their items while the profile loads. */
@@ -196,15 +218,41 @@ export const PRIMARY_PERMISSIONS: readonly string[] = PRIMARY_NAV.flatMap(
 /** The navigation item a path belongs to, such as Servers for a server's page. */
 export function navItemOf(pathname: string): NavItem | undefined {
   return ALL_NAV.find((item) =>
-    item.path === "/" ? pathname === "/" : pathname.startsWith(item.path),
+    item.path === "/"
+      ? pathname === "/"
+      : `${pathname}/`.startsWith(`${item.path}/`),
   );
+}
+
+const CREATE_PAGE = "/new";
+
+/** What the page at a path asks for and somebody lacks, any one of it enough; undefined where they may open it. */
+export function missingFor(
+  pathname: string,
+  permissions: readonly string[],
+): readonly string[] | undefined {
+  const item = navItemOf(pathname);
+  // The start sends whoever may not read the overview on to the first page they may open.
+  if (item === undefined || item.path === "/") return undefined;
+  if (!opens(item, permissions)) return item.permissions;
+  const create = pathname.endsWith(CREATE_PAGE) ? item.create : undefined;
+  return create === undefined || permissions.includes(create)
+    ? undefined
+    : [create];
+}
+
+const opens = (item: NavItem, permissions: readonly string[]) =>
+  item.permissions.length === 0 ||
+  item.permissions.some((permission) => permissions.includes(permission));
+
+/** The first page somebody may open, which is where signing in leads them. */
+export function firstPageFor(permissions: readonly string[]): NavItem {
+  return ALL_NAV.find((item) => opens(item, permissions)) ?? ACCOUNT;
 }
 
 export function allowed(
   items: readonly NavItem[],
   permissions: readonly string[],
 ): NavItem[] {
-  return items.filter((item) =>
-    item.permissions.some((permission) => permissions.includes(permission)),
-  );
+  return items.filter((item) => opens(item, permissions));
 }

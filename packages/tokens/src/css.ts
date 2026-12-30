@@ -168,6 +168,7 @@ function fixedDeclarations(): Declaration[] {
     ["--og-duration-shimmer", `${motion.shimmerMs}ms`],
     ["--og-duration-flash", `${motion.flashMs}ms`],
     ["--og-duration-spin", `${motion.spinMs}ms`],
+    ["--og-duration-pulse", `${motion.pulseMs}ms`],
     ["--og-glass-opacity", `${effects.glass.opacity * 100}%`],
     ["--og-glass-blur", px(effects.glass.blurPx)],
     ["--og-glass-saturate", String(effects.glass.saturate)],

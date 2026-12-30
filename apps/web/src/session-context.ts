@@ -47,7 +47,11 @@ export function useSignOut(): () => Promise<void> {
       window.location.assign(next);
     } catch (error) {
       console.warn("Signing out failed", error);
-      toast({ message: t("shell.signOutFailed") });
+      toast({
+        message: t("shell.signOutFailed"),
+        tone: "danger",
+        ofPage: true,
+      });
     }
   }, [session, t, toast]);
 }

@@ -3,10 +3,18 @@ import {
   useMeConfirmMinecraftLink,
   useMeRequestMinecraftLink,
 } from "@ogcloud/api-client/react";
-import { Button, Card, Field, Input, Mascot, Note } from "@ogcloud/ui";
+import {
+  BrandedPage,
+  Button,
+  CheckedField,
+  CheckedForm,
+  Input,
+  Note,
+  useCheck,
+} from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link2, LogOut, RotateCcw } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { refusalOf } from "../errors.ts";
 import { HttpStatus, statusOf } from "../http.ts";
@@ -19,34 +27,27 @@ import { useSession, useSignOut } from "../session-context.ts";
 export function LinkRequired({ me }: { me: MeView }) {
   const { t } = useTranslation("web");
   const signOut = useSignOut();
+  const linkMissing = me.minecraftLinkMissing;
   return (
-    <main className="grid min-h-screen place-items-center p-6">
-      <Card className="flex w-full max-w-md flex-col gap-4 p-6">
-        <Mascot className="size-20 self-center" />
-        {me.minecraftLinkMissing ? (
-          <>
-            <div className="text-center">
-              <h1 className="text-title">{t("link.title")}</h1>
-              <p className="mt-1 text-text-2">{t("link.description")}</p>
-            </div>
-            <LinkFlow />
-          </>
-        ) : (
-          <div className="text-center">
-            <h1 className="text-title">{t("link.noAccessTitle")}</h1>
-            <p className="mt-1 text-text-2">{t("link.noAccess")}</p>
-          </div>
-        )}
-        <Button
-          kind="ghost"
-          icon={LogOut}
-          onClick={() => void signOut()}
-          className="self-center"
-        >
-          {t("shell.signOut")}
-        </Button>
-      </Card>
-    </main>
+    <BrandedPage>
+      <div className="flex flex-col gap-3">
+        <h1 className="text-title">
+          {t(linkMissing ? "link.title" : "link.noAccessTitle")}
+        </h1>
+        <p className="text-text-2">
+          {t(linkMissing ? "link.description" : "link.noAccess")}
+        </p>
+        {linkMissing ? <LinkFlow /> : null}
+        <div className="mt-2 flex items-center justify-between gap-3 border-border-subtle border-t pt-4">
+          <span className="min-w-0 truncate text-small text-text-2">
+            {t("link.signedInAs", { name: me.username })}
+          </span>
+          <Button icon={LogOut} onClick={signOut}>
+            {t("shell.signOut")}
+          </Button>
+        </div>
+      </div>
+    </BrandedPage>
   );
 }
 
@@ -61,15 +62,15 @@ export function LinkFlow() {
   const request = useMeRequestMinecraftLink();
   const confirm = useMeConfirmMinecraftLink();
 
-  const send = (event: FormEvent) => {
-    event.preventDefault();
+  const required = (value: string) =>
+    value.trim() === "" ? t("forms.required") : undefined;
+  const send = useCheck({ name: required(name) }, () =>
     request.mutate(
       { data: { playerName: name.trim() } },
       { onSuccess: () => setSentTo(name.trim()) },
-    );
-  };
-  const link = (event: FormEvent) => {
-    event.preventDefault();
+    ),
+  );
+  const link = useCheck({ code: required(code) }, () =>
     confirm.mutate(
       { data: { code: code.trim() } },
       {
@@ -79,8 +80,8 @@ export function LinkFlow() {
           void queries.invalidateQueries();
         },
       },
-    );
-  };
+    ),
+  );
   const requestError =
     request.error === null
       ? undefined
@@ -98,8 +99,12 @@ export function LinkFlow() {
           : refusalOf(confirm.error, t);
 
   return sentTo === null ? (
-    <form onSubmit={send} className="flex flex-col gap-3">
-      <Field label={t("link.playerName")} error={requestError}>
+    <CheckedForm check={send} className="flex flex-col gap-3">
+      <CheckedField
+        name="name"
+        label={t("link.playerName")}
+        error={requestError}
+      >
         {(control) => (
           <Input
             {...control}
@@ -108,23 +113,22 @@ export function LinkFlow() {
             autoComplete="off"
           />
         )}
-      </Field>
+      </CheckedField>
       <Button
         type="submit"
         kind="primary"
         loading={request.isPending}
-        disabled={name.trim() === ""}
         className="self-end"
       >
         {t("link.send")}
       </Button>
-    </form>
+    </CheckedForm>
   ) : (
-    <form onSubmit={link} className="flex flex-col gap-3">
+    <CheckedForm check={link} className="flex flex-col gap-3">
       <Note tone="info" icon={Link2}>
         {t("link.sent", { name: sentTo })}
       </Note>
-      <Field label={t("link.code")} error={confirmError}>
+      <CheckedField name="code" label={t("link.code")} error={confirmError}>
         {(control) => (
           <Input
             {...control}
@@ -135,7 +139,7 @@ export function LinkFlow() {
             mono
           />
         )}
-      </Field>
+      </CheckedField>
       <div className="flex items-center gap-2">
         {/* Always: a code may never show up in the game, or have gone to a mistyped name. */}
         <Button
@@ -150,15 +154,10 @@ export function LinkFlow() {
           {t("link.again")}
         </Button>
         <span className="flex-1" />
-        <Button
-          type="submit"
-          kind="primary"
-          loading={confirm.isPending}
-          disabled={code.trim() === ""}
-        >
+        <Button type="submit" kind="primary" loading={confirm.isPending}>
           {t("link.confirm")}
         </Button>
       </div>
-    </form>
+    </CheckedForm>
   );
 }

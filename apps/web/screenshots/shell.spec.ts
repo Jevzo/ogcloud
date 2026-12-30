@@ -57,7 +57,12 @@ const PAGES = [
   "/account",
 ] as const;
 
-async function open(page: Page, path: string, theme: string) {
+async function open(
+  page: Page,
+  path: string,
+  theme: string,
+  landmark: "navigation" | "main" = "navigation",
+) {
   await page.addInitScript(
     (chosen) =>
       localStorage.setItem(
@@ -68,7 +73,7 @@ async function open(page: Page, path: string, theme: string) {
   );
   await page.clock.setFixedTime(MOCK_NOW);
   await page.goto(path);
-  await page.getByRole("navigation").first().waitFor();
+  await page.getByRole(landmark).first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(SETTLED_MS);
 }
@@ -115,12 +120,25 @@ for (const theme of THEMES) {
     }
   }
 
+  for (const [name, path] of [
+    ["unknown", "/nonsense"],
+    ["not-allowed", "/users?as=helper"],
+    ["no-access", "/?as=nobody"],
+    ["link-required", "/?as=unlinked"],
+  ] as const) {
+    test(`${name}, ${theme}`, async ({ page }) => {
+      await page.setViewportSize(VIEWPORTS[0]);
+      await open(page, path, theme, "main");
+      await page.screenshot({ path: `${OUT}${name}-${theme}.png` });
+    });
+  }
+
   test(`shell overlays, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/", theme);
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("dialog").waitFor();
-    await page.keyboard.type("ser");
+    await page.keyboard.type("lob");
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}palette-${theme}.png` });
     await page.keyboard.press("Escape");
