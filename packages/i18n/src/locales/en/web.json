@@ -623,7 +623,7 @@
       "rotateDescription": "The old secret stops working at once; tokens it already got last until they expire. Give the client the new secret.",
       "rotateTitle": "Rotate {{name}}'s secret?"
     },
-    "empty": "No clients",
+    "empty": "No clients yet",
     "emptyDescription": "Create one for a script or bot that calls the API.",
     "firstParty": "OgCloud app",
     "form": {
@@ -2155,8 +2155,7 @@
       "generate": "Generate",
       "hint": "At least 12 characters",
       "label": "Password",
-      "tooLong": "At most 72 characters; letters such as ü and emoji count as more than one",
-      "tooShort": "At least 12 characters"
+      "tooLong": "At most 72 characters; letters such as ü and emoji count as more than one"
     },
     "signInRules": {
       "confirm": "Everyone without a linked Minecraft account loses the dashboard until they link one in game.",
