@@ -7,6 +7,8 @@
 
 export type PlayerKnownParams = {
   name?: string;
+  /** Only those who hold this rank. */
+  permissionGroupId?: string;
   cursor?: string;
   limit?: number;
 };

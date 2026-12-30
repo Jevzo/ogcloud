@@ -11790,6 +11790,8 @@ export const getPunishmentGetUrl = (id: string,) => {
 }
 
 /**
+ * Goes in a later release. List a player's punishments instead.
+ * @deprecated
  * @summary Get a punishment
  */
 export const usePunishmentGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentGetResponse> => {
@@ -11842,7 +11844,11 @@ export type PunishmentGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType
 export type PunishmentGetQueryError = unknown
 
 
-/** @summary Get a punishment */
+/**
+ * Goes in a later release. List a player's punishments instead.
+ * @deprecated
+ * @summary Get a punishment
+ */
 export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -11853,7 +11859,11 @@ export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof us
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
-/** @summary Get a punishment */
+/**
+ * Goes in a later release. List a player's punishments instead.
+ * @deprecated
+ * @summary Get a punishment
+ */
 export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -11864,12 +11874,20 @@ export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof us
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
-/** @summary Get a punishment */
+/**
+ * Goes in a later release. List a player's punishments instead.
+ * @deprecated
+ * @summary Get a punishment
+ */
 export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
-/** @summary Get a punishment */
+/**
+ * Goes in a later release. List a player's punishments instead.
+ * @deprecated
+ * @summary Get a punishment
+ */
 export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient

@@ -134,10 +134,11 @@ class LivePlayers(
 
     fun known(
         namePrefix: String?,
+        rank: String?,
         after: UUID?,
         limit: Int,
     ): Page<Pair<Player, PlayerSession?>> {
-        val page = Cursors.page(players.list(namePrefix, after, limit + 1), limit) { it.uuid }
+        val page = Cursors.page(players.list(namePrefix, after, limit + 1, rank), limit) { it.uuid }
         val online = sessions.findAll(page.items.map { it.uuid })
         return Page(page.items.map { it to online[it.uuid] }, page.nextCursor)
     }

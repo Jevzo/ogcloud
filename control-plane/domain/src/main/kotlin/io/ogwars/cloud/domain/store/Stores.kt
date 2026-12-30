@@ -167,11 +167,12 @@ interface PlayerStore {
     /** Forgets the player (D-0049); a linked web user keeps the account but loses the link. */
     fun delete(uuid: UUID): Boolean
 
-    /** Every player seen, ordered by uuid after [after]; [namePrefix] narrows them, ignoring case. */
+    /** Every player seen, ordered by uuid after [after]; [namePrefix], ignoring case, and [rank]'s id narrow them. */
     fun list(
         namePrefix: String?,
         after: UUID?,
         limit: Int,
+        rank: String? = null,
     ): List<Player>
 
     /** Players whose name starts with [namePrefix], ignoring case: the one called just that first, then who came last. */

@@ -23,6 +23,7 @@ import type {
   ScalingLogView,
   ServerView,
   ServerVitalsView,
+  StartFailureView,
   TemplateVersionView,
   UserView,
 } from "@ogcloud/api-client";
@@ -87,6 +88,7 @@ export const me: MeView = {
   username: "mira",
   email: "mira@ogwars.example",
   roleId: "owner",
+  roleName: "Owner",
   permissions: ALL_PERMISSIONS,
   minecraftLinkMissing: false,
   linkedPlayerUuid: "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5b4c",
@@ -96,6 +98,12 @@ export const me: MeView = {
 
 /** Whoever is signed in, as the API names who did something. */
 export const OWN_ACTOR = `user:${me.id}`;
+
+/** Why the paused group is paused. */
+export const lastFailure: StartFailureView = {
+  at: minutesAgo(17),
+  reason: "server exited with 137 (OOMKilled)",
+};
 
 export const overview: OverviewView = {
   playersOnline: 1284,
@@ -142,6 +150,7 @@ export const overview: OverviewView = {
       type: "DYNAMIC",
       maintenance: false,
       crashLoopPaused: true,
+      lastFailure,
       saveFailed: false,
       running: 0,
       pending: 0,
@@ -1027,6 +1036,7 @@ export const roles: RoleView[] = [
       "servers:read",
       "servers:command",
       "groups:read",
+      "permissions:read",
       "players:read",
       "players:write",
       "moderation:read",
@@ -1078,6 +1088,7 @@ const user = (
   username,
   email: `${username}@ogwars.example`,
   roleId,
+  roleName: roles.find(({ id }) => id === roleId)?.name ?? roleId,
   enabled,
   linkedPlayerUuid:
     linkedPlayerName === null

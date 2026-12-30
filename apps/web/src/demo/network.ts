@@ -208,7 +208,7 @@ export class DemoNetwork {
     );
   }
 
-  players(name?: string | null): PlayerView[] {
+  players(name?: string | null, rankId?: string | null): PlayerView[] {
     const start = name?.toLowerCase() ?? "";
     const now = this.#settle();
     const sessions = new Map(
@@ -218,6 +218,7 @@ export class DemoNetwork {
       .everybody()
       .sort((a, b) => a.uuid.localeCompare(b.uuid))
       .filter((person) => person.name.toLowerCase().startsWith(start))
+      .filter((person) => rankId == null || person.rankId === rankId)
       .map((person) => {
         const session = sessions.get(person.uuid) ?? null;
         return {
@@ -641,6 +642,7 @@ export class DemoNetwork {
         type: group.type,
         maintenance: group.settings.maintenance,
         crashLoopPaused: this.#paused.has(group.id),
+        lastFailure: this.#paused.has(group.id) ? first.lastFailure : null,
         saveFailed: false,
         running,
         pending: own.length - running - stopping,

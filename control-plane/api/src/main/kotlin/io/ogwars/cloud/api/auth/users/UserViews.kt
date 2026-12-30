@@ -2,11 +2,14 @@ package io.ogwars.cloud.api.auth.users
 
 import io.ogwars.cloud.api.auth.SignedInLogin
 import io.ogwars.cloud.domain.common.REDACTED
+import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.Revisioned
+import io.ogwars.cloud.domain.store.RoleStore
 import io.ogwars.cloud.domain.user.AccountNames
 import io.ogwars.cloud.domain.user.PasswordPolicy
 import io.ogwars.cloud.domain.user.WebUser
 import io.swagger.v3.oas.annotations.media.Schema
+import org.springframework.stereotype.Component
 import java.time.Instant
 import java.util.UUID
 
@@ -15,6 +18,7 @@ data class UserView(
     val username: String,
     val email: String,
     val roleId: String,
+    val roleName: String,
     val enabled: Boolean,
     val linkedPlayerUuid: UUID?,
     /** The linked account's current Minecraft name (D-0106). */
@@ -26,19 +30,39 @@ data class UserView(
     val version: Long,
 )
 
-fun Revisioned<WebUser>.toView(linkedPlayerName: String?) =
-    UserView(
-        value.id,
-        value.username,
-        value.email,
-        value.roleId,
-        value.enabled,
-        value.linkedPlayerUuid,
-        linkedPlayerName,
-        value.createdAt,
-        value.lastLoginAt,
-        revision,
-    )
+/** Users with what their role and their linked account are called. */
+@Component
+class UserViews(
+    private val roles: RoleStore,
+    private val players: PlayerStore,
+) {
+    fun roleName(user: WebUser): String = roles.find(user.roleId)?.value?.name ?: user.roleId
+
+    fun linkedPlayerName(user: WebUser): String? = user.linkedPlayerUuid?.let { players.find(it)?.name }
+
+    fun of(user: Revisioned<WebUser>): UserView = of(listOf(user)).single()
+
+    fun of(users: List<Revisioned<WebUser>>): List<UserView> {
+        val roleNames = roles.findAll().associate { it.value.id to it.value.name }
+        val playerNames = players.names(users.mapNotNull { it.value.linkedPlayerUuid })
+        return users.map { (user, version) ->
+            UserView(
+                user.id,
+                user.username,
+                user.email,
+                user.roleId,
+                // A role that went between the two reads.
+                roleNames[user.roleId] ?: user.roleId,
+                user.enabled,
+                user.linkedPlayerUuid,
+                user.linkedPlayerUuid?.let(playerNames::get),
+                user.createdAt,
+                user.lastLoginAt,
+                version,
+            )
+        }
+    }
+}
 
 data class CreateUserRequest(
     @field:Schema(minLength = AccountNames.MIN_USERNAME, maxLength = AccountNames.MAX_USERNAME)
@@ -82,6 +106,8 @@ data class MeView(
     val username: String,
     val email: String,
     val roleId: String,
+    /** Also for whoever may not read the roles (D-0377). */
+    val roleName: String,
     /** What the user may do now; empty while a required Minecraft link is missing (D-0094). */
     val permissions: List<String>,
     /** The network asks for a linked Minecraft account, and the user has none: that is why they may do nothing. */

@@ -50,12 +50,19 @@ class JdbcPlayerStore(
         namePrefix: String?,
         after: UUID?,
         limit: Int,
+        rank: String?,
     ): List<Player> =
         jdbc
             .sql(
-                "select * from players where lower(name) like :pattern escape '\\' and uuid > :after order by uuid limit :limit",
+                """
+                select * from players
+                where lower(name) like :pattern escape '\' and uuid > :after
+                  and (:rank::text is null or permission_group_id = :rank)
+                order by uuid limit :limit
+                """.trimIndent(),
             ).param("pattern", namePrefix?.lowercase()?.let { likePrefix(it) } ?: "%")
             .param("after", after ?: MIN_ID)
+            .param("rank", rank)
             .param("limit", limit)
             .query(PLAYER)
             .list()

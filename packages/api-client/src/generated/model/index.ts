@@ -180,6 +180,7 @@ export * from './setupStatus.ts';
 export * from './shortenRequest.ts';
 export * from './signInRulesView.ts';
 export * from './skinView.ts';
+export * from './startFailureView.ts';
 export * from './templateDownloadGetParams.ts';
 export * from './templateVersionView.ts';
 export * from './templateVersionViewSource.ts';

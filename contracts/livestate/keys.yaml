@@ -114,6 +114,9 @@ keys:
   - name: crashLoopPaused
     pattern: crashloop:paused:{groupId:group}
     doc: Latched pause; no ttl, only an admin resume clears it.
+  - name: crashLoopLast
+    pattern: crashloop:last:{groupId:group}
+    doc: When and why a server last failed to start; no ttl, the next start that works, a resume or the group's purge clears it (D-0377).
   - name: unsavedWorld
     pattern: unsaved-world:{groupId:group}
     doc: The STATIC server that ended without saving its files; no ttl, the group's next push or its purge clears it (D-0320).

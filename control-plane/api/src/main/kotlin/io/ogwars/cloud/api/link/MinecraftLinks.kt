@@ -99,10 +99,6 @@ class MinecraftLinks(
         users.update(user.revision, user.value.copy(username = name))
     }
 
-    /** The current Minecraft names of the users' linked accounts. */
-    fun linkedNames(users: Collection<WebUser>): Map<UUID, String> =
-        players.names(users.mapNotNull { it.linkedPlayerUuid })
-
     private fun available(
         name: String,
         userId: UUID,

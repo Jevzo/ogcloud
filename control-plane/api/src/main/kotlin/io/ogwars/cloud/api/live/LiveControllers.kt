@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.live
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.templates.STATIC_ACTIVATES
+import io.ogwars.cloud.api.web.AnyCaller
 import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
@@ -173,16 +174,19 @@ class PlayerController(
         return Page(page.items.map { it.toView() }, page.nextCursor)
     }
 
-    /** Everyone ever seen; [name] narrows by prefix. */
+    /** Everyone ever seen; [name] narrows by prefix, [permissionGroupId] to who holds that rank. */
     @Operation(summary = "List everybody who ever joined")
     @Requires(ApiPermission.PLAYERS_READ)
     @GetMapping("/known")
     fun known(
         @RequestParam name: String?,
+        @Parameter(description = "Only those who hold this rank.")
+        @RequestParam permissionGroupId: String?,
         @RequestParam cursor: String?,
         @RequestParam limit: Int?,
     ): Page<PlayerView> {
-        val page = players.known(name, cursor?.let(Cursors::decode), Cursors.limit(limit))
+        val rank = permissionGroupId.orLeftOut()
+        val page = players.known(name, rank, cursor?.let(Cursors::decode), Cursors.limit(limit))
         return Page(page.items.map { (player, session) -> player.toView(session) }, page.nextCursor)
     }
 
@@ -216,7 +220,7 @@ class SearchController(
         summary = "Search servers, groups and players",
         description = "What the token may not read is `null`. It takes at least 2 characters.",
     )
-    @Requires(ApiPermission.OVERVIEW_READ)
+    @AnyCaller
     @GetMapping
     fun find(
         @RequestParam q: String,

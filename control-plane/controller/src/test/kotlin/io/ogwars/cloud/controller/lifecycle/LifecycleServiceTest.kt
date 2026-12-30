@@ -6,6 +6,7 @@ import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
+import io.ogwars.cloud.domain.store.StartFailure
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -194,6 +195,7 @@ class LifecycleServiceTest {
         }
 
         failures.isPaused(lobby.id) shouldBe true
+        failures.last(lobby.id) shouldBe StartFailure(clock.instant(), "server exited with 1")
     }
 
     @Test

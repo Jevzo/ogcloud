@@ -11,6 +11,7 @@ import io.ogwars.cloud.domain.store.RateDecision
 import io.ogwars.cloud.domain.store.RateLimit
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.RotatedToken
+import io.ogwars.cloud.domain.store.StartFailure
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.longs.shouldBeInRange
@@ -295,21 +296,35 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
         cooldowns.record(lobby, NOW, Duration.ofMinutes(1))
         cooldowns.lastScaledAt(lobby) shouldBe NOW
 
-        failures.record(lobby, UUID(4, 1), NOW.minus(Duration.ofMinutes(20)), Duration.ofMinutes(10))
-        failures.record(lobby, UUID(4, 2), NOW, Duration.ofMinutes(10))
-        failures.record(lobby, UUID(4, 3), NOW, Duration.ofMinutes(10))
+        fun fail(
+            server: Long,
+            at: Instant,
+            reason: String,
+        ) = failures.record(lobby, UUID(4, server), StartFailure(at, reason), Duration.ofMinutes(10))
+
+        failures.last(lobby) shouldBe null
+        fail(1, NOW.minus(Duration.ofMinutes(20)), "pod failed")
+        fail(2, NOW, "server exited with 1")
+        fail(3, NOW, "server exited with 137 (OOMKilled)")
         // Two pods failing in the same millisecond are two failures.
         failures.failures(lobby) shouldContainExactly listOf(NOW, NOW)
+        failures.last(lobby) shouldBe StartFailure(NOW, "server exited with 137 (OOMKilled)")
 
         failures.pause(lobby)
         valkey.sync().pttl(ValkeyKeys.crashLoopPaused(lobby)) shouldBe -1L
         failures.forget(lobby)
         failures.failures(lobby) shouldBe emptyList()
         failures.isPaused(lobby) shouldBe true
-        failures.record(lobby, UUID(4, 4), NOW, Duration.ofMinutes(10))
+        // Why the group is paused is what an admin looks for, also when one of its servers made it after all.
+        failures.last(lobby)?.reason shouldBe "server exited with 137 (OOMKilled)"
+        fail(4, NOW, "pod failed")
         failures.clear(lobby)
         failures.isPaused(lobby) shouldBe false
         failures.failures(lobby) shouldBe emptyList()
+        failures.last(lobby) shouldBe null
+        fail(5, NOW, "pod failed")
+        failures.forget(lobby)
+        failures.last(lobby) shouldBe null
 
         readModels.put(ReadModelKind.GROUP, "lobby", byteArrayOf(1, 2, 3))
         readModels.get(ReadModelKind.GROUP, "lobby")?.toList() shouldBe listOf<Byte>(1, 2, 3)

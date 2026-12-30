@@ -32,12 +32,20 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
+data class StartFailureView(
+    val at: Instant,
+    /** In Kubernetes' or OgCloud's words, for example "server exited with 137 (OOMKilled)". */
+    val reason: String,
+)
+
 data class GroupOverview(
     val id: String,
     val type: GroupType,
     val maintenance: Boolean,
     /** Latched by the crash-loop breaker until resumed. */
     val crashLoopPaused: Boolean,
+    /** Why its newest server never ran, until one does or the paused group is resumed (D-0377). */
+    val lastFailure: StartFailureView?,
     /** Its last STATIC server ended without saving its files, so its volume takes no other template yet (D-0320). */
     val saveFailed: Boolean,
     val running: Int,
@@ -120,6 +128,7 @@ class OverviewController(
                         type = group.type,
                         maintenance = group.maintenance,
                         crashLoopPaused = failures.isPaused(group.id),
+                        lastFailure = failures.last(group.id)?.let { StartFailureView(it.at, it.reason) },
                         saveFailed = unsaved.isMarked(group.id),
                         running = load.running,
                         pending = load.pending,
