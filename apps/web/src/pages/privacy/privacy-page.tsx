@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { ActorName } from "../../actor.tsx";
 import { Ago } from "../../ago.tsx";
 import { useActionName } from "../../audit-action.ts";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
@@ -266,10 +267,14 @@ function RecentItem({ entry }: { entry: AuditEntryView }) {
       icon={erased ? Eraser : Download}
       tone={erased ? "danger" : "info"}
       title={nameOf(entry.action)}
-      detail={t("privacy.recent.detail", {
-        target: entry.targetId ?? "",
-        actor: entry.actor,
-      })}
+      detail={
+        <Trans
+          t={t}
+          i18nKey="privacy.recent.detail"
+          values={{ target: entry.targetId ?? "" }}
+          components={{ actor: <ActorName actor={entry.actor} /> }}
+        />
+      }
       at={entry.occurredAt}
     />
   );

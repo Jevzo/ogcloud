@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { agoColumn, monoColumn } from "../../columns.tsx";
+import { actorColumn, agoColumn } from "../../columns.tsx";
 import { useDeleteRecord } from "../../delete-action.tsx";
 import { Mono } from "../../details.tsx";
 import { loadFailure, useSend } from "../../errors.ts";
@@ -188,7 +188,7 @@ export function TemplatesPanel({
           t("templates.columns.created"),
           (version) => version.createdAt,
         ),
-        monoColumn(
+        actorColumn(
           columns,
           "createdBy",
           t("templates.columns.by"),

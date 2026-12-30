@@ -344,6 +344,10 @@
       "scaling": "Scaling"
     }
   },
+  "actors": {
+    "erased": "Somebody erased",
+    "system": "OgCloud"
+  },
   "alerts": {
     "crashLoopPaused": "{{subject}} is paused after repeated failed starts",
     "other": "{{kind}} on {{subject}}",
@@ -603,6 +607,9 @@
       "secret": "Client secret",
       "title": "{{name}}'s secret"
     }
+  },
+  "commands": {
+    "title": "Commands"
   },
   "comments": {
     "add": "Add comment",
@@ -1098,6 +1105,11 @@
       "location": "Where",
       "title": "NPC"
     },
+    "commands": {
+      "hint": "Where it stands is easiest to change in game, on a server of its group.",
+      "movehere": "Move it to where you stand",
+      "teleport": "Go there"
+    },
     "create": {
       "done": "NPC created",
       "submit": "Create NPC",
@@ -1313,7 +1325,7 @@
     "detail": {
       "back": "Back to players",
       "changes": {
-        "by": "by {{actor}}",
+        "by": "by <actor/>",
         "empty": "Nothing was changed about this player yet.",
         "emptyLately": "Nothing else was changed lately.",
         "title": "Recent changes"
@@ -1382,6 +1394,11 @@
       "name": "Portal",
       "target": "Leads to"
     },
+    "commands": {
+      "edit": "Change its blocks",
+      "hint": "Its place and its shape change in game, on a server of its group.",
+      "teleport": "Go there"
+    },
     "delete": {
       "action": "Delete portal",
       "description": "It disappears from every server of its group for good. The frame around it stays, since that is part of the world.",
@@ -1403,12 +1420,6 @@
       "target": "Group",
       "targetHint": "Whoever walks in moves to a server of this group.",
       "title": "Where it leads"
-    },
-    "game": {
-      "edit": "Change its blocks",
-      "hint": "Its place and its shape change in game, on a server of its group.",
-      "teleport": "Go there",
-      "title": "In game"
     },
     "noMatch": "No portal in this group",
     "shape": {
@@ -1470,7 +1481,7 @@
     "noUserDescription": "Dashboard users are found by any part of their username or email.",
     "players": "Players",
     "recent": {
-      "detail": "{{target}} by {{actor}}",
+      "detail": "{{target}} by <actor/>",
       "empty": "No exports or erasures yet.",
       "title": "Recent requests"
     },

@@ -32,7 +32,7 @@ export function EventItem({
   icon: LucideIcon;
   tone?: Tone;
   title: string;
-  detail: string;
+  detail: ReactNode;
   at: string;
   /** Shows the event in full; its title becomes the button. */
   onOpen?: () => void;

@@ -6,10 +6,11 @@ import {
   usePortalUpdate,
 } from "@ogcloud/api-client/react";
 import { PortalUpdateBody } from "@ogcloud/api-client/zod";
-import { Card, CopyField } from "@ogcloud/ui";
+import { Card } from "@ogcloud/ui";
 import { useParams } from "@tanstack/react-router";
 import { DoorOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { CommandsCard } from "../../commands-card.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
 import { DetailRow, Details, Mono } from "../../details.tsx";
@@ -106,7 +107,15 @@ function PortalEditor({ view }: { view: PortalView }) {
           </div>
         </div>
       </Card>
-      {canWrite ? <InGameCard name={name} /> : null}
+      {canWrite ? (
+        <CommandsCard
+          hint={t("portals.commands.hint")}
+          commands={(["teleport", "edit"] as const).map((command) => ({
+            label: t(`portals.commands.${command}`),
+            command: `portal ${command} ${name}`,
+          }))}
+        />
+      ) : null}
     </RecordEditor>
   );
 }
@@ -135,27 +144,6 @@ function ShapeCard({ view: { place, groupId } }: { view: PortalView }) {
             <GroupLink id={groupId} />
           </DetailRow>
         </Details>
-      </div>
-    </Card>
-  );
-}
-
-/** What only somebody who stands before the portal can do, as the commands to copy. */
-function InGameCard({ name }: { name: string }) {
-  const { t } = useTranslation("web");
-  return (
-    <Card title={t("portals.game.title")}>
-      <div className="flex flex-col gap-3">
-        <p className="text-small text-text-3">{t("portals.game.hint")}</p>
-        <div className="flex flex-col gap-3">
-          {(["teleport", "edit"] as const).map((command) => (
-            <CopyField
-              key={command}
-              value={`/ogcloud portal ${command} ${name}`}
-              label={t(`portals.game.${command}`)}
-            />
-          ))}
-        </div>
       </div>
     </Card>
   );

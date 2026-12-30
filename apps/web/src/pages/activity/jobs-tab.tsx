@@ -4,7 +4,7 @@ import { Badge, columnsFor, DataTable, EmptyState } from "@ogcloud/ui";
 import { ListChecks } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { agoColumn, monoColumn } from "../../columns.tsx";
+import { actorColumn, agoColumn } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
 import { isActive, JOB_LOOK, jobSubject, useJobKind } from "../../jobs.tsx";
 import { ListCard } from "../../list-page.tsx";
@@ -70,12 +70,11 @@ export function JobsTab() {
             <span className="text-text-2">{cell.getValue()}</span>
           ),
         }),
-        monoColumn(
+        actorColumn(
           columns,
           "createdBy",
           t("templates.columns.by"),
           (job) => job.createdBy,
-          true,
         ),
         agoColumn(
           columns,

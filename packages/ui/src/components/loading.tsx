@@ -14,22 +14,26 @@ export function useLoading(): boolean {
  */
 export function Loading({
   when,
+  inline = false,
   children,
 }: {
   when: boolean;
+  /** Stands in a line of text, where no block may. */
+  inline?: boolean;
   children: ReactNode;
 }) {
   const outer = useLoading();
+  const Box = inline ? "span" : "div";
   return (
     <LoadingContext.Provider value={outer || when}>
-      <div
+      <Box
         className="contents"
         data-loading={when ? "" : undefined}
         aria-busy={when || undefined}
         inert={when}
       >
         {children}
-      </div>
+      </Box>
     </LoadingContext.Provider>
   );
 }

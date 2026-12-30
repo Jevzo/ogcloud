@@ -6,27 +6,20 @@ import {
   usePlayerGet,
 } from "@ogcloud/api-client/react";
 import { caseCommentBodyTextMax } from "@ogcloud/api-client/zod";
-import {
-  Button,
-  Card,
-  Loading,
-  MoreMenu,
-  PageHeader,
-  Value,
-} from "@ogcloud/ui";
-import { Link, useParams } from "@tanstack/react-router";
+import { Button, Card, MoreMenu, PageHeader, Value } from "@ogcloud/ui";
+import { useParams } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { Flag, Gavel } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLeaveDeleted } from "../../delete-action.tsx";
-import { DetailFallback, isUnavailable } from "../../detail-page.tsx";
+import { DetailPage } from "../../detail-page.tsx";
 import { DetailRow, Details } from "../../details.tsx";
 import { EditorPage } from "../../editing.tsx";
 import { EventItem, EventsCard } from "../../event-item.tsx";
-import { RECORD_LINK } from "../../links.tsx";
+import { PlayerLink } from "../../links.tsx";
 import { PageColumns } from "../../page-columns.tsx";
-import { useCan, useCanOpen } from "../../permissions.ts";
+import { useCan } from "../../permissions.ts";
 import { placeholderCaseDetails } from "../../placeholders.ts";
 import { LIVE_REFRESH_MS, RUNNING_REFRESH_MS } from "../../timing.ts";
 import { PlayerHistory } from "../moderation/player-history.tsx";
@@ -50,7 +43,6 @@ import { CaseBadge, caseName, reportIcon } from "./case-look.tsx";
 
 /** One case: what was reported, what was written before, what the team says, and what to do about it (D-0363). */
 export function CasePage() {
-  const { t } = useTranslation("web");
   const { caseId } = useParams({ from: "/app/cases/$caseId" });
   const query = useCaseGet(caseId, {
     query: {
@@ -59,13 +51,32 @@ export function CasePage() {
         data?.data.chatPending ? RUNNING_REFRESH_MS : false,
     },
   });
+  return (
+    <DetailPage
+      area="cases"
+      icon={Flag}
+      query={query}
+      subject={query.data?.data}
+      placeholder={placeholderCaseDetails}
+      idOf={(details) => details.case.id}
+    >
+      {(details, loading) => <CaseView details={details} loading={loading} />}
+    </DetailPage>
+  );
+}
+
+interface CaseViewProps {
+  details: CaseDetailsView;
+  loading: boolean;
+}
+
+function CaseView({ details, loading }: CaseViewProps) {
+  const { t } = useTranslation("web");
   const leave = useLeaveDeleted("/cases");
   const actions = useCaseActions(leave);
   const punishments = usePunishmentActions();
   const { kindsFor } = usePunishmentRights();
   const [punishing, setPunishing] = useState(false);
-  const loading = query.data === undefined;
-  const details = query.data?.data ?? placeholderCaseDetails;
   const { case: view, reports } = details;
   const known = usePlayerGet(view.playerUuid, {
     query: {
@@ -78,9 +89,6 @@ export function CasePage() {
   const maybeOnline = known.data === undefined || online;
   const standing = useStanding(view.playerUuid, !loading);
 
-  if (isUnavailable(query))
-    return <DetailFallback area="cases" icon={Flag} query={query} />;
-
   const take = actions.take(view);
   const close = actions.close(view);
   const join = maybeOnline ? actions.join(view) : undefined;
@@ -91,91 +99,87 @@ export function CasePage() {
   // One button for both, so whoever took the case by keyboard stands on the next step.
   const next = close ?? take;
   return (
-    <Loading when={loading}>
-      <EditorPage>
-        <PageHeader
-          title={<Value>{`${caseName(view)} ${view.playerName}`}</Value>}
-          badges={
+    <EditorPage>
+      <PageHeader
+        title={<Value>{`${caseName(view)} ${view.playerName}`}</Value>}
+        badges={
+          <>
+            <CaseBadge view={view} />
+            <StandingBadges standing={standing} />
+          </>
+        }
+        actions={
+          loading ? undefined : (
             <>
-              <CaseBadge view={view} />
-              <StandingBadges standing={standing} />
+              <MoreMenu groups={others} />
+              {join === undefined ? null : (
+                <Button icon={join.icon} onClick={join.onSelect}>
+                  {join.label}
+                </Button>
+              )}
+              {canPunish ? (
+                <Button icon={Gavel} onClick={() => setPunishing(true)}>
+                  {t("players.actions.punish")}
+                </Button>
+              ) : null}
+              {next === undefined ? null : (
+                <Button kind="primary" icon={next.icon} onClick={next.onSelect}>
+                  {next.label}
+                </Button>
+              )}
             </>
-          }
-          actions={
-            loading ? undefined : (
-              <>
-                <MoreMenu groups={others} />
-                {join === undefined ? null : (
-                  <Button icon={join.icon} onClick={join.onSelect}>
-                    {join.label}
-                  </Button>
-                )}
-                {canPunish ? (
-                  <Button icon={Gavel} onClick={() => setPunishing(true)}>
-                    {t("players.actions.punish")}
-                  </Button>
-                ) : null}
-                {next === undefined ? null : (
-                  <Button
-                    kind="primary"
-                    icon={next.icon}
-                    onClick={next.onSelect}
-                  >
-                    {next.label}
-                  </Button>
-                )}
-              </>
-            )
-          }
-        />
-        <StandingNotes standing={standing} actions={punishments} />
-        <PageColumns
-          aside={
-            <>
-              <Card title={t("cases.facts.title")}>
-                <Details>
-                  <DetailRow label={t("cases.columns.player")}>
-                    <PlayerLink uuid={view.playerUuid} name={view.playerName} />
+          )
+        }
+      />
+      <StandingNotes standing={standing} actions={punishments} />
+      <PageColumns
+        aside={
+          <>
+            <Card title={t("cases.facts.title")}>
+              <Details>
+                <DetailRow label={t("cases.columns.player")}>
+                  <PlayerLink uuid={view.playerUuid}>
+                    {view.playerName}
+                  </PlayerLink>
+                </DetailRow>
+                {known.data === undefined ? null : (
+                  <DetailRow label={t("cases.facts.now")}>
+                    <OnlineBadge online={online} />
                   </DetailRow>
-                  {known.data === undefined ? null : (
-                    <DetailRow label={t("cases.facts.now")}>
-                      <OnlineBadge online={online} />
-                    </DetailRow>
-                  )}
-                  <CaseFacts view={view} />
-                </Details>
-              </Card>
-              <PlayerHistory
-                uuid={view.playerUuid}
-                name={view.playerName}
-                enabled={!loading}
-                actions={punishments}
-                caseId={view.id}
-              />
-              <SecondAccounts uuid={view.playerUuid} enabled={!loading} />
-              <PlayerNotes uuid={view.playerUuid} enabled={!loading} readOnly />
-            </>
-          }
-        >
-          <Reports reports={reports} />
-          <CaseChat details={details} />
-          <CaseFiles details={details} loading={loading} />
-          <Comments details={details} loading={loading} />
-        </PageColumns>
-        <PunishDialog
-          open={punishing}
-          onOpenChange={setPunishing}
-          player={{
-            uuid: view.playerUuid,
-            name: view.playerName,
-            online: maybeOnline,
-          }}
-          onPunished={() => actions.askToClose(view, "PUNISHED")}
-        />
-        {actions.dialogs}
-        {punishments.dialogs}
-      </EditorPage>
-    </Loading>
+                )}
+                <CaseFacts view={view} />
+              </Details>
+            </Card>
+            <PlayerHistory
+              uuid={view.playerUuid}
+              name={view.playerName}
+              enabled={!loading}
+              actions={punishments}
+              caseId={view.id}
+            />
+            <SecondAccounts uuid={view.playerUuid} enabled={!loading} />
+            <PlayerNotes uuid={view.playerUuid} enabled={!loading} readOnly />
+          </>
+        }
+      >
+        <Reports reports={reports} />
+        <CaseChat details={details} />
+        <CaseFiles details={details} loading={loading} />
+        <Comments details={details} loading={loading} />
+      </PageColumns>
+      <PunishDialog
+        open={punishing}
+        onOpenChange={setPunishing}
+        player={{
+          uuid: view.playerUuid,
+          name: view.playerName,
+          online: maybeOnline,
+        }}
+        onPunished={() => actions.askToClose(view, "PUNISHED")}
+      />
+      {actions.dialogs}
+      {punishments.dialogs}
+    </EditorPage>
   );
 }
 
@@ -216,13 +220,7 @@ function Reports({ reports }: Pick<CaseDetailsView, "reports">) {
 }
 
 /** What the team wrote about this case, also once it is closed. */
-function Comments({
-  details,
-  loading,
-}: {
-  details: CaseDetailsView;
-  loading: boolean;
-}) {
+function Comments({ details, loading }: CaseViewProps) {
   const canWrite = useCan("moderation:write");
   const reread = useRereadCases();
   const create = useCaseComment({ mutation: { onSettled: reread } });
@@ -243,20 +241,5 @@ function Comments({
           : undefined
       }
     />
-  );
-}
-
-/** Whom the case is about, leading to their page for those who may open it. */
-function PlayerLink({ uuid, name }: { uuid: string; name: string }) {
-  return useCanOpen("/players") ? (
-    <Link
-      to="/players/$playerId"
-      params={{ playerId: uuid }}
-      className={RECORD_LINK}
-    >
-      {name}
-    </Link>
-  ) : (
-    name
   );
 }

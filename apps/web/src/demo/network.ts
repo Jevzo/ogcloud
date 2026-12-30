@@ -308,7 +308,7 @@ export class DemoNetwork {
     this.#audit.unshift({
       id: this.#id("b"),
       occurredAt: iso(this.#now()),
-      actor: "user:mira",
+      actor: first.OWN_ACTOR,
       action,
       targetType: action.split("/")[3] ?? "",
       targetId,
@@ -770,7 +770,7 @@ export class DemoNetwork {
       completedSteps: 0,
       totalSteps,
       message,
-      createdBy: "user:mira",
+      createdBy: first.OWN_ACTOR,
       createdAt: at,
       startedAt: at,
       finishedAt: null,

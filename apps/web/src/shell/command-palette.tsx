@@ -1,6 +1,6 @@
 import type { SearchResult } from "@ogcloud/api-client";
 import { useSearchFind } from "@ogcloud/api-client/react";
-import { useReturnFocus } from "@ogcloud/ui";
+import { overlayLook, useReturnFocus } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Layers, Search, Server, UserRound } from "lucide-react";
@@ -108,7 +108,7 @@ export function CommandPalette({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
+        <Dialog.Overlay className={overlayLook} />
         <Dialog.Content
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {

@@ -18,7 +18,6 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  Loading,
   MoreMenu,
   Note,
   PageHeader,
@@ -27,6 +26,7 @@ import { useStore } from "@tanstack/react-form";
 import { FileWarning, KeyRound, RotateCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
+import { WhenLoaded } from "../../detail-page.tsx";
 import {
   EditorForm,
   EditorPage,
@@ -69,15 +69,10 @@ export function NetworkPage() {
       </EditorPage>
     );
   }
-  const view = network.data?.data;
-  // A new key when the data arrives, so the form starts from it rather than from the placeholder.
   return (
-    <Loading when={view === undefined}>
-      <NetworkEditor
-        key={view === undefined ? "loading" : "loaded"}
-        view={view ?? placeholderNetwork}
-      />
-    </Loading>
+    <WhenLoaded subject={network.data?.data} placeholder={placeholderNetwork}>
+      {(view) => <NetworkEditor view={view} />}
+    </WhenLoaded>
   );
 }
 

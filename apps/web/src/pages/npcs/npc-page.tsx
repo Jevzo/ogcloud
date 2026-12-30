@@ -10,6 +10,7 @@ import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
 import { Bot } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { CommandsCard } from "../../commands-card.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
 import { RecordEditor, useRecordForm } from "../../editing.tsx";
@@ -79,6 +80,15 @@ function NpcEditor({ view }: { view: NpcView }) {
       }
     >
       <NpcFields form={form} fields="settings" groupIds={groupIds} />
+      {canWrite ? (
+        <CommandsCard
+          hint={t("npcs.commands.hint")}
+          commands={(["teleport", "movehere"] as const).map((command) => ({
+            label: t(`npcs.commands.${command}`),
+            command: `npc ${command} ${view.id}`,
+          }))}
+        />
+      ) : null}
     </RecordEditor>
   );
 }

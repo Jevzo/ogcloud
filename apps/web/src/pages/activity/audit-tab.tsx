@@ -16,9 +16,10 @@ import {
 import { ScrollText } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ActorName } from "../../actor.tsx";
 import { Ago } from "../../ago.tsx";
 import { useActionName, useActionOptions } from "../../audit-action.ts";
-import { agoColumn, monoColumn } from "../../columns.tsx";
+import { actorColumn, agoColumn, monoColumn } from "../../columns.tsx";
 import { DetailRow, Details, Mono } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
@@ -102,12 +103,11 @@ export function AuditTab() {
           t("activity.audit.when"),
           (entry) => entry.occurredAt,
         ),
-        monoColumn(
+        actorColumn(
           columns,
           "actor",
           t("activity.audit.actor"),
           (entry) => entry.actor,
-          true,
         ),
         columns.accessor((entry) => nameOf(entry.action), {
           id: "action",
@@ -197,7 +197,10 @@ function AuditDrawer({
           <Ago at={entry.occurredAt} className="" />
         </DetailRow>
         <DetailRow label={t("activity.audit.actor")}>
-          <Mono className="break-all">{entry.actor}</Mono>
+          <span className="flex flex-col">
+            <ActorName actor={entry.actor} />
+            <Mono className="break-all text-text-3">{entry.actor}</Mono>
+          </span>
         </DetailRow>
         <DetailRow label={t("activity.audit.target")}>
           <Mono className="break-all">

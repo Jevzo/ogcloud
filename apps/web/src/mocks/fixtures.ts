@@ -94,6 +94,9 @@ export const me: MeView = {
   totpEnabled: true,
 };
 
+/** Whoever is signed in, as the API names who did something. */
+export const OWN_ACTOR = `user:${me.id}`;
+
 export const overview: OverviewView = {
   playersOnline: 1284,
   maxPlayers: 5000,
@@ -744,7 +747,7 @@ export const templateVersion = (
   createdBy:
     source === "PUSH" || source === "BACKGROUND"
       ? "system:template-agent"
-      : "user:mira",
+      : OWN_ACTOR,
   active: false,
 });
 
@@ -893,20 +896,20 @@ export function portalById(id: string): PortalView {
 }
 
 export const auditEntries: AuditEntryView[] = [
-  ["PUT /api/v1/groups/{id}", "groups", "bedwars", "user:mira", 4],
-  ["POST /api/v1/servers", "servers", "", "user:mira", 12],
+  ["PUT /api/v1/groups/{id}", "groups", "bedwars", OWN_ACTOR, 4],
+  ["POST /api/v1/servers", "servers", "", OWN_ACTOR, 12],
   [
     "PUT /api/v1/players/{uuid}/rank",
     "players",
     "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5b02",
-    "player:TestoThorsten",
+    `player:${onlinePlayers[1]?.uuid}`,
     31,
   ],
   [
     "DELETE /api/v1/npcs/{id}",
     "npcs",
     "0195b1d2-7c4e-7a10-9f3e-0000000a0004",
-    "user:mira",
+    OWN_ACTOR,
     95,
   ],
   ["PUT /api/v1/network", "network", "", "client:ogcloud-discord-bot", 180],
@@ -932,7 +935,7 @@ export const importedPack: JobView = {
   totalSteps: 148,
   message:
     "Vanilla Polished: 148 files imported, make it active to use it. Note: the pack asks for fabric-loader 0.19.4, the server runs 0.20.1",
-  createdBy: "user:mira",
+  createdBy: OWN_ACTOR,
   createdAt: minutesAgo(4),
   startedAt: minutesAgo(4),
   finishedAt: minutesAgo(2),
@@ -947,7 +950,7 @@ export const jobs: JobView[] = [
     completedSteps: 61,
     totalSteps: 94,
     message: "Adding mods/lithium-fabric-0.21.2+mc26.3.jar",
-    createdBy: "user:mira",
+    createdBy: OWN_ACTOR,
     createdAt: minutesAgo(1),
     startedAt: minutesAgo(1),
     finishedAt: null,
@@ -961,7 +964,7 @@ export const jobs: JobView[] = [
     completedSteps: 9,
     totalSteps: 15,
     message: "Replacing batch 2 of 3",
-    createdBy: "user:mira",
+    createdBy: OWN_ACTOR,
     createdAt: minutesAgo(6),
     startedAt: minutesAgo(6),
     finishedAt: null,
@@ -974,7 +977,7 @@ export const jobs: JobView[] = [
     completedSteps: 21,
     totalSteps: 21,
     message: "Every server runs the new bundle",
-    createdBy: "user:mira",
+    createdBy: OWN_ACTOR,
     createdAt: minutesAgo(300),
     startedAt: minutesAgo(300),
     finishedAt: minutesAgo(281),
@@ -987,7 +990,7 @@ export const jobs: JobView[] = [
     completedSteps: 1,
     totalSteps: 4,
     message: "The Secrets Operator did not sync the new token within 5 minutes",
-    createdBy: "user:mira",
+    createdBy: OWN_ACTOR,
     createdAt: minutesAgo(60 * 24 * 3),
     startedAt: minutesAgo(60 * 24 * 3),
     finishedAt: minutesAgo(60 * 24 * 3 - 6),

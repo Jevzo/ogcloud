@@ -1,4 +1,5 @@
 import type { columnsFor } from "@ogcloud/ui";
+import { ActorName } from "./actor.tsx";
 import { Ago } from "./ago.tsx";
 import { Mono } from "./details.tsx";
 
@@ -31,5 +32,24 @@ export function monoColumn<T extends object>(
     header: () => header,
     ...(truncated ? { meta: { text: "short" } } : {}),
     cell: (cell) => <Mono className="text-text-2">{cell.getValue()}</Mono>,
+  });
+}
+
+/** Who did it, by name (D-0379). */
+export function actorColumn<T extends object>(
+  columns: Columns<T>,
+  id: string,
+  header: string,
+  actor: (row: T) => string,
+) {
+  return columns.accessor(actor, {
+    id,
+    header: () => header,
+    meta: { text: "short" },
+    cell: (cell) => (
+      <span className="text-text-2">
+        <ActorName actor={cell.getValue()} />
+      </span>
+    ),
   });
 }

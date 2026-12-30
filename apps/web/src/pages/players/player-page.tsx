@@ -18,7 +18,7 @@ import {
   type Tone,
   Value,
 } from "@ogcloud/ui";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import {
   ArrowRightLeft,
   Crown,
@@ -29,10 +29,12 @@ import {
   StickyNote,
   UserX,
 } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { ActorName } from "../../actor.tsx";
 import { useActionName } from "../../audit-action.ts";
 import { PlayerBody } from "../../avatar.tsx";
-import { DetailFallback, isUnavailable } from "../../detail-page.tsx";
+import { useLeaveDeleted } from "../../delete-action.tsx";
+import { DetailPage } from "../../detail-page.tsx";
 import { DetailRow, Unknown } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
@@ -76,108 +78,115 @@ export function PlayerPage() {
   const actions = usePlayerActions();
   const punishments = usePunishmentActions();
   const standing = useStanding(playerId, player.data !== undefined);
-  const navigate = useNavigate();
-  // An erased player is gone, so the page goes back to the list.
-  const privacy = usePrivacyActions(() => void navigate({ to: "/players" }));
-
-  if (isUnavailable(player)) {
-    return <DetailFallback area="players" icon={UserX} query={player} />;
-  }
-  const loading = player.data === undefined;
-  const view = player.data?.data ?? placeholderPlayer;
-  const online = view.session != null;
-  const ref = {
-    uuid: view.uuid,
-    name: view.name,
-    permissionGroupId: view.permissionGroupId,
-    online,
-    serverId: view.session?.serverId ?? undefined,
-  };
+  const privacy = usePrivacyActions(useLeaveDeleted("/players"));
 
   return (
-    <Loading when={loading}>
-      <div className="flex flex-col gap-6">
-        <PageHeader
-          title={<Value>{view.name}</Value>}
-          badges={
-            <>
-              <OnlineBadge online={online} />
-              <StandingBadges standing={standing} />
-            </>
-          }
-          actions={
-            <>
-              <MoreMenu
-                groups={[
-                  privacy.itemsFor({
-                    kind: "player",
-                    id: view.uuid,
-                    name: view.name,
-                  }),
-                ]}
-              />
-              {actions.can.punish(ref) ? (
-                <Button
-                  icon={Gavel}
-                  onClick={() => actions.open("punish", ref)}
-                >
-                  {t("players.actions.punish")}
-                </Button>
-              ) : null}
-              {actions.can.move && online ? (
-                <Button
-                  icon={ArrowRightLeft}
-                  onClick={() => actions.open("transfer", ref)}
-                >
-                  {t("players.actions.transfer")}
-                </Button>
-              ) : null}
-              {actions.can.rank ? (
-                <Button
-                  kind="primary"
-                  icon={Crown}
-                  onClick={() => actions.open("rank", ref)}
-                >
-                  {t("players.actions.rank")}
-                </Button>
-              ) : null}
-            </>
-          }
-        />
-        <StandingNotes standing={standing} actions={punishments} />
-        {/* The player's skin stands across the page beside what matters about them now (D-0238). */}
-        <section className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-6 rounded-card border border-border-subtle bg-surface-2 p-4">
-          <figure className="m-0 grid place-items-center px-4">
-            <PlayerBody
-              uuid={loading ? undefined : view.uuid}
-              width={BODY_WIDTH}
+    <DetailPage
+      area="players"
+      icon={UserX}
+      query={player}
+      subject={player.data?.data}
+      placeholder={placeholderPlayer}
+      idOf={({ uuid }) => uuid}
+    >
+      {(view, loading) => {
+        const online = view.session != null;
+        const ref = {
+          uuid: view.uuid,
+          name: view.name,
+          permissionGroupId: view.permissionGroupId,
+          online,
+          serverId: view.session?.serverId ?? undefined,
+        };
+        return (
+          <div className="flex flex-col gap-6">
+            <PageHeader
+              title={<Value>{view.name}</Value>}
+              badges={
+                <>
+                  <OnlineBadge online={online} />
+                  <StandingBadges standing={standing} />
+                </>
+              }
+              actions={
+                <>
+                  <MoreMenu
+                    groups={[
+                      privacy.itemsFor({
+                        kind: "player",
+                        id: view.uuid,
+                        name: view.name,
+                      }),
+                    ]}
+                  />
+                  {actions.can.punish(ref) ? (
+                    <Button
+                      icon={Gavel}
+                      onClick={() => actions.open("punish", ref)}
+                    >
+                      {t("players.actions.punish")}
+                    </Button>
+                  ) : null}
+                  {actions.can.move && online ? (
+                    <Button
+                      icon={ArrowRightLeft}
+                      onClick={() => actions.open("transfer", ref)}
+                    >
+                      {t("players.actions.transfer")}
+                    </Button>
+                  ) : null}
+                  {actions.can.rank ? (
+                    <Button
+                      kind="primary"
+                      icon={Crown}
+                      onClick={() => actions.open("rank", ref)}
+                    >
+                      {t("players.actions.rank")}
+                    </Button>
+                  ) : null}
+                </>
+              }
             />
-          </figure>
-          <PlayerFacts view={view} />
-        </section>
-        <PageColumns
-          aside={
-            <>
-              <SecondAccounts uuid={view.uuid} enabled={!loading} />
-              <PlayerNotes uuid={view.uuid} enabled={!loading} />
-              <PlayerIdentity view={view} />
-            </>
-          }
-        >
-          <PlayerHistory
-            uuid={view.uuid}
-            name={view.name}
-            enabled={!loading}
-            actions={punishments}
-          />
-          <PlayerCases uuid={view.uuid} name={view.name} enabled={!loading} />
-          <RecentChanges uuid={view.uuid} enabled={!loading} />
-        </PageColumns>
-        {actions.dialogs}
-        {punishments.dialogs}
-        {privacy.dialogs}
-      </div>
-    </Loading>
+            <StandingNotes standing={standing} actions={punishments} />
+            {/* The player's skin stands across the page beside what matters about them now (D-0238). */}
+            <section className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-6 rounded-card border border-border-subtle bg-surface-2 p-4">
+              <figure className="m-0 grid place-items-center px-4">
+                <PlayerBody
+                  uuid={loading ? undefined : view.uuid}
+                  width={BODY_WIDTH}
+                />
+              </figure>
+              <PlayerFacts view={view} />
+            </section>
+            <PageColumns
+              aside={
+                <>
+                  <SecondAccounts uuid={view.uuid} enabled={!loading} />
+                  <PlayerNotes uuid={view.uuid} enabled={!loading} />
+                  <PlayerIdentity view={view} />
+                </>
+              }
+            >
+              <PlayerHistory
+                uuid={view.uuid}
+                name={view.name}
+                enabled={!loading}
+                actions={punishments}
+              />
+              <PlayerCases
+                uuid={view.uuid}
+                name={view.name}
+                enabled={!loading}
+              />
+              <RecentChanges uuid={view.uuid} enabled={!loading} />
+            </PageColumns>
+            {actions.dialogs}
+            {punishments.dialogs}
+            {privacy.dialogs}
+          </div>
+        );
+      }}
+    </DetailPage>
   );
 }
 
@@ -362,7 +371,13 @@ function ChangeItem({ entry }: { entry: AuditEntryView }) {
       icon={change?.icon ?? History}
       tone={change?.tone ?? "neutral"}
       title={nameOf(entry.action)}
-      detail={t("players.detail.changes.by", { actor: entry.actor })}
+      detail={
+        <Trans
+          t={t}
+          i18nKey="players.detail.changes.by"
+          components={{ actor: <ActorName actor={entry.actor} /> }}
+        />
+      }
       at={entry.occurredAt}
     />
   );

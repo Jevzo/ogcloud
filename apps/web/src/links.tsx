@@ -82,3 +82,34 @@ export function ServerLink({
     </span>
   );
 }
+
+/** A dashboard user by name, who leads to their page for those who may open it. */
+export function UserLink({
+  id,
+  own = false,
+  children,
+}: LinkedProps & { id: string; children: ReactNode }) {
+  const look = lookOf(own);
+  return useCanOpen("/users") ? (
+    <Link to="/users/$userId" params={{ userId: id }} className={look}>
+      {children}
+    </Link>
+  ) : (
+    <span className={own ? "font-label" : undefined}>{children}</span>
+  );
+}
+
+/** An OAuth client by its id, which leads to its page for those who may open it. */
+export function ClientLink({ id }: { id: string }) {
+  return useCanOpen("/clients") ? (
+    <Link
+      to="/clients/$clientId"
+      params={{ clientId: id }}
+      className={cn("font-mono text-mono", MENTION_LINK)}
+    >
+      {id}
+    </Link>
+  ) : (
+    <span className="font-mono text-mono">{id}</span>
+  );
+}

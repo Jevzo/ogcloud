@@ -9,9 +9,10 @@ import {
   useModerationSettingUpdate,
 } from "@ogcloud/api-client/react";
 import { ModerationSettingUpdateBody } from "@ogcloud/api-client/zod";
-import { Card, Loading } from "@ogcloud/ui";
+import { Card } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useTranslation } from "react-i18next";
+import { WhenLoaded } from "../../detail-page.tsx";
 import { EditorForm, useRecordForm } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import { filledIn, settingsSchema } from "../../form.tsx";
@@ -41,14 +42,10 @@ export function TextsTab() {
   const view = settings.data?.data;
   if (view === undefined && failure !== undefined)
     return <LoadFailed failure={failure} />;
-  // A new key when the data arrives, so the form starts from it rather than from the placeholder.
   return (
-    <Loading when={view === undefined}>
-      <TextsEditor
-        key={view === undefined ? "loading" : "loaded"}
-        view={view ?? placeholderModeration}
-      />
-    </Loading>
+    <WhenLoaded subject={view} placeholder={placeholderModeration}>
+      {(loaded) => <TextsEditor view={loaded} />}
+    </WhenLoaded>
   );
 }
 
