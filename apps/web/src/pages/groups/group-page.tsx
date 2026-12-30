@@ -147,8 +147,14 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
       },
     },
   );
-  const mayStillSave =
-    view.type === "STATIC" && servers.data?.data.length !== 0;
+  const overruledBy =
+    view.type !== "STATIC"
+      ? undefined
+      : servers.data?.data.length !== 0
+        ? "save"
+        : live?.saveFailed === true
+          ? "volume"
+          : undefined;
   const restart = () => void actions.request("restart", state);
   const { form, changes, saving } = useRecordForm({
     view,
@@ -171,6 +177,8 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
             message: t("groups.detail.savedForLater"),
             // Stays a little longer than a mere confirmation.
             tone: "info",
+            // Its dialog is the page's.
+            ofPage: true,
             action: {
               label: t("groups.actions.restart"),
               onPress: restart,
@@ -314,9 +322,11 @@ function GroupEditor({ view, loading, live, liveFailure }: GroupEditorProps) {
                       profile={profiles.find(
                         (profile) => profile.id === view.settings.profileId,
                       )}
-                      mayStillSave={mayStillSave}
+                      overruledBy={overruledBy}
                       restart={
-                        canWrite && (live?.running ?? 0) > 0
+                        canWrite &&
+                        view.type !== "STATIC" &&
+                        (live?.running ?? 0) > 0
                           ? restart
                           : undefined
                       }

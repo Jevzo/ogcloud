@@ -15,6 +15,7 @@ import {
   type MenuGroup,
   type MenuItem,
   type Press,
+  useToast,
 } from "@ogcloud/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -29,11 +30,12 @@ import {
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSend } from "../../errors.ts";
-import { useJobStarted } from "../../jobs.tsx";
+import { useStartJob } from "../../jobs.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useCanOpen } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import type { RecordPage } from "../../record-drawer.tsx";
+import { restartInMaintenance } from "../../restart.ts";
 import { RollDialog } from "../../roll-dialog.tsx";
 import { RequestServerDialog } from "../servers/request-server-dialog.tsx";
 import { useMaintenanceEffect } from "./maintenance-effect.ts";
@@ -59,14 +61,14 @@ function useGroupMutations() {
   const remove = useGroupDeleteHook();
   const restore = useGroupRestoreHook();
   const client = useQueryClient();
-  const refresh = () =>
+  const refresh = (...more: string[]) =>
     invalidatePaths(client, [
       getGroupListQueryKey()[0],
       getGroupDeletedQueryKey()[0],
       getOverviewGetQueryKey()[0],
-      getJobListQueryKey()[0],
+      ...more,
     ]);
-  const settle = { onSettled: refresh };
+  const settle = { onSettled: () => refresh() };
   return {
     maintenance: useMutation({
       mutationFn: (change: { id: string; on: boolean }) =>
@@ -81,8 +83,8 @@ function useGroupMutations() {
     resume: useMutation({ mutationFn: (id: string) => resume(id), ...settle }),
     remove: useMutation({
       mutationFn: (id: string) => remove(id),
-      // Not waited for, so a group's page is left before a read says that it is gone.
-      onSettled: () => void refresh(),
+      // Not waited for, so a group's page is left before a read says that it is gone. Deleting is a job, too.
+      onSettled: () => void refresh(getJobListQueryKey()[0]),
     }),
     restore: useMutation({
       mutationFn: (id: string) => restore(id),
@@ -111,7 +113,7 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   const canRequest = useCan("servers:command");
   const canOpen = useCanOpen("/groups");
   const mutations = useGroupMutations();
-  const jobStarted = useJobStarted();
+  const toast = useToast();
   const effectOf = useMaintenanceEffect();
   const endMaintenance = useSend(
     (id: string) => mutations.maintenance.mutateAsync({ id, on: false }),
@@ -127,17 +129,26 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   const restore = useSend(mutations.restore.mutateAsync, {
     done: (_, id) => t("groups.actions.restored", { id }),
   });
-  const restart = useSend(
-    async ({ group, batchSize }: { group: GroupState; batchSize: number }) => {
-      const { id } = group;
-      if (!group.maintenance)
-        await mutations.maintenance.mutateAsync({ id, on: true });
-      return mutations.restart.mutateAsync({ id, batchSize });
+  const pending = usePendingAction<
+    Exclude<GroupAction, "endMaintenance" | "resume">,
+    GroupState
+  >();
+  const restart = useStartJob(
+    ({ group, batchSize }: { group: GroupState; batchSize: number }) => {
+      const { id, maintenance } = group;
+      return restartInMaintenance({
+        maintenance,
+        startMaintenance: () =>
+          mutations.maintenance.mutateAsync({ id, on: true }),
+        restart: () => mutations.restart.mutateAsync({ id, batchSize }),
+        onKept: () => {
+          toast({ message: t("groups.actions.maintenanceStarted", { id }) });
+          // The dialog stays open for another try, before which nothing has to start any more.
+          pending.open("restart", { ...group, maintenance: true });
+        },
+      });
     },
-    {
-      done: (_, { group: { id } }) =>
-        jobStarted(t("groups.actions.restarting", { id })),
-    },
+    ({ group: { id } }) => t("groups.actions.restarting", { id }),
   );
   const remove = useSend(mutations.remove.mutateAsync, {
     done: (_, id) => ({
@@ -149,10 +160,6 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
     }),
     onDone: () => options.onDeleted?.(),
   });
-  const pending = usePendingAction<
-    Exclude<GroupAction, "endMaintenance" | "resume">,
-    GroupState
-  >();
 
   const request = (
     action: GroupAction,
@@ -237,7 +244,13 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
           open={pending.isOpen("restart")}
           onOpenChange={pending.onOpenChange}
           title={t("groups.confirm.restartTitle", { id })}
-          description={t("groups.confirm.restartDescription", { id })}
+          description={t(
+            target.type === "STATIC"
+              ? "groups.confirm.restartStatic"
+              : "groups.confirm.restartDescription",
+            { id },
+          )}
+          single={target.type === "STATIC"}
           maintenance={target.maintenance ? undefined : consequences}
           confirmLabel={t("groups.actions.restart")}
           danger={disconnects(target)}

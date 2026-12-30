@@ -14,15 +14,18 @@ interface RollDialogProps
   > {
   /** Set for a restart while maintenance, which it needs, is off: it starts first, and this says what that does. */
   maintenance?: string | undefined;
+  /** Set where there is only one server to replace, so there are no batches to ask about. */
+  single?: boolean;
   /** Answers false to keep the dialog open, as ConfirmDialog's. */
   onConfirm: (batchSize: number) => Promise<boolean>;
 }
 
-/** Confirms a job that replaces servers batch by batch, and asks how many go at a time. */
+/** Confirms a job that replaces servers batch by batch, and asks how many go at a time where there are several. */
 export function RollDialog({
   open,
   confirmLabel,
   maintenance,
+  single = false,
   onConfirm,
   ...dialog
 }: RollDialogProps) {
@@ -49,23 +52,26 @@ export function RollDialog({
           </div>
         </Note>
       )}
-      <Field
-        label={t("roll.batch")}
-        hint={t("roll.batchHint")}
-        error={batchSize < 1 ? t("forms.atLeast", { limit: "1" }) : undefined}
-      >
-        {(control) => (
-          <Input
-            {...control}
-            inputMode="numeric"
-            autoComplete="off"
-            value={batch}
-            onChange={(event) => {
-              if (BATCH.test(event.target.value)) setBatch(event.target.value);
-            }}
-          />
-        )}
-      </Field>
+      {single ? null : (
+        <Field
+          label={t("roll.batch")}
+          hint={t("roll.batchHint")}
+          error={batchSize < 1 ? t("forms.atLeast", { limit: "1" }) : undefined}
+        >
+          {(control) => (
+            <Input
+              {...control}
+              inputMode="numeric"
+              autoComplete="off"
+              value={batch}
+              onChange={(event) => {
+                if (BATCH.test(event.target.value))
+                  setBatch(event.target.value);
+              }}
+            />
+          )}
+        </Field>
+      )}
     </ConfirmDialog>
   );
 }

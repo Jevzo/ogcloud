@@ -10,45 +10,53 @@ import { Package, RefreshCw } from "lucide-react";
 import { Fragment, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn } from "../../columns.tsx";
-import { loadFailure, useSend } from "../../errors.ts";
-import { useJobStarted } from "../../jobs.tsx";
+import { loadFailure } from "../../errors.ts";
+import { useStartJob } from "../../jobs.tsx";
 import { GroupLink } from "../../links.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
-import { placeholderRuntime } from "../../placeholders.ts";
+import { placeholderGroup, placeholderRuntime } from "../../placeholders.ts";
 import { RollDialog } from "../../roll-dialog.tsx";
 
 const columns = columnsFor<RuntimeProfileView>();
 
-/** Which groups run on a runtime; none for a role that may not see groups. */
-function useGroupsOn(): ((profileId: string) => string[]) | undefined {
+// Stands in for the groups until they are read, so that their column is there from the start.
+const WAITING_GROUPS = [placeholderGroup];
+
+/** Which groups run on a runtime, `undefined` for a role that may not see groups, and whether they are still read. */
+function useGroupsOn(): {
+  groupsOn: ((profileId: string) => string[]) | undefined;
+  waiting: boolean;
+} {
   const canRead = useCan("groups:read");
-  const groups = useGroupList({ query: { enabled: canRead } }).data?.data;
-  return useMemo(
+  const list = useGroupList({ query: { enabled: canRead } });
+  const waiting = canRead && list.isPending;
+  const groups = waiting ? WAITING_GROUPS : list.data?.data;
+  const groupsOn = useMemo(
     () =>
       groups === undefined
         ? undefined
-        : (profileId) =>
+        : (profileId: string) =>
             groups
               .filter(({ settings }) => settings.profileId === profileId)
               .map(({ id }) => id),
     [groups],
   );
+  return { groupsOn, waiting };
 }
 
 /** The runtimes groups can run and who does; a rollout replaces a runtime's servers with ones on its newest files. */
 export function RuntimeCard({ anchor }: { anchor: string }) {
   const { t } = useTranslation("web");
   const canWrite = useCan("network:write");
-  const groupsOn = useGroupsOn();
+  const { groupsOn, waiting } = useGroupsOn();
   const runtime = useRuntimeList();
   const rollout = useRuntimeRollout();
   const pending = usePendingAction<"rollout", RuntimeProfileView>();
   const name = pending.target?.name ?? "";
-  const jobStarted = useJobStarted();
-  const send = useSend(rollout.mutateAsync, {
-    done: jobStarted(t("network.runtime.started", { name })),
-  });
+  const send = useStartJob(rollout.mutateAsync, () =>
+    t("network.runtime.started", { name }),
+  );
 
   const profileColumns = useMemo(
     () =>
@@ -125,7 +133,7 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
                     ]
             : undefined
         }
-        loading={runtime.isPending}
+        loading={runtime.isPending || waiting}
         empty={
           <EmptyState
             icon={Package}

@@ -68,9 +68,15 @@ interface TemplatesPanelProps {
   type: GroupViewType;
   /** What the group runs, once it is known: modpacks need a mod loader. */
   profile: RuntimeProfileView | undefined;
-  /** The save of a STATIC group's server becomes the active version, while it runs and when it stops (D-0123, D-0323). */
-  mayStillSave: boolean;
-  /** Replaces its running servers, which keep the version they started from; none where nothing runs or for others. */
+  /**
+   * What a STATIC group's next server starts from in place of a version made active now: the next save of the server
+   * still there (D-0123, D-0323), or the volume, whose files were never saved (D-0320).
+   */
+  overruledBy: "save" | "volume" | undefined;
+  /**
+   * Replaces its running servers, which keep the version they started from. None where nothing runs, for others, and for
+   * a STATIC group, whose server would save over the version just chosen as it stops.
+   */
   restart: (() => void) | undefined;
 }
 
@@ -80,7 +86,7 @@ export function TemplatesPanel({
   open,
   type,
   profile,
-  mayStillSave,
+  overruledBy,
   restart,
 }: TemplatesPanelProps) {
   const { t } = useTranslation("web");
@@ -142,11 +148,16 @@ export function TemplatesPanel({
       done: (uploaded) =>
         uploaded === undefined
           ? undefined
-          : t(
-              type === "STATIC"
-                ? "templates.uploadedActive"
-                : "templates.uploaded",
-            ),
+          : overruledBy !== undefined
+            ? {
+                message: t(`templates.overruled.${overruledBy}.uploaded`),
+                tone: "warning",
+              }
+            : t(
+                type === "STATIC"
+                  ? "templates.uploadedActive"
+                  : "templates.uploaded",
+              ),
     },
   );
   const download = useSend(
@@ -162,15 +173,18 @@ export function TemplatesPanel({
       promote.mutateAsync({ groupId, data: { versionId: id } }),
     {
       done: (_, version) => ({
-        message: t("templates.activated", { version: nameOf(version) }),
-        ...(restart === undefined
-          ? {}
-          : {
-              action: {
-                label: t("groups.actions.restart"),
-                onPress: restart,
-              },
-            }),
+        message: t(
+          overruledBy === undefined
+            ? "templates.activated"
+            : `templates.overruled.${overruledBy}.activated`,
+          { version: nameOf(version) },
+        ),
+        ...(overruledBy !== undefined && { tone: "warning" }),
+        ...(restart !== undefined && {
+          // Its dialog is the page's.
+          ofPage: true,
+          action: { label: t("groups.actions.restart"), onPress: restart },
+        }),
       }),
     },
   );
@@ -224,7 +238,7 @@ export function TemplatesPanel({
 
   return (
     <div className="flex flex-col gap-6">
-      {mayStillSave ? (
+      {overruledBy === "save" ? (
         <Note tone="warning" icon={TriangleAlert}>
           {t("templates.staticWarning")}
         </Note>
@@ -350,10 +364,14 @@ export function TemplatesPanel({
           pending.target === undefined
             ? ""
             : t(
-                active !== undefined &&
-                  pending.target.createdAt < active.createdAt
-                  ? "templates.rollbackDescription"
-                  : "templates.activateDescription",
+                overruledBy !== undefined
+                  ? `templates.overruled.${overruledBy}.activate`
+                  : type === "STATIC"
+                    ? "templates.activateStatic"
+                    : active !== undefined &&
+                        pending.target.createdAt < active.createdAt
+                      ? "templates.rollbackDescription"
+                      : "templates.activateDescription",
                 { version: nameOf(pending.target) },
               )
         }

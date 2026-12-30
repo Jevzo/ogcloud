@@ -22,6 +22,7 @@ import {
   MoreMenu,
   Note,
   PageHeader,
+  useToast,
 } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -37,7 +38,7 @@ import {
 } from "../../editing.tsx";
 import { loadFailure, useSend } from "../../errors.ts";
 import { keepingMaintenance, settingsSchema } from "../../form.tsx";
-import { JobNotes, useJobStarted } from "../../jobs.tsx";
+import { JobNotes, useStartJob } from "../../jobs.tsx";
 import { EulaLink } from "../../links.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { LookCard } from "../../look-card.tsx";
@@ -45,6 +46,7 @@ import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useIsOwner } from "../../permissions.ts";
 import { placeholderNetwork } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { restartInMaintenance } from "../../restart.ts";
 import { RollDialog } from "../../roll-dialog.tsx";
 import { useTextValidator } from "../../texts.ts";
 import { useBackendGroupIds, useGroupChoice } from "../groups/group-ids.ts";
@@ -89,22 +91,25 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const canReadOverview = useCan("overview:read");
   const overview = useOverviewGet({ query: { enabled: canReadOverview } });
   const client = useQueryClient();
+  const toast = useToast();
   const update = useNetworkUpdate();
-  const jobStarted = useJobStarted();
   const restartNetwork = useNetworkRestart();
   const setMaintenance = useSetNetworkMaintenance();
-  // The API restarts only a network in maintenance.
-  const restart = useSend(
-    async (batchSize: number) => {
-      if (!view.settings.maintenance) await setMaintenance(true);
-      return restartNetwork.mutateAsync({ data: { batchSize } });
-    },
-    { done: jobStarted(t("network.restart.started")) },
+  const restart = useStartJob(
+    (batchSize: number) =>
+      restartInMaintenance({
+        maintenance: view.settings.maintenance,
+        startMaintenance: () => setMaintenance(true),
+        restart: () => restartNetwork.mutateAsync({ data: { batchSize } }),
+        onKept: () => toast({ message: t("network.maintenance.started") }),
+      }),
+    () => t("network.restart.started"),
   );
   const rotateToken = useNetworkRotateForwardingToken();
-  const rotate = useSend(() => rotateToken.mutateAsync(), {
-    done: jobStarted(t("network.rotate.started")),
-  });
+  const rotate = useStartJob(
+    () => rotateToken.mutateAsync(),
+    () => t("network.rotate.started"),
+  );
   const pending = usePendingAction<NetworkAction, true>();
   const section = useSectionInView(SECTION_IDS);
   const validators = {
@@ -124,12 +129,12 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const { onSaved } = useDetailSave<NetworkSettingsView>(
     shown.queryKey,
     shown.listPath,
+    () => ({ message: t("network.eula.accepted") }),
   );
   const eula = useNetworkAcceptEula();
   const acceptEula = useSend(() => eula.mutateAsync(), {
-    done: t("network.eula.accepted"),
     onDone: (accepted) => {
-      onSaved(accepted);
+      onSaved(accepted, view);
       // Overview and every "Request server" say that it is missing.
       void invalidatePaths(client, [getOverviewGetQueryKey()[0]]);
     },
