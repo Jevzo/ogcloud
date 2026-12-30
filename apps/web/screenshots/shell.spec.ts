@@ -296,7 +296,7 @@ for (const theme of THEMES) {
     await dialog.getByRole("button", { name: "Import", exact: true }).click();
     await page
       .getByRole("note")
-      .filter({ hasText: "Modpack imported" })
+      .filter({ hasText: "Modpack import is done" })
       .waitFor();
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
