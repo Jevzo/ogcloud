@@ -13,8 +13,9 @@ import { useTranslation } from "react-i18next";
 import { useSend } from "../../errors.ts";
 import { saveJson } from "../../files.ts";
 import { usePendingAction } from "../../pending-action.ts";
-import { useCan, useIsOwner } from "../../permissions.ts";
+import { useCan, useIsOwner, useMe } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { useSignOut } from "../../session-context.ts";
 
 /** Someone whose stored data can be exported or erased (D-0049): a player by uuid, a dashboard user by id. */
 export interface PrivacySubject {
@@ -29,7 +30,7 @@ export interface PrivacySubject {
 
 /**
  * Exports as a JSON download and erasure behind the subject's typed name, since it cannot be undone (D-0107, D-0210).
- * [onErased] runs after an erasure, e.g. to leave the subject's page.
+ * [onErased] runs after an erasure, e.g. to leave the subject's page; readers who erased themselves leave the dashboard.
  */
 export function usePrivacyActions(
   onErased: (subject: PrivacySubject) => void = () => undefined,
@@ -56,6 +57,10 @@ export function usePrivacyActions(
   const erasePlayer = usePrivacyErasePlayer();
   const eraseUser = usePrivacyEraseUser();
   const pending = usePendingAction<"erase", PrivacySubject>();
+  const { id: ownId } = useMe();
+  const leaveDashboard = useSignOut();
+  const isOwn = ({ kind, id }: PrivacySubject) =>
+    kind === "user" && id === ownId;
 
   const exportData = useSend(
     ({ kind, id }: PrivacySubject): Promise<{ data: object }> =>
@@ -77,6 +82,10 @@ export function usePrivacyActions(
     {
       done: (_, { name }) => t("privacy.erased", { name }),
       onDone: (_, subject) => {
+        if (isOwn(subject)) {
+          void leaveDashboard();
+          return;
+        }
         void queries.invalidateQueries();
         onErased(subject);
       },
@@ -117,9 +126,11 @@ export function usePrivacyActions(
         onOpenChange={pending.onOpenChange}
         title={t("privacy.eraseTitle", { name: subject?.name ?? "" })}
         description={
-          subject?.kind === "user"
-            ? t("privacy.eraseUserDescription")
-            : t("privacy.erasePlayerDescription")
+          subject?.kind !== "user"
+            ? t("privacy.erasePlayerDescription")
+            : isOwn(subject)
+              ? t("privacy.eraseOwnDescription")
+              : t("privacy.eraseUserDescription")
         }
         confirmLabel={t("privacy.erase")}
         typedName={subject?.name ?? ""}

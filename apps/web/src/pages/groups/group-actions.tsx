@@ -265,7 +265,11 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
           open={pending.isOpen("delete")}
           onOpenChange={pending.onOpenChange}
           title={t("groups.confirm.deleteTitle", { id })}
-          description={t("groups.confirm.deleteDescription")}
+          description={t(
+            target.type === "PROXY"
+              ? "groups.confirm.deleteDescription.proxy"
+              : "groups.confirm.deleteDescription.backend",
+          )}
           confirmLabel={t("groups.actions.delete")}
           danger
           onConfirm={() => remove(id)}

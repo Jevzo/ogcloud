@@ -800,7 +800,10 @@
       "scaling": "Fewest to most"
     },
     "confirm": {
-      "deleteDescription": "Its servers stop and it leaves the network. You can restore it while it is kept, 7 days by default; then its templates and volumes are deleted.",
+      "deleteDescription": {
+        "backend": "Its servers stop at once, and their players move to the default group. You can restore it while it is kept, 7 days by default; then its templates and volumes are deleted.",
+        "proxy": "Its proxies stop at once, and everyone connected through them is disconnected. You can restore it while it is kept, 7 days by default; then its templates are deleted."
+      },
       "deleteTitle": "Delete {{id}}?",
       "maintenanceDescription": {
         "default": "Players land in {{id}}: everyone in it without ogcloud.maintenance.bypass is disconnected, and nobody without it can join the network. The autoscaler leaves the group alone until maintenance ends.",
@@ -861,7 +864,7 @@
       "sections": "Sections",
       "settings": "Settings",
       "templates": "Templates",
-      "whenItCounts": "Scaling and the drain timeout count at once, everything else for servers that start from now on."
+      "whenItCounts": "Scaling and the drain timeout count at once. Players per server and everything else count for servers that start from now on."
     },
     "empty": "No groups yet",
     "emptyDescription": "Create a proxy group and a lobby to let players in.",
@@ -1522,6 +1525,7 @@
     "erase": "Erase data",
     "erasePlayerDescription": "Their record, rank, notes, past punishments and the cases about them go for good. A mute or ban that still runs stays until it ends.",
     "eraseTitle": "Erase {{name}}'s data?",
+    "eraseOwnDescription": "This is your own account: it goes for good with its passkeys and authenticator, you are signed out at once and cannot come back. What you did stays, without your name.",
     "eraseUserDescription": "Their account, passkeys, authenticator and sign-ins go for good. What they did stays, without their name.",
     "erased": "Erased {{name}}'s data",
     "export": "Export data",

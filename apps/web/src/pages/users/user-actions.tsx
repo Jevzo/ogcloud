@@ -60,9 +60,7 @@ export function useUserActions(onGone: () => void = () => undefined): {
   const pending = usePendingAction<UserAction, UserView>();
   const leaveDashboard = useSignOut();
   const isOwn = ({ id }: { id: string }) => id === ownId;
-  const gone = (user: { id: string }) =>
-    isOwn(user) ? void leaveDashboard() : onGone();
-  const privacy = usePrivacyActions(gone);
+  const privacy = usePrivacyActions(onGone);
   const usersPath = getUserListQueryKey()[0];
   const reset = useUserResetPassword();
   const signOut = useUserRevokeLogins();
@@ -83,7 +81,7 @@ export function useUserActions(onGone: () => void = () => undefined): {
       ),
     remove: ({ id }) => deleteUser.mutateAsync({ id }),
     listPaths: [usersPath],
-    onDeleted: gone,
+    onDeleted: (user) => (isOwn(user) ? void leaveDashboard() : onGone()),
   });
 
   const canManage = (user: UserView) =>
