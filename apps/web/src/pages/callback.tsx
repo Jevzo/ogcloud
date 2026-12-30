@@ -1,11 +1,13 @@
 import { AuthSession, OtherTabsSignIn, SignInRequired } from "@ogcloud/auth";
-import { Button, Card } from "@ogcloud/ui";
+import { BrandedPage, Button } from "@ogcloud/ui";
 import { useRouter } from "@tanstack/react-router";
+import { CloudOff, LogIn } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repeatSignIn, signIn } from "../auth.ts";
 import { messageOf, useFailureToast } from "../errors.ts";
 import { useSession } from "../session-context.ts";
+import { FailurePage } from "../shell/shell-failure.tsx";
 
 /** Where the API's login pages send the browser back with a code (D-0212). */
 export function Callback() {
@@ -39,26 +41,26 @@ export function Callback() {
       );
   }, [session, router, t]);
 
-  return (
-    <main className="grid min-h-screen place-items-center p-6">
-      <Card className="flex max-w-md flex-col gap-3 p-6 text-center">
-        {failure === null ? (
-          <p className="text-text-2">{t("signIn.redirecting")}</p>
-        ) : (
-          <>
-            <p>{t("signIn.failed", { detail: failure })}</p>
-            {session === null ? null : (
-              <Button
-                kind="primary"
-                onClick={() => signIn(session).catch(failed)}
-                className="self-center"
-              >
-                {t("signIn.retry")}
-              </Button>
-            )}
-          </>
-        )}
-      </Card>
-    </main>
+  return failure === null ? (
+    <BrandedPage>
+      <h1 className="text-heading">{t("signIn.finishing")}</h1>
+    </BrandedPage>
+  ) : (
+    <FailurePage
+      icon={CloudOff}
+      title={t("signIn.failed")}
+      text={failure}
+      actions={
+        session === null ? null : (
+          <Button
+            kind="primary"
+            icon={LogIn}
+            onClick={() => signIn(session).catch(failed)}
+          >
+            {t("signIn.retry")}
+          </Button>
+        )
+      }
+    />
   );
 }
