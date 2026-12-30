@@ -22,6 +22,7 @@ import {
   MoreMenu,
   Note,
   PageHeader,
+  useToast,
 } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -45,6 +46,7 @@ import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useIsOwner } from "../../permissions.ts";
 import { placeholderNetwork } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { restartInMaintenance } from "../../restart.ts";
 import { RollDialog } from "../../roll-dialog.tsx";
 import { useTextValidator } from "../../texts.ts";
 import { useBackendGroupIds, useGroupChoice } from "../groups/group-ids.ts";
@@ -89,15 +91,18 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const canReadOverview = useCan("overview:read");
   const overview = useOverviewGet({ query: { enabled: canReadOverview } });
   const client = useQueryClient();
+  const toast = useToast();
   const update = useNetworkUpdate();
   const restartNetwork = useNetworkRestart();
   const setMaintenance = useSetNetworkMaintenance();
-  // The API restarts only a network in maintenance.
   const restart = useStartJob(
-    async (batchSize: number) => {
-      if (!view.settings.maintenance) await setMaintenance(true);
-      return restartNetwork.mutateAsync({ data: { batchSize } });
-    },
+    (batchSize: number) =>
+      restartInMaintenance({
+        maintenance: view.settings.maintenance,
+        startMaintenance: () => setMaintenance(true),
+        restart: () => restartNetwork.mutateAsync({ data: { batchSize } }),
+        onKept: () => toast({ message: t("network.maintenance.started") }),
+      }),
     () => t("network.restart.started"),
   );
   const rotateToken = useNetworkRotateForwardingToken();

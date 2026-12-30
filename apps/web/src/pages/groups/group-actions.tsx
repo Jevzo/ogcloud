@@ -15,6 +15,7 @@ import {
   type MenuGroup,
   type MenuItem,
   type Press,
+  useToast,
 } from "@ogcloud/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -34,6 +35,7 @@ import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useCanOpen } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import type { RecordPage } from "../../record-drawer.tsx";
+import { restartInMaintenance } from "../../restart.ts";
 import { RollDialog } from "../../roll-dialog.tsx";
 import { RequestServerDialog } from "../servers/request-server-dialog.tsx";
 import { useMaintenanceEffect } from "./maintenance-effect.ts";
@@ -111,6 +113,7 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   const canRequest = useCan("servers:command");
   const canOpen = useCanOpen("/groups");
   const mutations = useGroupMutations();
+  const toast = useToast();
   const effectOf = useMaintenanceEffect();
   const endMaintenance = useSend(
     (id: string) => mutations.maintenance.mutateAsync({ id, on: false }),
@@ -126,12 +129,24 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   const restore = useSend(mutations.restore.mutateAsync, {
     done: (_, id) => t("groups.actions.restored", { id }),
   });
+  const pending = usePendingAction<
+    Exclude<GroupAction, "endMaintenance" | "resume">,
+    GroupState
+  >();
   const restart = useStartJob(
-    async ({ group, batchSize }: { group: GroupState; batchSize: number }) => {
-      const { id } = group;
-      if (!group.maintenance)
-        await mutations.maintenance.mutateAsync({ id, on: true });
-      return mutations.restart.mutateAsync({ id, batchSize });
+    ({ group, batchSize }: { group: GroupState; batchSize: number }) => {
+      const { id, maintenance } = group;
+      return restartInMaintenance({
+        maintenance,
+        startMaintenance: () =>
+          mutations.maintenance.mutateAsync({ id, on: true }),
+        restart: () => mutations.restart.mutateAsync({ id, batchSize }),
+        onKept: () => {
+          toast({ message: t("groups.actions.maintenanceStarted", { id }) });
+          // The dialog stays open for another try, before which nothing has to start any more.
+          pending.open("restart", { ...group, maintenance: true });
+        },
+      });
     },
     ({ group: { id } }) => t("groups.actions.restarting", { id }),
   );
@@ -145,10 +160,6 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
     }),
     onDone: () => options.onDeleted?.(),
   });
-  const pending = usePendingAction<
-    Exclude<GroupAction, "endMaintenance" | "resume">,
-    GroupState
-  >();
 
   const request = (
     action: GroupAction,
