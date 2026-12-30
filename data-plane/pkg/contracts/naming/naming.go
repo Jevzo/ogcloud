@@ -1,5 +1,5 @@
 // Package naming turns contract names such as serverId into Go (ServerId) and Kotlin (SERVER_ID)
-// identifiers, the same way for every generator.
+// identifiers, and an object's name into a TypeScript one, the same way for every generator.
 package naming
 
 import (
@@ -9,11 +9,20 @@ import (
 
 // Pascal capitalises the first letter: serverId becomes ServerId.
 func Pascal(name string) string {
+	return withFirst(name, unicode.ToUpper)
+}
+
+// Camel lowers the first letter: PodLabels becomes podLabels.
+func Camel(name string) string {
+	return withFirst(name, unicode.ToLower)
+}
+
+func withFirst(name string, change func(rune) rune) string {
 	if name == "" {
 		return ""
 	}
 	runes := []rune(name)
-	runes[0] = unicode.ToUpper(runes[0])
+	runes[0] = change(runes[0])
 	return string(runes)
 }
 

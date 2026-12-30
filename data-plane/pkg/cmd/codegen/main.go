@@ -3,7 +3,7 @@
 //	codegen topics -in contracts/kafka/topics.yaml -go-out … -kotlin-out … -strimzi-out …
 //	codegen profiles -in contracts/runtime-profiles.yaml -go-out … -kotlin-out … -bake-out …
 //	codegen livestate -in contracts/livestate/keys.yaml -go-out … -kotlin-out … -kotlin-kinds-out …
-//	codegen constants -in contracts/pod-labels.yaml -go-package … -go-out … -kotlin-package … -kotlin-out …
+//	codegen constants -in contracts/pod-labels.yaml -go-package … -go-out … -kotlin-package … -kotlin-out … [-ts-out …]
 //	codegen schemas -in contracts/openapi/openapi.yaml -out … Schema:property,property …
 //	codegen plugins -in contracts/runtime-profiles.yaml   (bumps the bundle plugin pins, D-0082)
 //	codegen servers -in contracts/runtime-profiles.yaml   (bumps the server jar pins, D-0139)
@@ -202,6 +202,7 @@ func runConstants(args []string) error {
 	goPackage := flags.String("go-package", "", "Go package name")
 	kotlinOut := flags.String("kotlin-out", "", "Kotlin output file")
 	kotlinPackage := flags.String("kotlin-package", "", "Kotlin package name")
+	tsOut := flags.String("ts-out", "", "TypeScript output file for constants people read in the dashboard (optional)")
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("parse flags: %w", err)
 	}
@@ -218,6 +219,15 @@ func runConstants(args []string) error {
 	}
 	if err := write(*goOut, source); err != nil {
 		return err
+	}
+	if *tsOut != "" {
+		script, err := constants.RenderTypeScript(*in, catalog)
+		if err != nil {
+			return fmt.Errorf("%s: %w", *in, err)
+		}
+		if err := write(*tsOut, script); err != nil {
+			return err
+		}
 	}
 	return write(*kotlinOut, constants.RenderKotlin(*kotlinPackage, *in, catalog))
 }

@@ -1,60 +1,76 @@
 # In-game permission nodes that OgCloud's plugins check and the gateway enforces for in-game admin
-# commands (D-0115). Regenerate with `mise run gen` after editing.
+# commands (D-0115). Regenerate with `mise run gen` after editing. The dashboard shows each doc to whoever
+# gives a rank its permissions, so it says what the node allows, without references.
 object: PermissionNodes
-doc: In-game permission nodes shared by the plugins and the gateway.
+doc: In-game permission nodes shared by the plugins, the gateway and the dashboard.
 constants:
+  # Behind a dot it grants every node below the one before it (D-0326).
   - name: wildcard
     value: "*"
-    doc: Grants every node, or behind a dot every node below the one before it (D-0326).
+    doc: Everything, whatever plugin asks for it.
   - name: adminServer
     value: ogcloud.admin.server
+    doc: "/ogcloud server: list, start, stop and kill servers, and save their files as a template."
   - name: adminGroup
     value: ogcloud.admin.group
+    doc: "/ogcloud group: list groups, close and open them."
   - name: adminPlayer
     value: ogcloud.admin.player
+    doc: "/ogcloud player: find and move players."
   - name: adminNetwork
     value: ogcloud.admin.network
+    doc: "/ogcloud network: see the network's settings, close and open it."
   - name: adminPermission
     value: ogcloud.admin.permission
+    doc: "/ogcloud perm: see and give ranks. Whoever has it can give themselves any rank."
   - name: adminCommand
     value: ogcloud.admin.command
-    doc: Run console commands on other servers.
+    doc: "/ogcloud command: run anything on the console of any server."
   - name: adminNpc
     value: ogcloud.admin.npc
+    doc: "/ogcloud npc: create, change and delete NPCs."
   - name: adminPortal
     value: ogcloud.admin.portal
+    doc: "/ogcloud portal: paint, change and delete portals."
+  # The next three go by a template unless modCustom is there too (D-0364).
   - name: modMute
     value: ogcloud.mod.mute
-    doc: Mute players with a template (D-0364); the same goes for the next two.
+    doc: Mute players by a template.
   - name: modKick
     value: ogcloud.mod.kick
+    doc: Kick players by a template.
   - name: modBan
     value: ogcloud.mod.ban
+    doc: Ban players by a template.
   - name: modCustom
     value: ogcloud.mod.custom
-    doc: Punish for a reason and a length of one's own.
+    doc: Mute, kick and ban without a template, as far as the rank may do each.
   - name: modLift
     value: ogcloud.mod.lift
     doc: End mutes and bans early.
   - name: modHistory
     value: ogcloud.mod.history
-    doc: See how a player was punished before.
+    doc: See a player's punishments, cases, notes and second accounts.
   - name: modProtected
     value: ogcloud.mod.protected
-    doc: Cannot be punished, but by holders of the next one.
+    doc: Cannot be punished, except by holders of ogcloud.mod.override.
   - name: modOverride
     value: ogcloud.mod.override
+    doc: Punish protected players too.
+  # What a case is: D-0363.
   - name: modReports
     value: ogcloud.mod.reports
-    doc: Hear of reports and work on their cases (D-0363).
+    doc: Read reports in the chat and work on cases.
   - name: modVanish
     value: ogcloud.mod.vanish
-    doc: Hide from players, and see others who do.
+    doc: Hide from players, and see others of the team who hide.
+  # The chat rules: D-0366.
   - name: modFilterBypass
     value: ogcloud.mod.filter.bypass
-    doc: Write what the chat rules hold back (D-0366).
+    doc: Write what the chat rules hold back.
   - name: maintenanceBypass
     value: ogcloud.maintenance.bypass
+    doc: Join and stay while a group or the network is in maintenance.
   - name: notify
     value: ogcloud.notify
-    doc: Receive admin notifications about server lifecycle events on the proxy.
+    doc: Read in the chat when servers start and stop, and when maintenance begins or ends.
