@@ -35,7 +35,7 @@ export const refOf = ({
   serverId: session?.serverId ?? undefined,
 });
 
-export type PlayerAction = "rank" | "transfer" | "punish";
+type PlayerAction = "rank" | "transfer" | "punish";
 
 /**
  * A player's actions with their dialogs: a rank with an end, a move, a punishment (D-0210, D-0364), and what can be done

@@ -35,7 +35,7 @@ interface EmptyListProps {
 }
 
 /** What a list says without rows: its first step, or the way back when its filters leave nothing (D-0235). */
-export function EmptyList({ icon, narrowed, ...nothing }: EmptyListProps) {
+function EmptyList({ icon, narrowed, ...nothing }: EmptyListProps) {
   const { t } = useTranslation("ui");
   if (narrowed === undefined) return <EmptyState icon={icon} {...nothing} />;
   const { title, description, clear } = narrowed;

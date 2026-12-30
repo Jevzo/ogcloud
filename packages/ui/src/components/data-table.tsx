@@ -27,7 +27,7 @@ import { Loading, useLoading, Value } from "./loading.tsx";
 import { inlineItems, type MenuGroup, MoreMenu } from "./menu.tsx";
 
 /** What a column may say about itself to the table. */
-export interface ColumnMeta {
+interface ColumnMeta {
   /** Counts, sizes and ratios: right-aligned with tabular figures, head included (D-0231). */
   numeric?: boolean;
   /**

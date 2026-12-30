@@ -1,6 +1,7 @@
 import { useMeGet } from "@ogcloud/api-client/react";
 import { DesktopLogin, SignInRequired } from "@ogcloud/auth";
 import {
+  focusPage,
   Loading,
   PAGE_TITLE_ID,
   PageHeader,
@@ -36,7 +37,7 @@ import { CommandPalette } from "./command-palette.tsx";
 import { Header } from "./header.tsx";
 import { LinkRequired } from "./link-required.tsx";
 import { NotAllowed } from "./no-page.tsx";
-import { focusPage, usePage } from "./page-focus.ts";
+import { usePage } from "./page-focus.ts";
 import { LoginEnded, ShellFailure, SignedOut } from "./shell-failure.tsx";
 import { Sidebar } from "./sidebar.tsx";
 

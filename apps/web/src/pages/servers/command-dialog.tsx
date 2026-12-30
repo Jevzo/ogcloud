@@ -14,7 +14,7 @@ import { useSend } from "../../errors.ts";
 import { GroupSelectField } from "../groups/group-select-field.tsx";
 
 /** Who a console command goes to: a fixed server, or a choice the dialog offers. */
-export type CommandTarget =
+type CommandTarget =
   | { kind: "server"; id: string; name: string }
   | { kind: "choose"; groupIds: readonly string[] };
 

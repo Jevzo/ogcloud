@@ -14,7 +14,7 @@ export interface ReceivedAlert extends Alert {
   at: number;
 }
 
-export interface Alerts {
+interface Alerts {
   alerts: readonly ReceivedAlert[];
   unseen: number;
   add: (alert: Alert) => void;

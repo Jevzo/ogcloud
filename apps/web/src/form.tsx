@@ -58,7 +58,6 @@ interface TextFieldProps {
   hint?: string;
   mono?: boolean;
   placeholder?: string;
-  suffix?: ReactNode;
   /** Empty means none: the value becomes null, e.g. no CPU limit. */
   optional?: boolean;
 }
@@ -68,7 +67,6 @@ function TextField({
   hint,
   mono = false,
   placeholder,
-  suffix,
   optional = false,
 }: TextFieldProps) {
   const field = useFieldContext<string | null | undefined>();
@@ -79,7 +77,6 @@ function TextField({
           {...control}
           mono={mono}
           placeholder={placeholder}
-          suffix={suffix}
           value={field.state.value ?? ""}
           onBlur={field.handleBlur}
           onChange={(event) =>

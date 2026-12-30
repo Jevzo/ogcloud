@@ -3,7 +3,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAlerts } from "../../alerts.ts";
-import { filtersIn } from "../../list-filters.ts";
+import { filtersIn, sectionIn } from "../../list-filters.ts";
 import { ListPage } from "../../list-page.tsx";
 import { ACTIVITY_SECTIONS, type ActivitySection } from "../../navigation.ts";
 import { useCan } from "../../permissions.ts";
@@ -16,9 +16,8 @@ import { ScalingTab } from "./scaling-tab.tsx";
 
 /** The Activity page's search: the tab it shows, left out for the default, and its lists' filters. */
 export function activitySearch(search: Record<string, unknown>) {
-  const section = ACTIVITY_SECTIONS.find((value) => value === search.section);
   return {
-    ...(section === undefined ? {} : { section }),
+    ...sectionIn(ACTIVITY_SECTIONS, search),
     ...filtersIn(AUDIT_FILTERS, search),
     ...filtersIn(GROUP_ONLY, search),
   };

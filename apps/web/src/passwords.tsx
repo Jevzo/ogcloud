@@ -138,7 +138,7 @@ export function CurrentPasswordField({
 }
 
 /** A password somebody chooses for themselves, typed twice. */
-export interface ChosenPassword {
+interface ChosenPassword {
   password: string;
   repeated: string;
 }

@@ -26,17 +26,15 @@ interface BadgeProps {
   /** States never rely on colour alone: a badge carries an icon, or a dot when no icon fits. */
   icon?: LucideIcon;
   children: ReactNode;
-  className?: string;
 }
 
-export function Badge({ tone, icon: Icon, children, className }: BadgeProps) {
+export function Badge({ tone, icon: Icon, children }: BadgeProps) {
   return (
     <span
       data-skeleton=""
       className={cn(
         "inline-flex h-5.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 font-label text-meta",
         toneSoft[tone],
-        className,
       )}
     >
       {Icon ? (

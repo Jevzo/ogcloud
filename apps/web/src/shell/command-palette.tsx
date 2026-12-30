@@ -1,6 +1,6 @@
 import type { SearchResult } from "@ogcloud/api-client";
 import { useSearchFind } from "@ogcloud/api-client/react";
-import { overlayLook, useReturnFocus } from "@ogcloud/ui";
+import { focusPage, overlayLook, useReturnFocus } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Layers, Search, Server, UserRound } from "lucide-react";
@@ -10,7 +10,6 @@ import { useTranslation } from "react-i18next";
 import { TYPING_PAUSE_MS, useDebounced } from "../debounce.ts";
 import { messageOf } from "../errors.ts";
 import { ALL_NAV, allowed, type NavItem, type NavPath } from "../navigation.ts";
-import { focusPage } from "./page-focus.ts";
 import { readRecent, remember, type Target, targetKey } from "./recent.ts";
 
 const SEARCH_FROM_CHARACTERS = 2;

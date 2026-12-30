@@ -19,7 +19,7 @@ import {
   Users,
 } from "lucide-react";
 
-export type NavLabel =
+type NavLabel =
   | "overview"
   | "servers"
   | "groups"

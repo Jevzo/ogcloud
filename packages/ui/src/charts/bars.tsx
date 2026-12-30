@@ -14,16 +14,10 @@ interface MeterProps {
   max: number;
   /** A capacity warns from 90 %; progress, which should reach 100 %, does not. */
   kind?: "capacity" | "progress";
-  className?: string;
 }
 
 /** How full something is, beside the number it shows; it turns to the warning colour from 90 %. */
-export function Meter({
-  value,
-  max,
-  kind = "capacity",
-  className,
-}: MeterProps) {
+export function Meter({ value, max, kind = "capacity" }: MeterProps) {
   const ratio = max <= 0 ? 0 : Math.min(1, value / max);
   return (
     <span
@@ -31,7 +25,6 @@ export function Meter({
       data-skeleton=""
       className={cn(
         "inline-block h-1.5 w-16 overflow-hidden rounded-full bg-surface-3",
-        className,
       )}
     >
       <span
@@ -74,7 +67,7 @@ export function StackedBar({
 }: {
   segments: readonly Segment[];
   format: (value: number) => string;
-  className?: string;
+  className: string;
 }) {
   return (
     <span

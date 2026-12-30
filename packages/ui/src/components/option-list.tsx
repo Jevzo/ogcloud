@@ -8,7 +8,7 @@ import { optionRow, Popover } from "./popover.tsx";
 import { ListNote, type SelectOption } from "./select.tsx";
 
 /** A choice of a combobox, whose rows may be taller. */
-export interface ComboboxOption<T extends string> extends SelectOption<T> {
+interface ComboboxOption<T extends string> extends SelectOption<T> {
   /** A sentence below the label on what is chosen with it. */
   detail?: string;
 }
@@ -20,7 +20,6 @@ interface OptionListProps<T extends string> {
   onType: (typed: string) => void;
   mono: boolean;
   allowOther: boolean;
-  empty: ReactNode;
 }
 
 /** Whether an option holds what was typed; cmdk's own matching also finds its letters scattered through a name. */
@@ -38,7 +37,6 @@ function OptionList<T extends string>({
   onType,
   mono,
   allowOther,
-  empty,
 }: OptionListProps<T>) {
   const { t } = useTranslation("ui");
   const [search, setSearch] = useState("");
@@ -60,7 +58,7 @@ function OptionList<T extends string>({
         <Command.Empty>
           <ListNote>
             {options.length === 0 && typed === ""
-              ? (empty ?? t("list.empty"))
+              ? t("list.empty")
               : t("list.noResults")}
           </ListNote>
         </Command.Empty>
@@ -132,8 +130,6 @@ interface ComboboxProps<T extends string> {
   mono?: boolean;
   /** Takes what was typed as well, where the options are only suggestions; leaving the list keeps it, Escape does not. */
   allowOther?: boolean;
-  /** Why there is nothing to choose, such as a list still loading. */
-  empty?: ReactNode;
   /** Its name where no label stands above it, as in a filter bar. */
   "aria-label"?: string;
   "aria-describedby"?: string | undefined;
@@ -148,7 +144,6 @@ export function Combobox<T extends string>({
   placeholder,
   mono = false,
   allowOther = false,
-  empty,
   ...trigger
 }: ComboboxProps<T>) {
   const [open, setOpen] = useState(false);
@@ -209,7 +204,6 @@ export function Combobox<T extends string>({
         }}
         mono={mono}
         allowOther={allowOther}
-        empty={empty}
       />
     </Popover>
   );

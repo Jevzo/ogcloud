@@ -11,7 +11,6 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useLoading } from "../components/loading.tsx";
-import { cn } from "../lib/cn.ts";
 import { useWidth } from "../lib/use-width.ts";
 import { RevealClip } from "./reveal.tsx";
 
@@ -304,7 +303,6 @@ interface TimeSeriesChartProps {
   height: number;
   formatValue: (value: number) => string;
   formatTime: (at: Date) => string;
-  className?: string;
 }
 
 /** Values over time: a filled area for one series, lines for up to five, with a crosshair; screen readers get a table. */
@@ -315,7 +313,6 @@ export function TimeSeriesChart({
   height,
   formatValue,
   formatTime,
-  className,
 }: TimeSeriesChartProps) {
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
@@ -353,7 +350,7 @@ export function TimeSeriesChart({
   const hoverTime = hover === null ? undefined : times[hover];
 
   return (
-    <figure className={cn("relative m-0", className)}>
+    <figure className="relative m-0">
       {series.length > 1 ? (
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-meta text-text-2">
           {series.map((s, index) => (

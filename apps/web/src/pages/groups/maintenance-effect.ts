@@ -5,7 +5,7 @@ import { useDefaultGroupId } from "./group-ids.ts";
  * What a group's maintenance does to its players, as the texts tell it: a proxy's lose their connection, the default
  * group's have nowhere to go, all others go to the default group. Unknown to a role that may not read the network.
  */
-export type MaintenanceEffect = "default" | "proxy" | "other" | "unknown";
+type MaintenanceEffect = "default" | "proxy" | "other" | "unknown";
 
 export function useMaintenanceEffect(): (
   group: Pick<GroupOverview, "id" | "type"> | undefined,

@@ -18,7 +18,6 @@ interface PopoverProps
   extends Omit<ComponentProps<typeof Primitive.Root>, "children"> {
   trigger: ReactElement;
   children: ReactNode;
-  align?: "start" | "center" | "end";
   className?: string;
   label?: string;
   /** Before it closes because of a press or a focus elsewhere, which Escape is not. */
@@ -28,7 +27,6 @@ interface PopoverProps
 export function Popover({
   trigger,
   children,
-  align = "start",
   className,
   label,
   onLeave,
@@ -39,7 +37,7 @@ export function Popover({
       <Primitive.Trigger asChild>{trigger}</Primitive.Trigger>
       <Primitive.Portal>
         <Primitive.Content
-          align={align}
+          align="start"
           sideOffset={6}
           collisionPadding={8}
           aria-label={label}

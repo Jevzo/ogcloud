@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { sectionIn } from "../../list-filters.ts";
 import { ListPage } from "../../list-page.tsx";
 import { useCan } from "../../permissions.ts";
 import { ChatRulesTab } from "./chat-rules-tab.tsx";
@@ -10,17 +11,10 @@ import { TemplatesTab } from "./templates-tab.tsx";
 import { TextsTab } from "./texts-tab.tsx";
 
 const FIRST_SECTION = "templates";
-const LINKED_SECTIONS = ["rules", "texts"] as const;
-type LinkedSection = (typeof LINKED_SECTIONS)[number];
-type Section = typeof FIRST_SECTION | LinkedSection;
 
 /** The page's search: which tab is open, where it is not the first. */
-export function moderationSearch(search: Record<string, unknown>): {
-  section?: LinkedSection;
-} {
-  const section = LINKED_SECTIONS.find((name) => name === search.section);
-  return section === undefined ? {} : { section };
-}
+export const moderationSearch = (search: Record<string, unknown>) =>
+  sectionIn(["rules", "texts"], search);
 
 /** What the tabs that list what moderators work by take from their page. */
 export interface SettingsTabProps {
@@ -62,7 +56,7 @@ export function ModerationPage() {
   return (
     <ListPage fills={tab !== "texts"}>
       <PageHeader title={t("nav.moderation")} actions={createButton} />
-      <Tabs<Section>
+      <Tabs
         label={t("nav.moderation")}
         value={tab}
         onValueChange={(next) =>

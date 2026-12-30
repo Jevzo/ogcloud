@@ -30,9 +30,7 @@ export function createLogin(): Login {
 }
 
 /** The dashboard's login with the API's authorization server, on this same origin (D-0098, D-0212). */
-export function createSession(
-  origin: string = window.location.origin,
-): AuthSession {
+function createSession(origin: string = window.location.origin): AuthSession {
   return new AuthSession(
     {
       origin,

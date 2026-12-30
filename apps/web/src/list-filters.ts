@@ -5,7 +5,7 @@ import { TYPING_PAUSE_MS, useDebounced } from "./debounce.ts";
 type Filters = Record<string, string>;
 
 /** What a list can be narrowed by: every filter at rest, and which values those with a fixed set take. */
-export interface ListFilters<T extends Filters> {
+interface ListFilters<T extends Filters> {
   rest: T;
   takes?: { [K in keyof T]?: (value: string) => boolean };
 }

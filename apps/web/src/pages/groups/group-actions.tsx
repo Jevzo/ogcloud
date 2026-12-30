@@ -44,7 +44,7 @@ export type GroupState = Pick<
   "id" | "type" | "maintenance" | "crashLoopPaused"
 >;
 
-export type GroupAction =
+type GroupAction =
   | "startMaintenance"
   | "endMaintenance"
   | "requestServer"

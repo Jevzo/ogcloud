@@ -296,8 +296,6 @@ interface RecordEditorProps<T> extends EditorFormProps {
   actions?: readonly MenuGroup[];
   /** Its deletion, last in the menu; none for a record that has to stay. */
   remove?: Deletion<T> | undefined;
-  /** What stands between its header and its form, such as a note. */
-  notes?: ReactNode;
 }
 
 /** The page of a record that is edited in place: its header and its form with the side panel. */
@@ -307,7 +305,6 @@ export function RecordEditor<T>({
   record,
   actions = [],
   remove,
-  notes,
   ...form
 }: RecordEditorProps<T>) {
   return (
@@ -335,7 +332,6 @@ export function RecordEditor<T>({
           </>
         }
       />
-      {notes}
       <EditorForm {...form} />
       {remove?.dialog}
     </EditorPage>

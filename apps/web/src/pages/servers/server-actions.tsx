@@ -38,8 +38,7 @@ export interface ServerRef {
   state: ServerViewState;
 }
 
-export type ServerAction =
-  "stop" | "kill" | "push" | "move" | "kick" | "command";
+type ServerAction = "stop" | "kill" | "push" | "move" | "kick" | "command";
 
 export const SERVER_ACTION_ICONS: Record<ServerAction, LucideIcon> = {
   command: SquareTerminal,

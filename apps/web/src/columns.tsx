@@ -19,7 +19,7 @@ export function agoColumn<T extends object>(
   });
 }
 
-/** A sortable column of ids and machine names, in the mono face; [truncated] for long ones, such as a UUID. */
+/** A sortable column of ids and machine names, in the mono face. */
 export function monoColumn<T extends object>(
   columns: Columns<T>,
   id: string,

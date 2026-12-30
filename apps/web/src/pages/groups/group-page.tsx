@@ -44,6 +44,7 @@ import { keepingMaintenance } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
 import { useHourlyChange } from "../../history.ts";
 import { JobNotes } from "../../jobs.tsx";
+import { sectionIn } from "../../list-filters.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
 import {
@@ -65,11 +66,8 @@ import { TemplatesPanel } from "./templates-panel.tsx";
 const SettingsForm = z.object({ settings: GroupUpdateBody.shape.settings });
 
 /** The group page's search: a link can open it on its templates, as creating a group from a modpack does. */
-export function groupSearch(search: Record<string, unknown>): {
-  section?: "templates";
-} {
-  return search.section === "templates" ? { section: "templates" } : {};
-}
+export const groupSearch = (search: Record<string, unknown>) =>
+  sectionIn(["templates"], search);
 
 /** One group's page: its settings edited in place with a save bar, its live load beside them (D-0210). */
 export function GroupPage() {

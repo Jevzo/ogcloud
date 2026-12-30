@@ -1,12 +1,8 @@
 import { documentTitle, useLeavePageToasts } from "@ogcloud/ui";
 import { type RefObject, useLayoutEffect, useRef } from "react";
 
+/** Where the link past the navigation leads. */
 const PAGE_ID = "page";
-
-/** Puts the keyboard and screen readers at the start of the page, past the navigation. */
-export function focusPage(): void {
-  document.getElementById(PAGE_ID)?.focus({ preventScroll: true });
-}
 
 /**
  * The `<main>` of the page at [pathname]: when that changes it takes the focus, which would otherwise be lost with the
