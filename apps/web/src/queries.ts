@@ -1,4 +1,7 @@
-import { getOverviewHistoryQueryKey } from "@ogcloud/api-client/react";
+import {
+  getLogAuditQueryKey,
+  getOverviewHistoryQueryKey,
+} from "@ogcloud/api-client/react";
 import type { Query, QueryClient } from "@tanstack/react-query";
 
 // The controller samples it once a minute, and its readers follow on a timer: no change makes it stale sooner.
@@ -15,6 +18,11 @@ export function invalidatePaths(
   paths: readonly string[],
 ): Promise<void> {
   return client.invalidateQueries({ predicate: isUnder(paths) });
+}
+
+/** Every change goes into the audit log, so what shows that is read again after one. */
+export function refreshAudit(client: QueryClient): void {
+  void invalidatePaths(client, [getLogAuditQueryKey()[0]]);
 }
 
 /**

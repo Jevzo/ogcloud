@@ -7,6 +7,7 @@ import {
   Note,
   PageHeader,
   SaveBar,
+  type ToastOptions,
   useToast,
   Value,
 } from "@ogcloud/ui";
@@ -32,7 +33,7 @@ import {
 import { HttpStatus, statusOf } from "./http.ts";
 import { LeaveGuard } from "./leave-guard.tsx";
 import { PageColumns } from "./page-columns.tsx";
-import { invalidatePaths } from "./queries.ts";
+import { invalidatePaths, refreshAudit } from "./queries.ts";
 
 interface EditGuardProps {
   changes: number;
@@ -63,8 +64,14 @@ export function UnsavedGuard({ changes }: Pick<EditGuardProps, "changes">) {
   );
 }
 
+/** What to say after a save where "Saved" is not all, such as what has to follow. */
+type SaidOnSave<V> = (
+  saved: V,
+  base: V,
+) => Pick<ToastOptions, "message" | "tone" | "action"> | undefined;
+
 interface SaveOutcome<V> {
-  onSaved: (saved: { data: V }) => void;
+  onSaved: (saved: { data: V }, base?: V) => void;
   onFailed: (
     error: unknown,
     base: V,
@@ -108,6 +115,7 @@ function useSaveOutcome<D, V extends Versioned>(
   queryKey: QueryKey,
   find: (data: D) => V | undefined,
   keep: (client: QueryClient, saved: { data: V }) => void,
+  said?: SaidOnSave<V>,
 ): SaveOutcome<V> {
   const { t } = useTranslation("web");
   const toast = useToast();
@@ -120,9 +128,14 @@ function useSaveOutcome<D, V extends Versioned>(
     return read === undefined ? undefined : find(read.data);
   });
   return {
-    onSaved: (saved) => {
+    onSaved: (saved, base) => {
       keep(client, saved);
-      toast({ about, message: t("editing.saved") });
+      refreshAudit(client);
+      toast({
+        about,
+        message: t("editing.saved"),
+        ...(base && said?.(saved.data, base)),
+      });
     },
     onFailed,
   };
@@ -132,6 +145,7 @@ function useSaveOutcome<D, V extends Versioned>(
 export function useDetailSave<V extends Versioned>(
   queryKey: QueryKey,
   listPath: string,
+  said?: SaidOnSave<V>,
 ): SaveOutcome<V> {
   return useSaveOutcome<V, V>(
     queryKey,
@@ -143,6 +157,7 @@ export function useDetailSave<V extends Versioned>(
         void invalidatePaths(client, [listPath]);
       });
     },
+    said,
   );
 }
 
@@ -156,14 +171,15 @@ interface RecordFormOptions<V extends VersionedSettings<S>, S extends object>
   queryKey: QueryKey;
   /** What else shows it, which is read again after a save. */
   listPath: string;
+  said?: SaidOnSave<V>;
 }
 
 /** The in-place editor of a record's page: {@link useSettingsForm} with the outcomes of {@link useDetailSave}. */
 export function useRecordForm<
   V extends VersionedSettings<S>,
   S extends object,
->({ save, queryKey, listPath, ...options }: RecordFormOptions<V, S>) {
-  const outcome = useDetailSave<V>(queryKey, listPath);
+>({ save, queryKey, listPath, said, ...options }: RecordFormOptions<V, S>) {
+  const outcome = useDetailSave<V>(queryKey, listPath, said);
   return useSettingsForm<V, S, { data: V }>({
     ...options,
     ...outcome,
