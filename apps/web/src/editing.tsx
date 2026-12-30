@@ -9,6 +9,7 @@ import {
   PageHeader,
   SaveBar,
   type ToastOptions,
+  useClearToast,
   useToast,
   Value,
 } from "@ogcloud/ui";
@@ -72,6 +73,7 @@ type SaidOnSave<V> = (
 ) => Omit<ToastOptions, "about"> | undefined;
 
 interface SaveOutcome<V> {
+  onSending: () => void;
   onSaved: (saved: { data: V }, base?: V) => void;
   onFailed: (
     error: unknown,
@@ -121,8 +123,9 @@ function useSaveOutcome<D, V extends Versioned>(
 ): SaveOutcome<V> {
   const { t } = useTranslation("web");
   const toast = useToast();
+  const clear = useClearToast();
   const client = useQueryClient();
-  // One message about saving at a time: what went wrong goes once it worked.
+  // One message about saving at a time: what went wrong goes once it is tried again (D-0379).
   const about = useId();
   const onFailed = useSaveFailure<V>(about, async () => {
     await client.invalidateQueries({ queryKey });
@@ -130,6 +133,7 @@ function useSaveOutcome<D, V extends Versioned>(
     return read === undefined ? undefined : find(read.data);
   });
   return {
+    onSending: () => clear(about),
     onSaved: (saved, base) => {
       keep(client, saved);
       refreshAudit(client);
