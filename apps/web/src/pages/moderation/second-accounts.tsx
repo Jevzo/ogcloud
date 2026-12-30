@@ -1,13 +1,13 @@
 import { useSecondAccountList } from "@ogcloud/api-client/react";
 import { Button, Card } from "@ogcloud/ui";
-import { useNavigate } from "@tanstack/react-router";
 import { User } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { loadFailure } from "../../errors.ts";
 import { EventItem } from "../../event-item.tsx";
+import { PlayerLink } from "../../links.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
-import { useCan, useCanOpen } from "../../permissions.ts";
+import { useCan } from "../../permissions.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
 import {
   KIND_LOOK,
@@ -27,10 +27,8 @@ export function SecondAccounts({
   enabled: boolean;
 }) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
   const lengthText = useLengthText();
   const canRead = useCan("moderation:read");
-  const canOpen = useCanOpen("/players");
   const [showsAll, setShowsAll] = useState(false);
   const list = useSecondAccountList(uuid, {
     query: { enabled: enabled && canRead, refetchInterval: LIVE_REFRESH_MS },
@@ -58,7 +56,9 @@ export function SecondAccounts({
                 <EventItem
                   key={playerUuid}
                   {...(ban == null ? { icon: User } : KIND_LOOK.BAN)}
-                  title={playerName}
+                  title={
+                    <PlayerLink uuid={playerUuid}>{playerName}</PlayerLink>
+                  }
                   detail={
                     ban == null
                       ? t("secondAccounts.free")
@@ -68,13 +68,6 @@ export function SecondAccounts({
                         })
                   }
                   at={joinedAt}
-                  {...(canOpen && {
-                    onOpen: () =>
-                      void navigate({
-                        to: "/players/$playerId",
-                        params: { playerId: playerUuid },
-                      }),
-                  })}
                 />
               );
             },
