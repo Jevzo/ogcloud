@@ -134,7 +134,7 @@ func TestWhatNobodyMayReadIsLeftOut(t *testing.T) {
 func TestARefusedPageDoesNotStartTheListingOver(t *testing.T) {
 	agent, gateway, _ := startAgent(t, true, false)
 	for i := range 7 {
-		gateway.store.objects[partsPath+templateparts.SumOf([]byte{byte(i)}).String()] = nil
+		gateway.store.put(partsPath+templateparts.SumOf([]byte{byte(i)}).String(), nil)
 	}
 	gateway.pagesRefused = 3
 
@@ -152,12 +152,12 @@ func TestAPartStoredMeanwhileIsNoFailure(t *testing.T) {
 	content := []byte("already there")
 	gateway.store.onUpload = func() { t.Error("replaced what was stored") }
 	saving := &save{Agent: agent}
-	gateway.store.objects[partsPath+"x"] = content
+	gateway.store.put(partsPath+"x", content)
 
 	if err := saving.put(context.Background(), gateway.store.address+partsPath+"x", []byte("another")); err != nil {
 		t.Errorf("put: %v", err)
 	}
-	if !bytes.Equal(gateway.store.objects[partsPath+"x"], content) {
+	if !bytes.Equal(gateway.store.object(partsPath+"x"), content) {
 		t.Error("the stored part changed")
 	}
 }
@@ -238,7 +238,7 @@ func TestASaveTakesARunningServerAsItIs(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			gateway.store.objects[listsPath+"meddled"] = list
+			gateway.store.put(listsPath+"meddled", list)
 			got := gateway.store.contents(t, "meddled")
 			if content, there := got[tt.path]; there == tt.gone || content != tt.want {
 				t.Errorf("%s: there %t with %d bytes, want %d", tt.path, there, len(content), len(tt.want))
