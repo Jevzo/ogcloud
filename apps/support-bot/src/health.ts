@@ -11,7 +11,6 @@ export class Connection {
 
   constructor(now: () => number) {
     this.now = now;
-    this.lostAt = now();
   }
 
   stands() {

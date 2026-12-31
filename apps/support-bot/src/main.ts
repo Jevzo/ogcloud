@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { Server } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
 import { Client, Events, GatewayIntentBits, Options } from "discord.js";
 import { Pool } from "pg";
@@ -38,7 +39,7 @@ const client = new Client({
   makeCache: Options.cacheWithLimits({ MessageManager: 0 }),
 });
 const connection = new Connection(Date.now);
-const health = serveHealth(config.healthPort, connection);
+let health: Server | undefined;
 
 const desk = new Desk(client, config.guildId, store);
 const docs = new Docs(config.docsTexts);
@@ -73,6 +74,8 @@ client.once(Events.ClientReady, async (ready) => {
       commands.map((command) => command.toJSON()),
       config.guildId,
     );
+    // Not earlier: a pod counts as started from then on, which a wrong token must not look like.
+    health = serveHealth(config.healthPort, connection);
     log.info("ready", { as: ready.user.tag });
   } catch (error) {
     // Without its commands nobody can use the bot, as when it was never let into the server.
@@ -87,7 +90,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
     stopping.abort();
     // Discord may be out of reach, and then never answers the goodbye.
     setTimeout(() => process.exit(), longestGoodbye).unref();
-    health.close();
+    health?.close();
     await bot.idle();
     await client.destroy();
     await pool.end();

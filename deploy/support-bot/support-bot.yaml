@@ -70,10 +70,14 @@ spec:
             - { name: PGUSER, value: *user }
           ports:
             - { name: health, containerPort: 8080 }
+          # The bot answers from when Discord let it in.
+          startupProbe:
+            httpGet: { path: /, port: health }
+            periodSeconds: 2
+            failureThreshold: 60
           # It fails once the bot has been away from Discord for five minutes.
           livenessProbe:
             httpGet: { path: /, port: health }
-            initialDelaySeconds: 15
             periodSeconds: 30
           readinessProbe:
             httpGet: { path: /, port: health }
