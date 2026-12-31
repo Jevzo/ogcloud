@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1](https://github.com/Jevzo/ogcloud/compare/v2.1.0...v2.1.1) (2026-12-31)
+
+
+### Performance Improvements
+
+* less CPU while nobody plays, and a bot for our Discord ([#190](https://github.com/Jevzo/ogcloud/issues/190)) ([2947d68](https://github.com/Jevzo/ogcloud/commit/2947d682826c33e8a3270a721b72b128b2aa2c88))
+
 ## [2.1.0](https://github.com/Jevzo/ogcloud/compare/v2.0.0...v2.1.0) (2026-12-30)
 
 
