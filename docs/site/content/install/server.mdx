@@ -146,9 +146,12 @@ disk gets full.
 ## Removing it
 
 This uninstalls k3s and deletes everything in it: every world, the players, the settings and the passwords. There is no way back but a
-[backup](/run/backups/) that lies somewhere else.
+[backup](/run/backups/) that lies somewhere else. If you may want the network back one day, first copy off the server what a restore needs
+beside it: a fresh [root key](/run/backups/#keep-the-root-key) and both files in `/etc/ogcloud`.
 
 ```sh
 /usr/local/bin/k3s-uninstall.sh
-rm -rf /opt/ogcloud /etc/ogcloud
+rm -rf /opt/ogcloud /etc/ogcloud /root/ogcloud-root-key.yaml /var/log/pods /var/log/containers
 ```
+
+What you set up on the server itself stays: the firewall's rules, mise, and the two lines in `~/.bashrc`.

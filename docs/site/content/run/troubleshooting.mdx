@@ -39,6 +39,7 @@ and log are gone at once. The [monitoring](/run/monitoring/) keeps every log for
 | `The connection to the server localhost:8080 was refused` | `kubectl` does not know your cluster yet: `export KUBECONFIG=/etc/rancher/k3s/k3s.yaml` |
 | `this checkout is not release`, or `knows no release` | `/opt/ogcloud` holds another release than `OGCLOUD_VERSION` names. The message ends with the command that changes it |
 | `HelmChart … failed`, or `was not installed within 2700s` | The log of that chart's job stands below it. Often a download broke off: run the installer again, it goes on from there |
+| `timed out waiting` or `exceeded its progress deadline`, with anything but `certificates/…` | The program it names did not start. Look at its [pods](#pods) |
 | `Pods not Ready within 2700s` | The pods it names did not start. Their state is explained [below](#pods) |
 | `timed out waiting for the condition on certificates/ogcloud-public` | Everything runs, only the certificate is missing. Look at the Cloudflare token and the DNS record: [Domain and certificate](/install/domain/) |
 
@@ -52,7 +53,7 @@ and log are gone at once. The [monitoring](/run/monitoring/) keeps every log for
 | `ErrImagePull`, `ImagePullBackOff` | The image did not come. "not found": the group names an image that does not exist. "connection reset by peer" or a timeout: the way to `ghcr.io` breaks off, and Kubernetes tries again by itself |
 | `CrashLoopBackOff` | It starts and ends again and again. What it said last: `kubectl -n ogcloud logs <pod> --previous` |
 | `OOMKilled` | It had too little memory. For a game server, raise the memory limit of its group |
-| `CreateContainerConfigError` | A password it needs is not there yet, which is normal in the first minutes of an install. If it stays: `kubectl -n ogcloud logs job/ogcloud-bootstrap-infisical` |
+| `CreateContainerConfigError`, or `ContainerCreating` with "secret … not found" | A password it needs is not there yet, which is normal in the first minutes of an install. If it stays: `kubectl -n ogcloud logs job/ogcloud-bootstrap-infisical` |
 
 ## Servers
 
@@ -77,10 +78,11 @@ and log are gone at once. The [monitoring](/run/monitoring/) keeps every log for
 | "OgCloud could not check your login" | The controller, the gateway or the database does not answer. Look at the pods |
 | "This proxy is full" | Raise the most servers of the proxy group, or its players per server |
 | "No proxy is available right now" | No proxy runs, or all are full. Look at your proxy group |
-| "This server is full", "There is no room for you right now" | Every server of that group is full. Raise the group's most servers, or its players per server |
-| "The server you were on went down" | It crashed or was stopped, and no lobby had room for them. Look at the default group too |
+| "This server is full", "There is no room for you right now" | No server of that group runs, or all are full. Look at the group, and raise its most servers or its players per server |
+| "The server you were on went down" | It crashed or was stopped. Players go on to a lobby; those who lose the connection found none with room, so look at the default group too |
 | "Unsupported Minecraft version" | The message names the versions that can join. A newer Minecraft needs a newer release of OgCloud |
-| "You are not logged into your Minecraft account" | Minecraft's login servers do not know this login. Restarting the game and its launcher helps. If everybody reads it, the server does not reach Mojang over HTTPS |
+| "You are not logged into your Minecraft account" | Minecraft's login servers do not know this login. Restarting the game and its launcher helps |
+| "Authentication servers are down" | The proxy does not reach Mojang over HTTPS, or Mojang has an outage |
 | "You logged in from another location" | The same account joined a second time, which ends the first game |
 | Nothing: the connection times out | Port 25565 is closed on the way, or the DNS record is wrong, or Cloudflare's proxy is on for it |
 | Many players behind one address are refused | One address may hold 8 connections and open 10 a second. Raise `loadbalancer.limits` |
@@ -94,10 +96,10 @@ What OgCloud answers in game after "Failed:", and what a plugin finds in an `OgC
 | The answer | Why, and what to do |
 | --- | --- |
 | "not connected to OgCloud yet" | Normal in a server's first seconds. If it stays, the gateway does not answer: look at its pods and its log |
-| "OgCloud is unavailable, try again" | The gateway answers, but something behind it does not. Look at the pods |
+| "OgCloud is unavailable, try again" | The gateway, or something behind it, does not answer. Look at the pods, the gateway's first |
 | "you lack the permission" | The player's rank does not have it. [All permissions](/dashboard/commands/#permissions) |
-| "the group already runs its most servers" | Raise the group's most servers |
-| "that was too often, try again later" | A server may ask for 10 new servers a minute |
+| "the group already runs its most servers" | Raise the group's most servers. A static group has one server and never gets a second |
+| "that was too often, try again later" | A plugin's server may ask for 10 new servers a minute, and a player may send five reports in a row, then one every 10 seconds |
 | "only this server's own" | A plugin on a game server reaches only its own server and players. [Do it on a proxy](/plugins/set-up/#good-to-know) |
 
 ## The dashboard
