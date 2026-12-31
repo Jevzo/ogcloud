@@ -11,6 +11,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.apache.kafka.common.KafkaException
 import org.junit.jupiter.api.Test
 import org.springframework.kafka.listener.MessageListenerContainer
@@ -60,10 +61,7 @@ class MessagingUnitTest {
             components
                 .listenerContainerFactory("ogcloud-api-test", components.template())
                 .protobufContainer(KafkaTopics.JOB_PROGRESS, JobProgress.parser()) {}
-        val listeners =
-            object : ListenerContainers() {
-                override val containers = listOf(container)
-            }
+        val listeners = listeners(listOf(container))
 
         // A second start of a container that counts as running would do nothing, without a word.
         repeat(2) { shouldThrow<KafkaException> { listeners.start() } }
@@ -78,13 +76,9 @@ class MessagingUnitTest {
             List(3) {
                 mockk<MessageListenerContainer> { every { stop(any<Runnable>()) } answers { ended.add(firstArg()) } }
             }
-        val listeners =
-            object : ListenerContainers() {
-                override val containers = stopping
-            }
         var through = false
 
-        listeners.stop { through = true }
+        listeners(stopping).stop { through = true }
 
         ended shouldHaveSize 3
         ended.dropLast(1).forEach { it.run() }
@@ -92,4 +86,26 @@ class MessagingUnitTest {
         ended.last().run()
         through shouldBe true
     }
+
+    @Test
+    fun `a container that fails to stop keeps neither the others nor the service`() {
+        val failing = mockk<MessageListenerContainer> { every { stop(any<Runnable>()) } throws KafkaException("gone") }
+        val next =
+            mockk<MessageListenerContainer> {
+                every { stop(any<Runnable>()) } answers
+                    { firstArg<Runnable>().run() }
+            }
+        var through = 0
+
+        listeners(listOf(failing, next)).stop { through++ }
+        listeners(emptyList()).stop { through++ }
+
+        through shouldBe 2
+        verify { next.stop(any<Runnable>()) }
+    }
+
+    private fun listeners(all: List<MessageListenerContainer>) =
+        object : ListenerContainers() {
+            override val containers = all
+        }
 }
