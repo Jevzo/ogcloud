@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './../routes/__root'
 import { Route as SplatRouteImport } from './../routes/$'
 import { Route as SearchDotjsonRouteImport } from './../routes/search[.]json'
+import { Route as TextsDotjsonRouteImport } from './../routes/texts[.]json'
 
 const SplatRoute = SplatRouteImport.update({
   id: '/$',
@@ -22,31 +23,40 @@ const SearchDotjsonRoute = SearchDotjsonRouteImport.update({
   path: '/search.json',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TextsDotjsonRoute = TextsDotjsonRouteImport.update({
+  id: '/texts.json',
+  path: '/texts.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/search.json': typeof SearchDotjsonRoute
+  '/texts.json': typeof TextsDotjsonRoute
 }
 export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/search.json': typeof SearchDotjsonRoute
+  '/texts.json': typeof TextsDotjsonRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/$': typeof SplatRoute
   '/search.json': typeof SearchDotjsonRoute
+  '/texts.json': typeof TextsDotjsonRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/$' | '/search.json'
+  fullPaths: '/$' | '/search.json' | '/texts.json'
   fileRoutesByTo: FileRoutesByTo
-  to: '/$' | '/search.json'
-  id: '__root__' | '/$' | '/search.json'
+  to: '/$' | '/search.json' | '/texts.json'
+  id: '__root__' | '/$' | '/search.json' | '/texts.json'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   SearchDotjsonRoute: typeof SearchDotjsonRoute
+  TextsDotjsonRoute: typeof TextsDotjsonRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SearchDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/texts.json': {
+      id: '/texts.json'
+      path: '/texts.json'
+      fullPath: '/texts.json'
+      preLoaderRoute: typeof TextsDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   SearchDotjsonRoute: SearchDotjsonRoute,
+  TextsDotjsonRoute: TextsDotjsonRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

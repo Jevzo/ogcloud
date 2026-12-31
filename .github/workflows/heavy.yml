@@ -1,14 +1,16 @@
 name: Heavy tests
 
 # Every image on both architectures, the k3d clusters and the desktop app: about two hours of runners. They run on every
-# push that touches more than documentation or the landing page, never on pull requests (D-0247, D-0339); by hand through the CI workflow, on
-# any branch.
+# push that touches more than documentation, the landing page or the support server's bot, never on pull requests (D-0247,
+# D-0339); by hand through the CI workflow, on any branch.
 on:
   push:
     branches: [main]
     paths-ignore:
       - docs/**
       - apps/landing/**
+      - apps/support-bot/**
+      - deploy/support-bot/**
       - "*.md"
   workflow_call:
     inputs:

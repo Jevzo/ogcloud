@@ -70,7 +70,8 @@ class KafkaIntegrationTest {
 
     @AfterEach
     fun stopListeners() {
-        containers.forEach { it.stop() }
+        // Without waiting: an idle one ends only with its last fetch, and every test has groups of its own.
+        containers.forEach { it.stop {} }
         containers.clear()
         lostRecords.clear()
     }

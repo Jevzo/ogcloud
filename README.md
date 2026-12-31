@@ -26,7 +26,8 @@
 > [Moving from 1.x](https://docs.ogcloud.dev/install/moving-from-1x/) says what you can bring along, and
 > [what is done and what is coming](#progress) is listed below.
 
-Questions, ideas or trouble with an install? Come to the [Discord](https://discord.gg/pE9gCBm822).
+Questions, ideas or trouble with an install? Come to the [Discord](https://discord.gg/pE9gCBm822): `/ask` finds the right page of
+the docs, and `/ticket` reaches somebody who helps.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-overview-dark.png">
@@ -165,7 +166,6 @@ can do, with a page for [every class and method](https://docs.ogcloud.dev/sdk/).
 - [ ] Bedrock with a real device and Xbox sign-in
 - [ ] The first live install on Hetzner: built and checked offline, paused to save costs
 - [ ] Minecraft 26.4, once Paper, Folia and NeoForge have stable builds for it
-- [ ] Discord bot
 - [ ] Mobile app with push alerts
 
 Coming from 1.x: version 2 has a new API, plugin API and data model, and takes over no data from 1.x.
@@ -180,13 +180,15 @@ mise run check           # all quality gates
 mise run gen             # regenerate code from contracts/
 ```
 
+Before you send in code, read [CONTRIBUTING.md](CONTRIBUTING.md).
+
 | Path | Contents |
 | --- | --- |
 | `contracts/` | Protobuf events and gRPC services, Kafka topics, runtime profiles, generated OpenAPI |
 | `control-plane/` | Kotlin: API and controller plus shared domain and adapter modules |
 | `data-plane/` | Go: gateway, load balancer, template loader, bootstrap, backup |
 | `integrations/` | JVM plugins and mods (Velocity, Paper and Folia, PandaSpigot, Fabric, NeoForge) and the SDK |
-| `apps/`, `packages/` | The web dashboard and shared TypeScript packages |
+| `apps/`, `packages/` | The web dashboard, the desktop app, the website, the support server's bot, and what they share |
 | `images/` | Server and platform container images, their bake files and smoke tests |
 | `deploy/` | Helm chart, Terraform modules, k3s scripts and local development config |
 | `testing/` | The end-to-end suite and the pinned test images |

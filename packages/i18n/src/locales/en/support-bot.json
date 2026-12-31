@@ -1,0 +1,147 @@
+{
+  "agreement": {
+    "accept": "Accept",
+    "acceptAgain": "Accept again",
+    "accepted": "Thank you, {{name}}. You are a contributor now, under number **{{id}}**. Write \"Contributor agreement #{{id}}\" into your first pull request, from the account **{{github}}**: that shows us it is yours.",
+    "before": "You accepted it on {{date}} as **{{github}}** on GitHub, under number **{{id}}**. Accept it again if you use another account now.",
+    "form": {
+      "confirm": "I read the agreement and accept it",
+      "github": "Your name on GitHub",
+      "githubHint": "The account you open pull requests with",
+      "name": "Your first and last name",
+      "nameHint": "Only OgCloud's team sees it",
+      "title": "Contributor agreement"
+    },
+    "found": "**{{github}}** on GitHub. Anybody can name an account, so the pull request has to name the number too:",
+    "githubBusy": "GitHub answers no more questions for now. Try again in an hour. Nothing was saved.",
+    "incomplete": "I could not give you the role yet. Run `/contribute` again later, or tell an admin.",
+    "nobody": "Nobody accepted the agreement as **{{github}}** on GitHub.",
+    "notConfirmed": "Tick the box if you accept the agreement. Nothing was saved.",
+    "post": {
+      "date": "Accepted",
+      "discord": "Discord",
+      "github": "GitHub",
+      "name": "Name",
+      "text": "Text",
+      "textValue": "Version {{version}}, {{hash}}",
+      "title": "Contributor agreement #{{id}}"
+    },
+    "refused": {
+      "no-name": "Write your first and last name. Nothing was saved.",
+      "no-such-account": "GitHub knows no person called **{{github}}**. Look at the name and try again.",
+      "other-text": "The agreement has changed since you opened it. Type `/contribute` and read the new one. Nothing was saved.",
+      "too-fast": "That was a lot of tries. Try again in an hour."
+    },
+    "someone": "- **#{{id}}**: {{name}}, {{discord}}, version {{version}}, {{date}}",
+    "source": "The text on GitHub"
+  },
+  "ask": {
+    "allDocs": "All docs",
+    "empty": "There is no text in it that I could look up.",
+    "form": {
+      "question": "Your question, or what the log says",
+      "questionHint": "A whole log is fine. Only you see the answer",
+      "title": "Search the docs"
+    },
+    "logLeftOut": "I left out a file that is too large, or no text.",
+    "logNotRead": "That file is too large, or no text. Paste the part with the error instead.",
+    "nothing": "The docs say nothing about that. Open a ticket, and somebody looks at it.",
+    "title": "From the docs",
+    "unread": "The docs do not answer right now. Try again in a few minutes, or open a ticket."
+  },
+  "commands": {
+    "ask": "Find the page that answers your question or explains an error",
+    "askLog": "A log file with the error in it",
+    "askQuestion": "What you want to know. Leave it out to paste several lines",
+    "close": "Close this ticket",
+    "contribute": "Agree on the terms for contributing code to OgCloud",
+    "contributor": "See whether somebody accepted the contributor agreement",
+    "contributorGithub": "Their name on GitHub",
+    "setup": "Choose the roles and channels this bot uses",
+    "setupAgreements": "Where accepted agreements are posted. Only for the team",
+    "setupContributor": "The role contributors get",
+    "setupSupport": "The role of the people who help",
+    "setupTeam": "Where new tickets are announced to the people who help. Only for them",
+    "setupTickets": "Where people open tickets. Each becomes a private thread there",
+    "support": "Go on or off duty",
+    "supportOff": "New tickets no longer mention you",
+    "supportOn": "Every new ticket mentions you",
+    "supportStatus": "See who is on duty and which tickets wait",
+    "ticket": "Ask for help. Only you and the people who help see it"
+  },
+  "common": {
+    "failed": "Something went wrong here. Try again in a moment.",
+    "helpersOnly": "Only {{role}} can do that.",
+    "notSetUp": "An admin has to run `/setup` first.",
+    "teamOnly": "Only OgCloud's team can do that."
+  },
+  "duty": {
+    "more": "and {{more}} more",
+    "nobody": "Nobody is on duty.",
+    "nothingWaits": "No ticket waits.",
+    "off": "You are off duty. New tickets no longer mention you.",
+    "on": "You are on duty. Every new ticket mentions you.",
+    "waiting": "These tickets wait for somebody:",
+    "who": "On duty: {{helpers}}"
+  },
+  "setup": {
+    "done": "All set. People open tickets in {{channel}} now.",
+    "everyone": "Choose a role that not everybody has.",
+    "manageRoles": "Give me the right **Manage Roles**.",
+    "problems": "Not yet. Change this, then run `/setup` again:",
+    "public": "Everybody can see {{channel}}. Make it private first.",
+    "right": "Give me the right **{{right}}** in {{channel}}.",
+    "rights": {
+      "CreatePrivateThreads": "Create Private Threads",
+      "EmbedLinks": "Embed Links",
+      "ManageThreads": "Manage Threads",
+      "ReadMessageHistory": "Read Message History",
+      "SendMessages": "Send Messages",
+      "SendMessagesInThreads": "Send Messages in Threads",
+      "ViewChannel": "View Channel"
+    },
+    "roleAbove": "Move my own role above {{role}} in the server's list of roles, or I cannot give it to anybody.",
+    "seenBy": "{{channel}} is seen by {{roles}}. If one of them is a role everybody has, change that.",
+    "seenByAdmins": "Only admins see {{channel}}.",
+    "unseen": "Let {{role}} see {{channel}}, or new tickets reach nobody."
+  },
+  "tickets": {
+    "button": "Open a ticket",
+    "close": "Close ticket",
+    "closed": "This ticket is closed.",
+    "closedBy": "{{user}} closed this ticket. Open another one whenever you need help.",
+    "elsewhere": "This works only inside a ticket.",
+    "form": {
+      "release": "Which release of OgCloud do you run?",
+      "releaseHint": "Leave it empty if you do not run it yet",
+      "subject": "What is it about?",
+      "text": "What happened, and what did you expect?",
+      "textHint": "With what the log says, but without passwords",
+      "title": "Open a ticket"
+    },
+    "join": "Join",
+    "joined": "You are in: {{thread}}",
+    "letIn": "{{author}}, {{helper}} helps you here.",
+    "nobodyOnDuty": "Nobody is on duty right now, so an answer may take a while.",
+    "notYours": "Only whoever opened a ticket and the people who help can close it.",
+    "opened": "Your ticket: {{thread}}",
+    "panel": {
+      "text": "Open a ticket and tell us what is wrong. Only you and the people who help see it.\n\nMany answers are in the docs already, and `/ask` finds them.",
+      "title": "Do you need help?"
+    },
+    "post": {
+      "closed": "Closed",
+      "from": "From",
+      "helps": "{{helper}} helps",
+      "release": "Release",
+      "state": "State",
+      "waits": "Waits for somebody"
+    },
+    "take": "Take ticket",
+    "taken": "The ticket is yours: {{thread}}",
+    "teamNotTold": "I could not tell the team about this ticket. Please mention somebody of the team here.",
+    "tooFast": "That was a lot of tickets in a short time. Go on in one you have, or try again in an hour.",
+    "tooMany": "You have {{open}} open tickets. Close one of them first:",
+    "welcome": "{{author}}, somebody who helps comes here soon. Add logs and pictures whenever you like."
+  }
+}

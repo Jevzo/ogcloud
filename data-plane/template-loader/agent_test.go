@@ -46,7 +46,7 @@ func TestAPushDeliverySavesTheServerWithoutBundleOrChurn(t *testing.T) {
 	}
 	gateway.mu.Lock()
 	defer gateway.mu.Unlock()
-	list := gateway.store.objects[listsPath+"s-1"]
+	list := gateway.store.object(listsPath + "s-1")
 	registered := gateway.registrations[0]
 	if gateway.hello.GetNodeType().String() != "NODE_TYPE_TEMPLATE_AGENT" || registered.GetSha256() != templateparts.SumOf(list).String() ||
 		int(registered.GetSizeBytes()) != len(list) {

@@ -204,7 +204,7 @@ func TestALoadThatBrokeOffGoesOnWhereItStopped(t *testing.T) {
 	gateway.activate(gateway.lastSave(t))
 	parts := gateway.store.version(t, gateway.lastSave(t)).Parts
 	last := partsPath + parts[len(parts)-1].Sum.String()
-	content := gateway.store.objects[last]
+	content := gateway.store.object(last)
 	gateway.store.remove(last)
 	loader, _ := startLoader(t, agent.Saves.(AssetSource)) //nolint:forcetypeassert // the same client serves both.
 	gateway.addressesAway = 2
@@ -214,7 +214,7 @@ func TestALoadThatBrokeOffGoesOnWhereItStopped(t *testing.T) {
 	if known := len(readIndex(loader.Data).parts); known < downloadBatch {
 		t.Errorf("another try reads all but %d of %d parts again", known, len(parts))
 	}
-	gateway.store.objects[last] = content
+	gateway.store.put(last, content)
 	gateway.store.downloaded(partsPath)
 
 	load(t, loader)
@@ -233,7 +233,7 @@ func TestAnInterruptedLoadIsNotTakenForPlay(t *testing.T) {
 	gateway.activate(gateway.lastSave(t))
 	missing := gateway.store.version(t, gateway.lastSave(t)).Parts
 	name := partsPath + missing[len(missing)-1].Sum.String()
-	content := gateway.store.objects[name]
+	content := gateway.store.object(name)
 	gateway.store.remove(name)
 	loader, _ := startLoader(t, agent.Saves.(AssetSource)) //nolint:forcetypeassert // the same client serves both.
 
@@ -244,7 +244,7 @@ func TestAnInterruptedLoadIsNotTakenForPlay(t *testing.T) {
 		t.Errorf("a half-done load counts as play: %t, %v", unsaved, err)
 	}
 
-	gateway.store.objects[name] = content
+	gateway.store.put(name, content)
 	load(t, loader)
 	assertFiles(t, loader.Data, map[string]string{"world/r.0.0.mca": region(2), "world/level.dat": "level"})
 
@@ -273,7 +273,7 @@ func TestDamagedPartsEndTheStartAndBrokenDownloadsDoNot(t *testing.T) {
 	assertFiles(t, loader.Data, map[string]string{"world/level.dat": "level"})
 
 	name := partsPath + gateway.store.partNames()[0]
-	gateway.store.objects[name] = gzipped(t, []byte("something else"))
+	gateway.store.put(name, gzipped(t, []byte("something else")))
 	fresh, _ := startLoader(t, agent.Saves.(AssetSource)) //nolint:forcetypeassert // the same client serves both.
 	if err := fresh.Run(context.Background()); !permanent(err) {
 		t.Errorf("Run = %v; no try repairs a part that is stored wrong", err)

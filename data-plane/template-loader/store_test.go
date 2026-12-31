@@ -96,6 +96,19 @@ func (p *partStore) partNames() []string {
 	return names
 }
 
+// object, put and remove take the lock, since a download that was given up may still be answered.
+func (p *partStore) object(name string) []byte {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.objects[name]
+}
+
+func (p *partStore) put(name string, content []byte) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.objects[name] = content
+}
+
 func (p *partStore) remove(name string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -291,9 +304,7 @@ func (g *fakeGateway) CompleteTemplateSave(_ context.Context, in *nodev1.Complet
 		g.store.remove(partsPath + g.vanishing)
 		g.vanishing = ""
 	}
-	g.store.mu.Lock()
-	version, err := templateparts.Read(g.store.objects[listsPath+in.GetSaveId()])
-	g.store.mu.Unlock()
+	version, err := templateparts.Read(g.store.object(listsPath + in.GetSaveId()))
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
@@ -331,9 +342,7 @@ func (g *fakeGateway) GetTemplatePartDownloads(_ context.Context, in *nodev1.Get
 
 // activate makes a save the group's template, as the controller does when it promotes one.
 func (g *fakeGateway) activate(id string) {
-	g.store.mu.Lock()
-	list := templateparts.SumOf(g.store.objects[listsPath+id])
-	g.store.mu.Unlock()
+	list := templateparts.SumOf(g.store.object(listsPath + id))
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.assets = &nodev1.GetPodAssetsResponse{

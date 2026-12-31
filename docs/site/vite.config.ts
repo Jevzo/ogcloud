@@ -21,7 +21,7 @@ export default defineConfig({
         // Those pages are made by Dokka and join the site afterwards (scripts/add-sdk-reference.ts).
         filter: (page) => everyPage.filter(page) && page.path !== sdkReference,
       },
-      pages: [{ path: "/" }, { path: "/search.json" }],
+      pages: [{ path: "/" }, { path: "/search.json" }, { path: "/texts.json" }],
       // The frame without a page, which GitHub Pages sends for every address that has no file.
       spa: {
         enabled: true,

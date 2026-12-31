@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./landing": "./src/landing.ts",
+    "./support-bot": "./src/support-bot.ts",
     "./types": "./src/i18next.d.ts"
   },
   "scripts": {

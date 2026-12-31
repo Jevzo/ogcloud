@@ -5,11 +5,16 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.maps.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import org.apache.kafka.common.KafkaException
 import org.junit.jupiter.api.Test
+import org.springframework.kafka.listener.MessageListenerContainer
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -56,14 +61,51 @@ class MessagingUnitTest {
             components
                 .listenerContainerFactory("ogcloud-api-test", components.template())
                 .protobufContainer(KafkaTopics.JOB_PROGRESS, JobProgress.parser()) {}
-        val listeners =
-            object : ListenerContainers() {
-                override val containers = listOf(container)
-            }
+        val listeners = listeners(listOf(container))
 
         // A second start of a container that counts as running would do nothing, without a word.
         repeat(2) { shouldThrow<KafkaException> { listeners.start() } }
 
         listeners.isRunning shouldBe false
     }
+
+    @Test
+    fun `containers stop together, and the service is through once the last one is`() {
+        val ended = mutableListOf<Runnable>()
+        val stopping =
+            List(3) {
+                mockk<MessageListenerContainer> { every { stop(any<Runnable>()) } answers { ended.add(firstArg()) } }
+            }
+        var through = false
+
+        listeners(stopping).stop { through = true }
+
+        ended shouldHaveSize 3
+        ended.dropLast(1).forEach { it.run() }
+        through shouldBe false
+        ended.last().run()
+        through shouldBe true
+    }
+
+    @Test
+    fun `a container that fails to stop keeps neither the others nor the service`() {
+        val failing = mockk<MessageListenerContainer> { every { stop(any<Runnable>()) } throws KafkaException("gone") }
+        val next =
+            mockk<MessageListenerContainer> {
+                every { stop(any<Runnable>()) } answers
+                    { firstArg<Runnable>().run() }
+            }
+        var through = 0
+
+        listeners(listOf(failing, next)).stop { through++ }
+        listeners(emptyList()).stop { through++ }
+
+        through shouldBe 2
+        verify { next.stop(any<Runnable>()) }
+    }
+
+    private fun listeners(all: List<MessageListenerContainer>) =
+        object : ListenerContainers() {
+            override val containers = all
+        }
 }

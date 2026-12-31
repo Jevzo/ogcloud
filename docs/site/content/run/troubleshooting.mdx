@@ -32,16 +32,40 @@ description: Where to look first, and what the usual problems mean.
 A game server's own log is in its pod: `kubectl -n ogcloud-servers logs -f <pod> -c server`. When the server ends, also in a crash, pod
 and log are gone at once. The [monitoring](/run/monitoring/) keeps every log for 14 days.
 
+## The installer
+
+| What it says | Why, and what to do |
+| --- | --- |
+| `The connection to the server localhost:8080 was refused` | `kubectl` does not know your cluster yet: `export KUBECONFIG=/etc/rancher/k3s/k3s.yaml` |
+| `this checkout is not release`, or `knows no release` | `/opt/ogcloud` holds another release than `OGCLOUD_VERSION` names. The message ends with the command that changes it |
+| `HelmChart … failed`, or `was not installed within 2700s` | The log of that chart's job stands below it. Often a download broke off: run the installer again, it goes on from there |
+| `timed out waiting` or `exceeded its progress deadline`, with anything but `certificates/…` | The program it names did not start. Look at its [pods](#pods) |
+| `Pods not Ready within 2700s` | The pods it names did not start. Their state is explained [below](#pods) |
+| `timed out waiting for the condition on certificates/ogcloud-public` | Everything runs, only the certificate is missing. Look at the Cloudflare token and the DNS record: [Domain and certificate](/install/domain/) |
+
+## Pods
+
+`kubectl get pods` shows the state, and `kubectl -n <namespace> describe pod <pod>` ends with what happened to it.
+
+| State | Why, and what to do |
+| --- | --- |
+| `Pending`, with "Insufficient cpu" or "Insufficient memory" | The machine has no room left. Give the groups fewer servers or less memory, or take a bigger machine |
+| `ErrImagePull`, `ImagePullBackOff` | The image did not come. "not found": the group names an image that does not exist. "connection reset by peer" or a timeout: the way to `ghcr.io` breaks off, and Kubernetes tries again by itself |
+| `CrashLoopBackOff` | It starts and ends again and again. What it said last: `kubectl -n ogcloud logs <pod> --previous` |
+| `OOMKilled` | It had too little memory. For a game server, raise the memory limit of its group |
+| `CreateContainerConfigError`, or `ContainerCreating` with "secret … not found" | A password it needs is not there yet, which is normal in the first minutes of an install. If it stays: `kubectl -n ogcloud logs job/ogcloud-bootstrap-infisical` |
+
 ## Servers
 
 | What you see | Why, and what to do |
 | --- | --- |
 | No server starts at all | The Minecraft EULA is not accepted yet (Network), or the network is in maintenance: the autoscaler rests until it ends |
 | One group starts none | It is in maintenance, or paused because its servers kept failing to start. Overview and the group's page name the last failure. Fix the cause, often the template or the memory limit, then press **Resume starts** |
-| A server stays on "Requested" | The limit for all game servers together is reached: `servers.quota` in your [settings](/install/server/#your-settings). The controller's log says "Kubernetes refuses servers of group" and why |
+| A server stays on "Requested" | The limit for all game servers together is reached: `servers.quota` in your [settings](/install/server/#your-settings). The controller's log says "Kubernetes refuses servers of group" and why, such as "exceeded quota" |
 | A server stays on "Preparing" | The machine has no room for it, or its image is missing. `kubectl -n ogcloud-servers describe pod <pod>` says which |
 | A server crashes when it starts | The controller's log says how it ended: `OOMKilled` means that it had too little memory. For its own log, follow it with the command above while it starts |
 | Players say that a server lags | **Servers** marks those below 18 of 20 ticks a second (TPS). The server's page shows how long a tick takes, which should stay under 50 ms, and how much memory it uses. Give the group fewer players per server, or look for a plugin that takes too long |
+| The world is as at the beginning after a restart | The group is dynamic: each of its servers starts from the [template](/dashboard/templates/) and keeps nothing. For a world that lasts, make a static group |
 | A static server came back with old files | Another version of its template is active. The Templates tab of its group lists them all with their time |
 | "The last server stopped without saving its files" | Nothing is lost: the files are on the group's volume, and its next server starts from them |
 
@@ -53,18 +77,40 @@ and log are gone at once. The [monitoring](/run/monitoring/) keeps every log for
 | "This server is in maintenance", or your own text for it | The proxy group or the default group is closed, or the whole network. A rank with `ogcloud.maintenance.bypass` gets in |
 | "OgCloud could not check your login" | The controller, the gateway or the database does not answer. Look at the pods |
 | "This proxy is full" | Raise the most servers of the proxy group, or its players per server |
+| "No proxy is available right now" | No proxy runs, or all are full. Look at your proxy group |
+| "This server is full", "There is no room for you right now" | No server of that group runs, or all are full. Look at the group, and raise its most servers or its players per server |
+| "The server you were on went down" | It crashed or was stopped. Players go on to a lobby; those who lose the connection found none with room, so look at the default group too |
+| "Unsupported Minecraft version" | The message names the versions that can join. A newer Minecraft needs a newer release of OgCloud |
+| "You are not logged into your Minecraft account" | Minecraft's login servers do not know this login. Restarting the game and its launcher helps |
+| "Authentication servers are down" | The proxy does not reach Mojang over HTTPS, or Mojang has an outage |
+| "You logged in from another location" | The same account joined a second time, which ends the first game |
 | Nothing: the connection times out | Port 25565 is closed on the way, or the DNS record is wrong, or Cloudflare's proxy is on for it |
 | Many players behind one address are refused | One address may hold 8 connections and open 10 a second. Raise `loadbalancer.limits` |
 
 Bedrock players have [a list of their own](/run/bedrock/#when-players-cannot-join).
 
+## Commands and plugins
+
+What OgCloud answers in game after "Failed:", and what a plugin finds in an `OgCloudException`:
+
+| The answer | Why, and what to do |
+| --- | --- |
+| "not connected to OgCloud yet" | Normal in a server's first seconds. If it stays, the gateway does not answer: look at its pods and its log |
+| "OgCloud is unavailable, try again" | The gateway, or something behind it, does not answer. Look at the pods, the gateway's first |
+| "you lack the permission" | The player's rank does not have it. [All permissions](/dashboard/commands/#permissions) |
+| "the group already runs its most servers" | Raise the group's most servers. A static group has one server and never gets a second |
+| "that was too often, try again later" | A plugin's server may ask for 10 new servers a minute, and a player may send five reports in a row, then one every 10 seconds |
+| "only this server's own" | A plugin on a game server reaches only its own server and players. [Do it on a proxy](/plugins/set-up/#good-to-know) |
+
 ## The dashboard
 
 | What you see | Why, and what to do |
 | --- | --- |
+| "no available server", or an error 502, 503 or 504 | The web app or the API is starting or does not run. Look at the pods in `ogcloud-edge` and `ogcloud` |
 | The browser warns about the certificate | There is none yet, or it is OgCloud's own: [Domain and certificate](/install/domain/) |
 | "Too many wrong attempts at this account" | Ten wrong passwords or codes in a row. Wait a minute before each further try, or sign in with a passkey |
 | "Too many sign-ins from your connection" | Many tries from one address. Wait a minute |
+| "That setup token is not this installation's" | Copy it again with the command the wizard shows. It is a new one after every fresh install |
 | It loads, but nothing changes by itself | The dot at the top says whether the live connection stands. It connects again by itself |
 
 ## Ask for help
