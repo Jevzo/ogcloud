@@ -142,3 +142,13 @@ cd /opt/ogcloud && git fetch --tags && git checkout --force v<version>
 
 Now run the command from step 5 with `OGCLOUD_VERSION=<version>`. Kubernetes deletes the old release's images by itself when the
 disk gets full.
+
+## Removing it
+
+This uninstalls k3s and deletes everything in it: every world, the players, the settings and the passwords. There is no way back but a
+[backup](/run/backups/) that lies somewhere else.
+
+```sh
+/usr/local/bin/k3s-uninstall.sh
+rm -rf /opt/ogcloud /etc/ogcloud
+```
