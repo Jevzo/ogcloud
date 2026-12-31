@@ -98,10 +98,10 @@ class ControllerConsumers(
         started = schema.whenMigrated { super.start() }
     }
 
-    override fun stop() {
+    override fun stop(callback: Runnable) {
         started?.close()
         started = null
-        super.stop()
+        super.stop(callback)
     }
 
     // Also while they wait, or Spring would not stop them.

@@ -198,16 +198,12 @@ class KafkaComponents(
     ): ConcurrentKafkaListenerContainerFactory<String, ByteArray> {
         requireGroupPrefix(groupId)
         val consumerProperties =
-            settings.commonProperties() +
+            consumerProperties(groupId) +
                 mapOf(
-                    ConsumerConfig.GROUP_ID_CONFIG to groupId,
                     // A dead replica's partitions move on well within the 90 s heartbeat deadline (D-0324).
                     ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG to SESSION_TIMEOUT.toMillis().toInt(),
                     ConsumerConfig.HEARTBEAT_INTERVAL_MS_CONFIG to HEARTBEAT_INTERVAL.toMillis().toInt(),
-                    ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG to false,
                     ConsumerConfig.AUTO_OFFSET_RESET_CONFIG to if (fromNowOn) "latest" else "earliest",
-                    ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG to StringDeserializer::class.java,
-                    ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG to ByteArrayDeserializer::class.java,
                 )
         return ConcurrentKafkaListenerContainerFactory<String, ByteArray>().apply {
             setConsumerFactory(DefaultKafkaConsumerFactory(consumerProperties))
@@ -225,14 +221,7 @@ class KafkaComponents(
     fun broadcastContainerFactory(groupId: String): ConcurrentKafkaListenerContainerFactory<String, ByteArray> {
         requireGroupPrefix(groupId)
         val consumerProperties =
-            settings.commonProperties() +
-                mapOf(
-                    ConsumerConfig.GROUP_ID_CONFIG to groupId,
-                    ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG to false,
-                    ConsumerConfig.AUTO_OFFSET_RESET_CONFIG to "latest",
-                    ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG to StringDeserializer::class.java,
-                    ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG to ByteArrayDeserializer::class.java,
-                )
+            consumerProperties(groupId) + mapOf(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG to "latest")
         return ConcurrentKafkaListenerContainerFactory<String, ByteArray>().apply {
             setConsumerFactory(DefaultKafkaConsumerFactory(consumerProperties))
             containerProperties.ackMode = ContainerProperties.AckMode.MANUAL
@@ -250,6 +239,17 @@ class KafkaComponents(
             )
         }
     }
+
+    private fun consumerProperties(groupId: String): Map<String, Any> =
+        settings.commonProperties() +
+            mapOf(
+                ConsumerConfig.GROUP_ID_CONFIG to groupId,
+                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG to false,
+                ConsumerConfig.FETCH_MAX_WAIT_MS_CONFIG to FETCH_WAIT.toMillis().toInt(),
+                ConsumerConfig.RETRY_BACKOFF_MS_CONFIG to RETRY_BACKOFF.toMillis(),
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG to StringDeserializer::class.java,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG to ByteArrayDeserializer::class.java,
+            )
 
     private fun requireGroupPrefix(groupId: String) {
         require(groupId.startsWith("ogcloud-${settings.clientId}")) {
@@ -344,6 +344,15 @@ class KafkaComponents(
         // fails to authenticate retries instead of stopping for good.
         private val AUTH_RETRY: Duration = Duration.ofSeconds(10)
         private val HEARTBEAT_INTERVAL: Duration = Duration.ofSeconds(3)
+
+        /**
+         * How long Kafka holds back an empty answer; it sends a record at once. At its default of half a second, idle
+         * consumers cost half a core (D-0381); a record that is tried again waits up to this long on top of its backoff.
+         */
+        val FETCH_WAIT: Duration = Duration.ofSeconds(2)
+
+        // Also how often each consumer's heartbeat thread wakes up to look whether one is due.
+        private val RETRY_BACKOFF: Duration = Duration.ofMillis(500)
 
         // Kafka requires delivery >= linger + request timeout.
         private val REQUEST_TIMEOUT: Duration = Duration.ofSeconds(15)

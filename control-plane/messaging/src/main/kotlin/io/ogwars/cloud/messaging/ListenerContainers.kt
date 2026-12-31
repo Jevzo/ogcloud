@@ -7,6 +7,8 @@ import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer
 import org.springframework.kafka.listener.MessageListener
 import org.springframework.kafka.listener.MessageListenerContainer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A service's listener containers, started and stopped with its application context. */
 abstract class ListenerContainers : SmartLifecycle {
@@ -17,15 +19,25 @@ abstract class ListenerContainers : SmartLifecycle {
         try {
             containers.forEach { it.start() }
         } catch (e: Exception) {
-            stopAll()
+            stop()
             throw e
         }
 
-    override fun stop() = stopAll()
+    override fun stop() {
+        val ended = CountDownLatch(1)
+        stop(ended::countDown)
+        ended.await()
+    }
+
+    /** All at once, since each first waits for the answer Kafka still owes it ([KafkaComponents.FETCH_WAIT] at most). */
+    override fun stop(callback: Runnable) {
+        val left = AtomicInteger(containers.size)
+        containers.forEach { container ->
+            container.stop { if (left.decrementAndGet() == 0) callback.run() }
+        }
+    }
 
     override fun isRunning() = containers.any { it.isRunning }
-
-    private fun stopAll() = containers.forEach { it.stop() }
 }
 
 /** A container for [topic] that decodes each record with [parser] and hands it to [handle]. */

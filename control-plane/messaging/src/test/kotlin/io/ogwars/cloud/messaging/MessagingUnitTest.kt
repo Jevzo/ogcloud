@@ -5,11 +5,15 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.maps.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.mockk.every
+import io.mockk.mockk
 import org.apache.kafka.common.KafkaException
 import org.junit.jupiter.api.Test
+import org.springframework.kafka.listener.MessageListenerContainer
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -65,5 +69,27 @@ class MessagingUnitTest {
         repeat(2) { shouldThrow<KafkaException> { listeners.start() } }
 
         listeners.isRunning shouldBe false
+    }
+
+    @Test
+    fun `containers stop together, and the service is through once the last one is`() {
+        val ended = mutableListOf<Runnable>()
+        val stopping =
+            List(3) {
+                mockk<MessageListenerContainer> { every { stop(any<Runnable>()) } answers { ended.add(firstArg()) } }
+            }
+        val listeners =
+            object : ListenerContainers() {
+                override val containers = stopping
+            }
+        var through = false
+
+        listeners.stop { through = true }
+
+        ended shouldHaveSize 3
+        ended.dropLast(1).forEach { it.run() }
+        through shouldBe false
+        ended.last().run()
+        through shouldBe true
     }
 }
