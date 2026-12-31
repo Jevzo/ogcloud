@@ -1,0 +1,134 @@
+# The bot of OgCloud's Discord server with a PostgreSQL of its own beside it (D-0384). The two talk over a socket in their
+# pod, so the database listens on no network and needs no password. deploy.sh fills in the image's tag.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: support-bot
+  namespace: ogcloud-support
+spec:
+  # Two would answer everything twice.
+  replicas: 1
+  serviceName: support-bot
+  selector:
+    matchLabels: &labels
+      app.kubernetes.io/name: support-bot
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: postgres
+          image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+          # Beside the bot from before its start until after its end.
+          restartPolicy: Always
+          args: [-c, listen_addresses=, -c, shared_buffers=32MB, -c, max_connections=20]
+          env:
+            - { name: POSTGRES_DB, value: &database support }
+            - { name: POSTGRES_USER, value: &user support }
+            # Whoever reaches the socket is in this pod already.
+            - { name: POSTGRES_HOST_AUTH_METHOD, value: trust }
+          startupProbe:
+            exec:
+              command: [pg_isready, --quiet, --username, *user]
+            periodSeconds: 2
+            failureThreshold: 60
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql }
+            - { name: socket, mountPath: &socket /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+      containers:
+        - name: bot
+          image: ogcloud-local/support-bot:TAG
+          imagePullPolicy: Never
+          env:
+            - { name: DISCORD_GUILD_ID, value: "1478210072147398867" }
+            - { name: DISCORD_TOKEN_FILE, value: /var/run/secrets/discord/token }
+            - { name: DOCS_TEXTS_URL, value: "https://docs.ogcloud.dev/texts.json" }
+            - { name: HEALTH_PORT, value: "8080" }
+            - { name: PGHOST, value: *socket }
+            - { name: PGDATABASE, value: *database }
+            - { name: PGUSER, value: *user }
+          ports:
+            - { name: health, containerPort: 8080 }
+          # It fails once the bot has been away from Discord for five minutes.
+          livenessProbe:
+            httpGet: { path: /, port: health }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /, port: health }
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 10m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          volumeMounts:
+            - { name: socket, mountPath: *socket }
+            - { name: discord, mountPath: /var/run/secrets/discord, readOnly: true }
+      volumes:
+        - name: socket
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: discord
+          secret:
+            secretName: support-bot-discord
+            defaultMode: 0440
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# Nobody comes in. Out go names and what the bot asks Discord, GitHub and the docs, never anything in the cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: support-bot
+  namespace: ogcloud-support
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - { protocol: TCP, port: 443 }

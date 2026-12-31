@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { type Agreement, agreementText } from "../agreement.ts";
+import type { Ticket, TicketForm } from "../tickets.ts";
+import { commands } from "./commands.ts";
+import {
+  agreementForm,
+  agreementOffer,
+  agreementPost,
+  answer,
+  askForm,
+  contributorLine,
+  panel,
+  teamPost,
+  threadName,
+  ticketForm,
+  welcome,
+} from "./views.ts";
+
+/** What Discord admits, by the name of the field in what it is sent. */
+const limits: Record<string, number> = {
+  content: 2000,
+  title: 256,
+  description: 4096,
+  value: 1024,
+  label: 80,
+};
+
+/** Checks everything that is sent as Discord does; the builders check the rest as they turn into JSON. */
+function admitted(sent: unknown): string {
+  const text = JSON.stringify(sent, (key, value) => {
+    const limit = limits[key];
+    if (limit !== undefined && typeof value === "string")
+      assert.ok(value.length <= limit, `${key} has ${value.length} characters`);
+    return value;
+  });
+  assert.ok(!text.includes("{{"), "a placeholder was not filled in");
+  return text;
+}
+
+const author = "123456789012345678";
+const ticket: Ticket = {
+  id: 1234,
+  authorId: author,
+  subject: "s".repeat(80),
+  threadId: "1",
+  teamMessageId: undefined,
+  takenBy: undefined,
+  openedAt: new Date(0),
+  closed: false,
+};
+const form: TicketForm = {
+  authorId: author,
+  subject: ticket.subject,
+  release: "r".repeat(40),
+  text: "[all fine](https://example.com) ".repeat(125),
+};
+const agreement: Agreement = {
+  id: 1,
+  discordId: author,
+  discordName: "rita_",
+  realName: "Rita Example",
+  githubId: 7,
+  githubName: "rita",
+  version: 1,
+  acceptedAt: new Date(0),
+  messageId: undefined,
+};
+const text = agreementText(`Version 1\n${"x".repeat(4000)}`);
+
+test("Discord takes every command and every form", () => {
+  for (const command of commands) admitted(command);
+  for (const view of [ticketForm(), agreementForm(), askForm(), panel()])
+    admitted(view);
+});
+
+test("the longest ticket fits, and its links show where they lead", () => {
+  assert.ok(threadName(ticket).length <= 100);
+  const post = welcome(ticket, form);
+  admitted(post);
+  assert.match(post.embeds[0]?.data.description ?? "", /^\\\[all fine\]\(/);
+  admitted(teamPost(ticket, form, Array(50).fill(author)));
+});
+
+test("only those on duty are mentioned, whatever a ticket says", () => {
+  const post = teamPost(ticket, { ...form, text: "@everyone" }, [author]);
+  assert.deepEqual(post.allowedMentions, { users: [author] });
+  assert.equal(post.content, `<@${author}>`);
+});
+
+test("an agreement is offered, posted and looked up", () => {
+  admitted(agreementOffer(text, undefined));
+  admitted(agreementOffer(text, agreement));
+  admitted(agreementPost(agreement, text));
+  assert.match(contributorLine(agreement), /Rita Example/);
+});
+
+test("an answer from the docs fits, however long its sections are", () => {
+  const hit = {
+    path: "/run/upgrades/#before",
+    page: "Upgrades",
+    heading: "Before",
+    snippets: ["s".repeat(5000), "s".repeat(5000)],
+  };
+  const addressOf = (path: string) => `https://docs.example.com${path}`;
+  const shown = admitted(answer([hit, hit, hit], addressOf));
+  assert.ok(shown.includes("https://docs.example.com/run/upgrades/#before"));
+  assert.match(admitted(answer([], addressOf)), /Open a ticket/);
+});

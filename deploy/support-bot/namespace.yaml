@@ -1,0 +1,7 @@
+# The support server's bot is no part of OgCloud (D-0384), so it shares nothing with OgCloud's namespaces.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ogcloud-support
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

@@ -295,7 +295,7 @@ git ls-files -z '*.sh' | xargs -0 shellcheck
 # Lints the chart and validates every value set in its ci/ folder (D-0148); the Go render tests in
 # data-plane/deploytest run with check:go. Schemas come from pinned commits, so a run is reproducible.
 [tasks."check:chart"]
-description = "helm lint and kubeconform for every value set of the OgCloud chart, then every platform chart rendered"
+description = "helm lint and kubeconform for every value set of the OgCloud chart and for the support bot, then every platform chart rendered"
 shell = "bash -c"
 run = """
 set -euo pipefail
@@ -330,6 +330,9 @@ for values in "$chart"/ci/*.yaml; do
   helm lint --strict "$chart" -f "$values"
   rendered=$(helm template ogcloud "$chart" --namespace ogcloud -f "$values")
   validate "$rendered"
+done
+for manifest in deploy/support-bot/*.yaml; do
+  validate "$(<"$manifest")"
 done
 # Every chart in platform-deps.yaml with its values and each target's, cached in build/charts (D-0187), and what Traefik's
 # release may do, decided by an API server (D-0376).
@@ -405,6 +408,21 @@ run = ["pnpm --filter @ogcloud/landing run build", "pnpm --filter @ogcloud/landi
 [tasks."check:demo"]
 description = "Build the public demo of the dashboard into apps/web/dist-demo"
 run = "pnpm --filter @ogcloud/web run build:demo"
+
+# Not part of `check`, like the images: it needs Docker. Its rules and texts are tested with check:ts.
+[tasks."check:support-bot"]
+description = "Test what the support server's bot keeps on a real PostgreSQL, build its image, start it and scan it (D-0384)"
+shell = "bash -c"
+run = """
+set -euo pipefail
+pnpm --filter @ogcloud/support-bot run test:database
+pnpm --filter @ogcloud/support-bot run build
+docker buildx build --load --tag ogcloud-local/support-bot:check apps/support-bot
+# Without its settings it ends at once, and says so only when everything in it was found.
+said=$(docker run --rm ogcloud-local/support-bot:check 2>&1) && exit 1
+grep "DISCORD_TOKEN_FILE is not set" <<<"$said" || { echo "$said"; exit 1; }
+trivy image --ignore-unfixed --exit-code 1 --quiet --severity HIGH,CRITICAL ogcloud-local/support-bot:check
+"""
 
 [tasks."fmt:ts"]
 description = "Format and fix TypeScript, JavaScript and JSON"

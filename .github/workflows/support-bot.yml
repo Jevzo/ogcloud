@@ -1,0 +1,37 @@
+name: Support bot
+
+# The bot of OgCloud's Discord server (D-0384): what it keeps, on a real PostgreSQL, and its image. It goes live by hand
+# (docs/runbooks/support-bot.md).
+on:
+  push:
+    branches: [main]
+    paths: &bot
+      - apps/support-bot/**
+      - packages/i18n/**
+      - packages/tokens/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - testing/images.properties
+      - mise.toml
+      - .github/workflows/support-bot.yml
+  pull_request:
+    paths: *bot
+
+permissions:
+  contents: read
+
+concurrency:
+  group: support-bot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: pnpm install --frozen-lockfile
+      - run: mise run check:support-bot

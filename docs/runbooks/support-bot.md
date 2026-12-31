@@ -1,0 +1,79 @@
+# The support server's bot
+
+The bot of OgCloud's own [Discord server](https://discord.gg/pE9gCBm822) (D-0384). It is no part of OgCloud: no chart and no
+release carries it. It runs as one pod in the namespace `ogcloud-support`, with a PostgreSQL of its own beside it that no
+network reaches.
+
+| Command | Who | What it does |
+| --- | --- | --- |
+| `/ask`, or "Search the docs" on a message | everybody | Finds the pages of the docs that fit a question, an error or a log |
+| `/ticket`, or the button in the ticket channel | everybody | Opens a private thread for its author and the helpers |
+| `/close` | the ticket's author, helpers | Ends a ticket |
+| `/support on`, `off`, `status` | helpers | Whether a new ticket mentions them, who is on duty and what waits |
+| `/contribute` | everybody | The contributor agreement (D-0385), which gives the contributor role |
+| `/contributor <github>` | whoever sees the agreements' channel | Whether the author of a pull request agreed |
+| `/setup` | administrators | Chooses the roles and channels, and says which right is missing |
+
+## The first time
+
+1. At <https://discord.com/developers/applications>, choose **New Application**. Under **Installation**, set the install link to
+   "None"; under **Bot**, switch **Public Bot** off, so that nobody else adds it. It needs none of the "Privileged Gateway Intents".
+2. Under **Bot**, choose **Reset Token** and copy the token. It goes into a file, never into a chat:
+
+   ```sh
+   mkdir -p ~/.config/ogcloud-support && (umask 077 && pbpaste > ~/.config/ogcloud-support/discord-token)
+   ```
+
+3. Let it into the server with this address, where `<id>` is the "Application ID" under **General Information**. It asks for View
+   Channels, Send Messages, Embed Links, Read Message History, Manage Roles, Manage Threads, Create Private Threads and Send
+   Messages in Threads:
+
+   ```text
+   https://discord.com/oauth2/authorize?client_id=<id>&scope=bot+applications.commands&permissions=361045773312
+   ```
+
+4. Start it (below) with its token.
+5. On the server, make a role for the helpers and one for contributors, a channel for tickets that everybody sees, and two that
+   only the team and the bot see: one for new tickets, one for agreements. Then run `/setup`, which checks all of it and posts
+   the button. The bot's own role has to stand above the contributors' one.
+
+## Start it, or update it
+
+From a checkout, with Docker running here. The token is needed the first time and when it changes:
+
+```sh
+OGCLOUD_SSH="root@<server>" deploy/support-bot/deploy.sh --token < ~/.config/ogcloud-support/discord-token
+OGCLOUD_SSH="root@<server>" deploy/support-bot/deploy.sh
+```
+
+Tickets and agreements stay; the bot is away for a few seconds. Its log says `ready` once Discord took its commands:
+
+```sh
+kubectl -n ogcloud-support logs support-bot-0 -c bot
+```
+
+## Before the server is wiped
+
+Its database goes with the server. Save it first, and keep the file as private as the names in it:
+
+```sh
+ssh root@<server> "kubectl -n ogcloud-support exec support-bot-0 -c postgres -- pg_dump -U support --clean --if-exists support" \
+  > ~/.config/ogcloud-support/database.sql
+```
+
+After the next start, put it back and restart the bot:
+
+```sh
+ssh root@<server> "kubectl -n ogcloud-support exec -i support-bot-0 -c postgres -- psql -U support -q -v ON_ERROR_STOP=1 support" \
+  < ~/.config/ogcloud-support/database.sql
+ssh root@<server> "kubectl -n ogcloud-support rollout restart statefulset/support-bot"
+```
+
+## What it keeps
+
+- **Agreements** for good, each with the text it was about: name, Discord, GitHub, time. They also stand in the agreements'
+  channel. To change the text, edit `apps/support-bot/agreement.md` and raise its version; who accepted an older one stays bound to
+  that one.
+- **Tickets**: author, subject, helper and times, until 90 days after they were closed. What was written is in the threads, on
+  Discord alone.
+- **Who is on duty.**
