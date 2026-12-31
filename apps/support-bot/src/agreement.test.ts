@@ -9,7 +9,9 @@ import {
   agreementText,
   Contributors,
   githubName,
+  maxAcceptancesAnHour,
   type NewAgreement,
+  shortHash,
 } from "./agreement.ts";
 
 const text = agreementText(
@@ -24,6 +26,7 @@ const rita: Acceptance = {
   discordName: "redstonerita",
   realName: " Rita Example ",
   github: "https://github.com/rita",
+  shown: shortHash(text.sha256),
 };
 
 class FakeStore implements AgreementStore {
@@ -34,6 +37,7 @@ class FakeStore implements AgreementStore {
       ...given,
       id: this.all.length + 1,
       version: text.version,
+      textSha256: text.sha256,
       messageId: undefined,
     };
     this.all.push(agreement);
@@ -48,7 +52,7 @@ class FakeStore implements AgreementStore {
     return this.all.findLast((one) => one.discordId === discordId);
   }
   async ofGithubUser(githubId: number) {
-    return this.all.findLast((one) => one.githubId === githubId);
+    return this.all.filter((one) => one.githubId === githubId).toReversed();
   }
 }
 
@@ -108,13 +112,47 @@ test("an account GitHub does not know saves nothing", async () => {
   assert.deepEqual(store.all, []);
 });
 
-test("nobody accepts with the account somebody else accepted with", async () => {
+test("whoever named an account first keeps nobody from naming it too", async () => {
+  await contributors.accept({ ...rita, discordId: "2" });
+
+  assert.equal((await contributors.accept(rita)).kind, "accepted");
+
+  assert.deepEqual(
+    (await contributors.ofGithubAccount("rita")).map(({ id }) => id),
+    [2, 1],
+  );
+});
+
+test("the same once more changes nothing", async () => {
   await contributors.accept(rita);
+  const again = await contributors.accept(rita);
 
-  const accepted = await contributors.accept({ ...rita, discordId: "2" });
-
-  assert.equal(accepted.kind, "taken");
+  assert.ok(again.kind === "accepted" && again.agreement.id === 1);
   assert.equal(store.all.length, 1);
+});
+
+test("nobody accepts a text they were not shown, or without a name", async () => {
+  assert.equal(
+    (await contributors.accept({ ...rita, shown: "of version 0" })).kind,
+    "other-text",
+  );
+  assert.equal(
+    (await contributors.accept({ ...rita, realName: "    " })).kind,
+    "no-name",
+  );
+  assert.deepEqual(store.all, []);
+});
+
+test("nobody uses up what GitHub answers", async () => {
+  const wrong = { ...rita, github: "nobody" };
+  for (let count = 0; count < maxAcceptancesAnHour; count++)
+    await contributors.accept(wrong);
+
+  assert.equal((await contributors.accept(rita)).kind, "too-fast");
+  assert.equal(
+    (await contributors.accept({ ...rita, discordId: "2" })).kind,
+    "accepted",
+  );
 });
 
 test("what is missing after accepting is made up for later, and nothing twice", async () => {
@@ -135,8 +173,8 @@ test("a changed account counts from the next acceptance on", async () => {
   await contributors.accept({ ...rita, github: "@thorsten" });
 
   assert.equal((await contributors.acceptedBy("1"))?.githubName, "Thorsten");
-  assert.equal((await contributors.ofGithubAccount("rita"))?.discordId, "1");
-  assert.equal(await contributors.ofGithubAccount("nobody"), undefined);
+  assert.equal((await contributors.ofGithubAccount("rita")).length, 1);
+  assert.deepEqual(await contributors.ofGithubAccount("nobody"), []);
 });
 
 test("a name at GitHub is read out of what people paste", () => {

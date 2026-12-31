@@ -16,9 +16,10 @@ import {
 } from "discord.js";
 import { type Contributors, githubName } from "../agreement.ts";
 import type { Docs } from "../docs.ts";
+import { GithubBusy } from "../github.ts";
 import { log } from "../log.ts";
 import type { SettingsStore } from "../settings.ts";
-import type { Ticket, Tickets } from "../tickets.ts";
+import type { Tickets } from "../tickets.ts";
 import { searchMessage } from "./commands.ts";
 import { type Desk, NotSetUp } from "./desk.ts";
 import { setUp } from "./setup.ts";
@@ -28,7 +29,7 @@ import {
   agreementOffer,
   answer,
   askForm,
-  contributorLine,
+  contributorsOf,
   fields,
   ids,
   ticketForm,
@@ -42,8 +43,9 @@ type Form = ModalSubmitInteraction<"cached">;
 type Asked = RepliableInteraction<"cached">;
 
 const ephemeral = { flags: MessageFlags.Ephemeral } as const;
-/** Enough for the log of a server that crashed, and little to read. */
+/** Enough for the log of a server that crashed, and little to read; all files of a message together. */
 const maxLogBytes = 1024 * 1024;
+const maxWaitingShown = 10;
 
 /** Answers what people type and click. */
 export class Bot {
@@ -53,6 +55,7 @@ export class Bot {
   private readonly contributors: Contributors;
   private readonly docs: Docs;
   private readonly store: SettingsStore;
+  private readonly running = new Set<Promise<void>>();
 
   constructor(
     guildId: string,
@@ -84,15 +87,24 @@ export class Bot {
       },
     };
 
-  private readonly buttons: Record<string, (from: Button) => Promise<void>> = {
+  /** By what a button's id starts with; the rest of it says what it is about. */
+  private readonly buttons: Record<
+    string,
+    (from: Button, about: string) => Promise<void>
+  > = {
     [ids.openTicket]: (from) => this.offerTicket(from),
+    [ids.takeTicket]: (from, id) => this.take(from, Number(id)),
     [ids.closeTicket]: (from) => this.close(from),
-    [ids.acceptAgreement]: (from) => from.showModal(agreementForm()),
+    [ids.acceptAgreement]: (from, shown) =>
+      from.showModal(agreementForm(shown)),
   };
 
-  private readonly forms: Record<string, (from: Form) => Promise<void>> = {
+  private readonly forms: Record<
+    string,
+    (from: Form, about: string) => Promise<void>
+  > = {
     [ids.ticketForm]: (from) => this.openTicket(from),
-    [ids.agreementForm]: (from) => this.accept(from),
+    [ids.agreementForm]: (from, shown) => this.accept(from, shown),
     [ids.askForm]: async (from) => {
       await from.deferReply(ephemeral);
       await this.search(from, from.fields.getTextInputValue(fields.question));
@@ -100,22 +112,31 @@ export class Bot {
   };
 
   /** Never fails: whoever asked hears that something went wrong, and the log says what. */
-  async handle(interaction: Interaction): Promise<void> {
+  handle(interaction: Interaction): void {
     if (!interaction.inCachedGuild() || interaction.guildId !== this.guildId)
       return;
     if (!interaction.isRepliable()) return;
+    const work = this.answer(interaction).finally(() =>
+      this.running.delete(work),
+    );
+    this.running.add(work);
+  }
+
+  /** Once everything that was begun has ended. */
+  async idle(): Promise<void> {
+    await Promise.all(this.running);
+  }
+
+  private async answer(from: Asked): Promise<void> {
     try {
-      await this.route(interaction);
+      await this.route(from);
     } catch (error) {
-      const notSetUp = error instanceof NotSetUp;
-      if (!notSetUp)
-        log.error("an interaction failed", error, {
-          what: nameOf(interaction),
-        });
-      await tell(
-        interaction,
-        notSetUp ? t("common.notSetUp") : t("common.failed"),
-      ).catch((unsaid) => log.error("nobody was told of that", unsaid));
+      const known = explained(error);
+      if (!known)
+        log.error("an interaction failed", error, { what: nameOf(from) });
+      await tell(from, known ?? t("common.failed")).catch((unsaid) =>
+        log.error("nobody was told of that", unsaid),
+      );
     }
   }
 
@@ -124,10 +145,11 @@ export class Bot {
       await this.commands[from.commandName]?.(from);
     else if (from.isMessageContextMenuCommand()) {
       if (from.commandName === searchMessage) await this.searchMessage(from);
-    } else if (from.isModalSubmit()) await this.forms[from.customId]?.(from);
-    else if (from.isButton())
-      if (from.customId.startsWith(ids.takeTicket)) await this.take(from);
-      else await this.buttons[from.customId]?.(from);
+    } else if (from.isModalSubmit() || from.isButton()) {
+      const [action = "", about = ""] = from.customId.split("/");
+      if (from.isButton()) await this.buttons[action]?.(from, about);
+      else await this.forms[action]?.(from, about);
+    }
   }
 
   private async offerTicket(from: Command | Button) {
@@ -155,6 +177,10 @@ export class Bot {
       );
       return;
     }
+    if (opened.kind === "too-fast") {
+      await from.editReply(t("tickets.tooFast"));
+      return;
+    }
     const thread = channelMention(opened.ticket.threadId ?? "");
     await from.editReply(
       [
@@ -164,10 +190,9 @@ export class Bot {
     );
   }
 
-  private async take(from: Button) {
+  private async take(from: Button, id: number) {
     await from.deferReply(ephemeral);
     if (!(await this.fromHelper(from))) return;
-    const id = Number(from.customId.slice(ids.takeTicket.length));
     const taken = await this.tickets.take(id, from.user.id);
     await from.editReply(
       taken
@@ -205,25 +230,25 @@ export class Bot {
         ...(wanted === "on" ? [t("duty.on")] : []),
         ...(wanted === "off" ? [t("duty.off")] : []),
         ...(wanted === "status" ? [said] : []),
-        ...(wanted === "off"
-          ? []
-          : [await this.waiting(await this.tickets.waiting())]),
+        ...(wanted === "off" ? [] : [await this.waiting()]),
       ].join("\n"),
     );
   }
 
   /** The tickets nobody works on, each with its post, whose button leads into it. */
-  private async waiting(tickets: Ticket[]): Promise<string> {
+  private async waiting(): Promise<string> {
+    const tickets = await this.tickets.waiting();
     if (tickets.length === 0) return t("duty.nothingWaits");
-    const { teamChannelId } = await this.desk.settings();
+    const more = tickets.length - maxWaitingShown;
     return [
       t("duty.waiting"),
-      ...tickets.slice(0, 10).map((ticket) => {
-        const post =
-          ticket.teamMessageId &&
-          messageLink(teamChannelId, ticket.teamMessageId, this.guildId);
-        return `- ${post || ticketTitle(ticket)}`;
+      ...tickets.slice(0, maxWaitingShown).map((ticket) => {
+        const { channelId, messageId } = ticket.teamPost ?? {};
+        return channelId && messageId
+          ? `- ${messageLink(channelId, messageId, this.guildId)}`
+          : `- ${ticketTitle(ticket)}`;
       }),
+      ...(more > 0 ? [t("duty.more", { more })] : []),
     ].join("\n");
   }
 
@@ -234,49 +259,40 @@ export class Bot {
     await from.editReply(agreementOffer(this.contributors.text, before));
   }
 
-  private async accept(from: Form) {
+  private async accept(from: Form, shown: string) {
     await from.deferReply(ephemeral);
     if (!from.fields.getCheckbox(fields.confirm)) {
       await from.editReply(t("agreement.notConfirmed"));
       return;
     }
     const github = from.fields.getTextInputValue(fields.github);
-    const realName = from.fields.getTextInputValue(fields.name);
     const accepted = await this.contributors.accept({
       discordId: from.user.id,
       discordName: from.user.username,
-      realName,
+      realName: from.fields.getTextInputValue(fields.name),
       github,
+      shown,
     });
-    switch (accepted.kind) {
-      case "no-such-account":
-        await from.editReply(
-          t("agreement.noSuchAccount", { github: githubName(github) }),
-        );
-        break;
-      case "taken":
-        await from.editReply(
-          t("agreement.taken", { github: githubName(github) }),
-        );
-        break;
-      case "accepted":
-        await from.editReply(
-          accepted.complete
-            ? t("agreement.accepted", {
-                name: accepted.agreement.realName,
-                github: accepted.agreement.githubName,
-              })
-            : t("agreement.incomplete"),
-        );
+    if (accepted.kind !== "accepted") {
+      const about = { github: githubName(github) };
+      await from.editReply(t(`agreement.refused.${accepted.kind}`, about));
+      return;
     }
+    const { id, realName, githubName: account } = accepted.agreement;
+    await from.editReply(
+      [
+        t("agreement.accepted", { name: realName, github: account, id }),
+        ...(accepted.complete ? [] : [t("agreement.incomplete")]),
+      ].join("\n"),
+    );
   }
 
   private async contributor(from: Command) {
     await from.deferReply(ephemeral);
     // Real names are for those alone who may read the agreements anyway.
     const { agreementChannelId } = await this.desk.settings();
-    const agreements = await this.desk.channel(agreementChannelId);
-    const may = agreements
+    const channel = await this.desk.channel(agreementChannelId);
+    const may = channel
       .permissionsFor(from.member)
       .has(PermissionFlagsBits.ViewChannel);
     if (!may) {
@@ -284,10 +300,10 @@ export class Bot {
       return;
     }
     const github = from.options.getString("github", true);
-    const agreement = await this.contributors.ofGithubAccount(github);
+    const agreements = await this.contributors.ofGithubAccount(github);
     await from.editReply(
-      agreement
-        ? contributorLine(agreement)
+      agreements.length > 0
+        ? contributorsOf(agreements)
         : t("agreement.nobody", { github: githubName(github) }),
     );
   }
@@ -317,19 +333,20 @@ export class Bot {
     question: string,
     files: Attachment[] = [],
   ) {
-    const logs: string[] = [];
-    for (const file of files) {
-      const text = await readLog(file);
-      if (text !== undefined) logs.push(text);
-      else if (files.length === 1 && !question)
-        return void (await from.editReply(t("ask.logTooLarge")));
-    }
+    const { logs, leftOut } = await readLogs(files);
     const text = [question, ...logs].join("\n").trim();
-    if (!text) return void (await from.editReply(t("ask.empty")));
+    if (!text) {
+      await from.editReply(t(leftOut ? "ask.logNotRead" : "ask.empty"));
+      return;
+    }
     const hits = this.docs.search(text);
     await from.editReply(
       hits
-        ? answer(hits, (path) => this.docs.addressOf(path))
+        ? answer(
+            hits,
+            (path) => this.docs.addressOf(path),
+            leftOut ? t("ask.logLeftOut") : undefined,
+          )
         : t("ask.unread"),
     );
   }
@@ -344,14 +361,29 @@ export class Bot {
   }
 }
 
-/** A file's text; none for one that is too large or holds something else. */
-async function readLog(file: Attachment): Promise<string | undefined> {
-  const text = /^(?:text\/|application\/json)/.test(file.contentType ?? "");
-  const named = /\.(?:log|txt|json|ya?ml)$/i.test(file.name);
-  if (file.size > maxLogBytes || !(text || named)) return undefined;
-  const answer = await fetch(file.url, { signal: AbortSignal.timeout(20_000) });
-  if (!answer.ok) throw new Error(`the file's host answered ${answer.status}`);
-  return answer.text();
+/** What the files hold that are text, as long as all of them together stay small, and whether one was left out. */
+async function readLogs(files: Attachment[]) {
+  const logs: string[] = [];
+  let left = maxLogBytes;
+  for (const { name, size, url, contentType } of files) {
+    const text =
+      /^(?:text\/|application\/json)/.test(contentType ?? "") ||
+      /\.(?:log|txt|json|ya?ml)$/i.test(name);
+    if (!text || size > left) continue;
+    left -= size;
+    const answer = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    if (!answer.ok)
+      throw new Error(`the file's host answered ${answer.status}`);
+    logs.push(await answer.text());
+  }
+  return { logs, leftOut: logs.length < files.length };
+}
+
+/** What to say to a failure that somebody else has to end; none for one that is the bot's own. */
+function explained(error: unknown): string | undefined {
+  if (error instanceof NotSetUp) return t("common.notSetUp");
+  if (error instanceof GithubBusy) return t("agreement.githubBusy");
+  return undefined;
 }
 
 /** An answer only the person sees, whatever they were answered before. */

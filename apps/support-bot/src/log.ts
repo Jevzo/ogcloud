@@ -5,9 +5,16 @@ export const log = {
   error: (message: string, error: unknown, fields: object = {}) =>
     write("ERROR", message, {
       ...fields,
-      error: error instanceof Error ? (error.stack ?? error.message) : error,
+      error: told(error),
     }),
 };
+
+/** With what caused it, but never whole: Discord's errors carry what was sent, names and messages included. */
+function told(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const own = error.stack ?? error.message;
+  return error.cause ? `${own}\ncaused by ${told(error.cause)}` : own;
+}
 
 function write(level: string, message: string, fields: object) {
   const time = new Date().toISOString();

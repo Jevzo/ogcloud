@@ -16,6 +16,7 @@ export const migrations = [
     author_id text not null,
     subject text not null,
     thread_id text unique,
+    team_channel_id text,
     team_message_id text,
     taken_by text,
     opened_at timestamptz not null,

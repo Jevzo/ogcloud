@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { Throttle } from "./throttle.ts";
 
 /** What contributors accept, word by word (D-0385). */
 export interface AgreementText {
@@ -18,8 +19,12 @@ export function agreementText(text: string): AgreementText {
   };
 }
 
+/** Enough of a text's hash to tell it from the others, and for people to compare. */
+export const shortHash = (sha256: string) => sha256.slice(0, 12);
+
 /** Somebody's acceptance, as it is stored. */
 export interface Agreement {
+  /** Whoever opens a pull request names it, which shows that the account at GitHub is theirs. */
   id: number;
   discordId: string;
   discordName: string;
@@ -27,12 +32,16 @@ export interface Agreement {
   githubId: number;
   githubName: string;
   version: number;
+  textSha256: string;
   acceptedAt: Date;
   /** The post about it in the private channel; none while that failed. */
   messageId: string | undefined;
 }
 
-export type NewAgreement = Omit<Agreement, "id" | "version" | "messageId">;
+export type NewAgreement = Omit<
+  Agreement,
+  "id" | "version" | "textSha256" | "messageId"
+>;
 
 export interface GithubUser {
   id: number;
@@ -44,29 +53,37 @@ export interface AgreementStore {
   posted(id: number, messageId: string): Promise<void>;
   /** The newest one of somebody on Discord. */
   ofDiscordUser(discordId: string): Promise<Agreement | undefined>;
-  /** The newest one for an account at GitHub. */
-  ofGithubUser(githubId: number): Promise<Agreement | undefined>;
+  /** All that name an account at GitHub, the newest first. */
+  ofGithubUser(githubId: number): Promise<Agreement[]>;
 }
 
 /** What follows from an acceptance on the server. */
 export interface AgreementDesk {
   /** Posts it in the private channel and answers with the message's id. */
-  post(agreement: Agreement, text: AgreementText): Promise<string>;
+  post(agreement: Agreement): Promise<string>;
   giveRole(discordId: string): Promise<void>;
 }
 
 export type Accepted =
   /** Not complete while the post or the role is missing; accepting is over anyway. */
   | { kind: "accepted"; agreement: Agreement; complete: boolean }
+  | { kind: "other-text" }
+  | { kind: "no-name" }
   | { kind: "no-such-account" }
-  | { kind: "taken" };
+  | { kind: "too-fast" };
 
 export interface Acceptance {
   discordId: string;
   discordName: string;
   realName: string;
   github: string;
+  /** The short hash of the text they were shown. */
+  shown: string;
 }
+
+const shortestName = 3;
+/** GitHub answers 60 questions an hour, for everybody together. */
+export const maxAcceptancesAnHour = 5;
 
 export class Contributors {
   readonly text: AgreementText;
@@ -77,6 +94,7 @@ export class Contributors {
   ) => Promise<GithubUser | undefined>;
   private readonly now: () => Date;
   private readonly report: (problem: string, error: unknown) => void;
+  private readonly pace: Throttle;
 
   constructor(
     text: AgreementText,
@@ -92,25 +110,36 @@ export class Contributors {
     this.findGithubUser = findGithubUser;
     this.now = now;
     this.report = report;
+    this.pace = new Throttle(maxAcceptancesAnHour, now);
   }
 
   async accept(given: Acceptance): Promise<Accepted> {
-    const account = await this.findGithubUser(githubName(given.github));
+    const { discordId, discordName, github, shown } = given;
+    const realName = given.realName.trim();
+    if (shown !== shortHash(this.text.sha256)) return { kind: "other-text" };
+    if (realName.length < shortestName) return { kind: "no-name" };
+    if (!this.pace.allows(discordId)) return { kind: "too-fast" };
+    const account = await this.findGithubUser(githubName(github));
     if (!account) return { kind: "no-such-account" };
-    const holder = await this.store.ofGithubUser(account.id);
-    if (holder && holder.discordId !== given.discordId)
-      return { kind: "taken" };
-    const agreement = await this.store.save(
-      {
-        discordId: given.discordId,
-        discordName: given.discordName,
-        realName: given.realName.trim(),
-        githubId: account.id,
-        githubName: account.name,
-        acceptedAt: this.now(),
-      },
-      this.text,
-    );
+
+    const before = await this.store.ofDiscordUser(discordId);
+    const same =
+      before?.realName === realName &&
+      before.githubId === account.id &&
+      before.textSha256 === this.text.sha256;
+    const agreement = same
+      ? before
+      : await this.store.save(
+          {
+            discordId,
+            discordName,
+            realName,
+            githubId: account.id,
+            githubName: account.name,
+            acceptedAt: this.now(),
+          },
+          this.text,
+        );
     const complete = await this.complete(agreement);
     return { kind: "accepted", agreement, complete };
   }
@@ -122,19 +151,16 @@ export class Contributors {
     return agreement;
   }
 
-  /** Whether whoever opened a pull request agreed, and when. */
-  async ofGithubAccount(name: string): Promise<Agreement | undefined> {
+  /** Everybody who agreed under an account at GitHub. Anybody can name one, so the pull request's own number decides. */
+  async ofGithubAccount(name: string): Promise<Agreement[]> {
     const account = await this.findGithubUser(githubName(name));
-    return account && this.store.ofGithubUser(account.id);
+    return account ? this.store.ofGithubUser(account.id) : [];
   }
 
   private async complete(agreement: Agreement): Promise<boolean> {
     try {
       if (agreement.messageId === undefined)
-        await this.store.posted(
-          agreement.id,
-          await this.desk.post(agreement, this.text),
-        );
+        await this.store.posted(agreement.id, await this.desk.post(agreement));
       await this.desk.giveRole(agreement.discordId);
       return true;
     } catch (error) {

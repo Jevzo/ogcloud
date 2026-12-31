@@ -6,6 +6,7 @@ To send in code:
 
 1. **Talk about it first** on the Discord, unless it is small, so that nobody builds the same thing twice.
 2. **Accept the [contributor agreement](apps/support-bot/agreement.md)** once: type `/contribute` on the Discord and name your GitHub
-   account. Your code stays yours, and OgCloud may use it for good. Pull requests from accounts that did not accept it cannot be merged.
+   account. Your code stays yours, and OgCloud may use it for good. Write the number you get into your first pull request, as
+   "Contributor agreement #12": it shows that the account is yours. Without it nothing can be merged.
 3. **Check it** with `mise run check` (`mise install` gets every tool), and write commit messages as
    [Conventional Commits](https://www.conventionalcommits.org), such as `fix(gateway): …`.

@@ -9,6 +9,8 @@ spec:
   # Two would answer everything twice.
   replicas: 1
   serviceName: support-bot
+  # Otherwise a pod that never got ready is replaced by no update, not even by the one that repairs it.
+  podManagementPolicy: Parallel
   selector:
     matchLabels: &labels
       app.kubernetes.io/name: support-bot

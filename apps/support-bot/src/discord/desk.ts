@@ -10,9 +10,9 @@ import {
   ThreadAutoArchiveDuration,
   userMention,
 } from "discord.js";
-import type { Agreement, AgreementDesk, AgreementText } from "../agreement.ts";
+import type { Agreement, AgreementDesk } from "../agreement.ts";
 import type { Settings, SettingsStore } from "../settings.ts";
-import type { Ticket, TicketDesk, TicketForm } from "../tickets.ts";
+import type { TeamPost, Ticket, TicketDesk, TicketForm } from "../tickets.ts";
 import { t } from "./texts.ts";
 import {
   agreementPost,
@@ -78,10 +78,11 @@ export class Desk implements TicketDesk, AgreementDesk {
     ticket: Ticket,
     form: TicketForm,
     helpers: string[],
-  ): Promise<string> {
+  ): Promise<TeamPost> {
     const { teamChannelId } = await this.settings();
     const channel = await this.channel(teamChannelId);
-    return (await channel.send(teamPost(ticket, form, helpers))).id;
+    const message = await channel.send(teamPost(ticket, form, helpers));
+    return { channelId: teamChannelId, messageId: message.id };
   }
 
   async sayTeamNotTold(threadId: string): Promise<void> {
@@ -95,10 +96,11 @@ export class Desk implements TicketDesk, AgreementDesk {
   }
 
   async refreshTeamPost(ticket: Ticket): Promise<void> {
-    if (!ticket.teamMessageId) return;
-    const { teamChannelId } = await this.settings();
-    const messages = (await this.channel(teamChannelId)).messages;
-    const message = await found(messages.fetch(ticket.teamMessageId));
+    if (!ticket.teamPost) return;
+    const { channelId, messageId } = ticket.teamPost;
+    const channel = await found((await this.guild).channels.fetch(channelId));
+    if (!channel?.isTextBased()) return;
+    const message = await found(channel.messages.fetch(messageId));
     const [shown] = message?.embeds ?? [];
     if (!message || !shown) return;
     const view = EmbedBuilder.from(shown);
@@ -110,19 +112,21 @@ export class Desk implements TicketDesk, AgreementDesk {
     await message.edit({ embeds: [view], components: ticketActions(ticket) });
   }
 
-  async letIn(ticket: Ticket, helperId: string, first: boolean): Promise<void> {
-    const thread = await this.thread(ticket.threadId ?? "");
-    if (!thread) return;
-    if (thread.archived) await thread.setArchived(false);
-    await thread.members.add(helperId);
-    if (first)
-      await thread.send({
-        content: t("tickets.letIn", {
-          author: userMention(ticket.authorId),
-          helper: userMention(helperId),
-        }),
-        allowedMentions: { users: [ticket.authorId] },
-      });
+  async letIn(threadId: string, helperId: string): Promise<void> {
+    const thread = await this.thread(threadId);
+    // One that lay still for a week takes nobody in before it is opened again.
+    if (thread?.archived) await thread.setArchived(false);
+    await thread?.members.add(helperId);
+  }
+
+  async sayWhoHelps(ticket: Ticket, helperId: string): Promise<void> {
+    await (await this.thread(ticket.threadId ?? ""))?.send({
+      content: t("tickets.letIn", {
+        author: userMention(ticket.authorId),
+        helper: userMention(helperId),
+      }),
+      allowedMentions: { users: [ticket.authorId] },
+    });
   }
 
   async closeThread(threadId: string): Promise<void> {
@@ -138,10 +142,10 @@ export class Desk implements TicketDesk, AgreementDesk {
     return member?.roles.cache.has(supportRoleId) ?? false;
   }
 
-  async post(agreement: Agreement, text: AgreementText): Promise<string> {
+  async post(agreement: Agreement): Promise<string> {
     const { agreementChannelId } = await this.settings();
     const channel = await this.channel(agreementChannelId);
-    return (await channel.send(agreementPost(agreement, text))).id;
+    return (await channel.send(agreementPost(agreement))).id;
   }
 
   async giveRole(discordId: string): Promise<void> {

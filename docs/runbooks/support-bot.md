@@ -10,9 +10,12 @@ network reaches.
 | `/ticket`, or the button in the ticket channel | everybody | Opens a private thread for its author and the helpers |
 | `/close` | the ticket's author, helpers | Ends a ticket |
 | `/support on`, `off`, `status` | helpers | Whether a new ticket mentions them, who is on duty and what waits |
-| `/contribute` | everybody | The contributor agreement (D-0385), which gives the contributor role |
-| `/contributor <github>` | whoever sees the agreements' channel | Whether the author of a pull request agreed |
+| `/contribute` | everybody | The contributor agreement (D-0385), which gives the contributor role and a number |
+| `/contributor <github>` | whoever sees the agreements' channel | Who agreed under that account at GitHub, with their numbers |
 | `/setup` | administrators | Chooses the roles and channels, and says which right is missing |
+
+Before you merge a pull request, look for "Contributor agreement #<number>" in it and compare it with `/contributor`. The number
+goes from Discord to the account at GitHub, which shows that both belong to the same person: anybody can name anybody's account.
 
 ## The first time
 
@@ -57,15 +60,15 @@ kubectl -n ogcloud-support logs support-bot-0 -c bot
 Its database goes with the server. Save it first, and keep the file as private as the names in it:
 
 ```sh
-ssh root@<server> "kubectl -n ogcloud-support exec support-bot-0 -c postgres -- pg_dump -U support --clean --if-exists support" \
-  > ~/.config/ogcloud-support/database.sql
+(umask 077 && ssh root@<server> "kubectl -n ogcloud-support exec support-bot-0 -c postgres -- pg_dump -U support support" \
+  > ~/.config/ogcloud-support/database.sql)
 ```
 
-After the next start, put it back and restart the bot:
+After the next start, put it back in place of the empty one and restart the bot:
 
 ```sh
-ssh root@<server> "kubectl -n ogcloud-support exec -i support-bot-0 -c postgres -- psql -U support -q -v ON_ERROR_STOP=1 support" \
-  < ~/.config/ogcloud-support/database.sql
+(echo "drop schema public cascade; create schema public;" && cat ~/.config/ogcloud-support/database.sql) |
+  ssh root@<server> "kubectl -n ogcloud-support exec -i support-bot-0 -c postgres -- psql -U support -q -v ON_ERROR_STOP=1 --single-transaction support"
 ssh root@<server> "kubectl -n ogcloud-support rollout restart statefulset/support-bot"
 ```
 
@@ -73,7 +76,8 @@ ssh root@<server> "kubectl -n ogcloud-support rollout restart statefulset/suppor
 
 - **Agreements** for good, each with the text it was about: name, Discord, GitHub, time. They also stand in the agreements'
   channel. To change the text, edit `apps/support-bot/agreement.md` and raise its version; who accepted an older one stays bound to
-  that one.
+  that one. Whoever never sent in anything may have theirs deleted: remove its post, and with its number run
+  `kubectl -n ogcloud-support exec support-bot-0 -c postgres -- psql -U support -c "delete from agreements where id = <number>"`.
 - **Tickets**: author, subject, helper and times, until 90 days after they were closed. What was written is in the threads, on
   Discord alone.
 - **Who is on duty.**

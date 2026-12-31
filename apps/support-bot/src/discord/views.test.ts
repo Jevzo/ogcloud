@@ -9,7 +9,7 @@ import {
   agreementPost,
   answer,
   askForm,
-  contributorLine,
+  contributorsOf,
   panel,
   teamPost,
   threadName,
@@ -44,7 +44,7 @@ const ticket: Ticket = {
   authorId: author,
   subject: "s".repeat(80),
   threadId: "1",
-  teamMessageId: undefined,
+  teamPost: undefined,
   takenBy: undefined,
   openedAt: new Date(0),
   closed: false,
@@ -55,6 +55,7 @@ const form: TicketForm = {
   release: "r".repeat(40),
   text: "[all fine](https://example.com) ".repeat(125),
 };
+const text = agreementText(`Version 1\n${"x".repeat(4000)}`);
 const agreement: Agreement = {
   id: 1,
   discordId: author,
@@ -63,23 +64,39 @@ const agreement: Agreement = {
   githubId: 7,
   githubName: "rita",
   version: 1,
+  textSha256: text.sha256,
   acceptedAt: new Date(0),
   messageId: undefined,
 };
-const text = agreementText(`Version 1\n${"x".repeat(4000)}`);
 
 test("Discord takes every command and every form", () => {
   for (const command of commands) admitted(command);
-  for (const view of [ticketForm(), agreementForm(), askForm(), panel()])
+  for (const view of [
+    ticketForm(),
+    agreementForm("0123456789ab"),
+    askForm(),
+    panel(),
+  ])
     admitted(view);
 });
 
-test("the longest ticket fits, and its links show where they lead", () => {
+test("the longest ticket fits, and one without its text as well", () => {
   assert.ok(threadName(ticket).length <= 100);
-  const post = welcome(ticket, form);
-  admitted(post);
-  assert.match(post.embeds[0]?.data.description ?? "", /^\\\[all fine\]\(/);
+  admitted(welcome(ticket, form));
+  admitted(teamPost(ticket, { ...form, text: "", release: "" }, []));
   admitted(teamPost(ticket, form, Array(50).fill(author)));
+});
+
+test("no link hides where it leads", () => {
+  for (const text of [
+    "[a](http://x) and [https://discord.com/login](https://evil.example)",
+    "\\[https://discord.com/login](https://evil.example)",
+    "[https://discord.com\n/login](https://evil.example)",
+  ]) {
+    const [shown] = teamPost(ticket, { ...form, text }, []).embeds;
+    assert.ok(shown?.data.description);
+    assert.ok(!shown.data.description.includes("]("), text);
+  }
 });
 
 test("only those on duty are mentioned, whatever a ticket says", () => {
@@ -91,8 +108,8 @@ test("only those on duty are mentioned, whatever a ticket says", () => {
 test("an agreement is offered, posted and looked up", () => {
   admitted(agreementOffer(text, undefined));
   admitted(agreementOffer(text, agreement));
-  admitted(agreementPost(agreement, text));
-  assert.match(contributorLine(agreement), /Rita Example/);
+  admitted(agreementPost(agreement));
+  assert.match(contributorsOf([agreement]), /#1.*Rita Example/);
 });
 
 test("an answer from the docs fits, however long its sections are", () => {

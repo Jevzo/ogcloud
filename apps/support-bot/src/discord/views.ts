@@ -6,7 +6,6 @@ import {
   type ColorResolvable,
   channelMention,
   EmbedBuilder,
-  escapeMarkdown,
   hyperlink,
   LabelBuilder,
   ModalBuilder,
@@ -16,21 +15,24 @@ import {
   time,
   userMention,
 } from "discord.js";
-import type { Agreement, AgreementText } from "../agreement.ts";
+import { type Agreement, type AgreementText, shortHash } from "../agreement.ts";
 import type { Hit } from "../search.ts";
 import type { Ticket, TicketForm } from "../tickets.ts";
 import { t } from "./texts.ts";
 
-/** What the buttons and forms are called between Discord and the bot. */
+/** What the buttons and forms are called between Discord and the bot; what they are about may follow, see [idOf]. */
 export const ids = {
-  openTicket: "ticket:open",
-  ticketForm: "ticket:form",
-  takeTicket: "ticket:take:",
-  closeTicket: "ticket:close",
-  acceptAgreement: "agreement:open",
-  agreementForm: "agreement:form",
-  askForm: "ask:form",
+  openTicket: "ticket-open",
+  ticketForm: "ticket-form",
+  takeTicket: "ticket-take",
+  closeTicket: "ticket-close",
+  acceptAgreement: "agreement-open",
+  agreementForm: "agreement-form",
+  askForm: "ask-form",
 } as const;
+
+export const idOf = (action: string, about: string | number) =>
+  `${action}/${about}`;
 
 /** The fields of the forms. */
 export const fields = {
@@ -53,30 +55,16 @@ const maxThreadName = 100;
 const maxFormText = 4000;
 
 const maxSnippet = 600;
+const maxAgreements = 5;
 /** Of a ticket's text, what the team reads before it opens the ticket. */
 const maxTeaser = 1000;
 
 const cut = (text: string, length: number) =>
   text.length > length ? `${text.slice(0, length - 1)}…` : text;
 
-/** What somebody typed, without links that hide where they lead. */
+/** What somebody typed. A link's text and target are kept apart by nothing visible, so that no link hides where it leads. */
 const typed = (text: string, length: number) =>
-  cut(
-    escapeMarkdown(text, {
-      bold: false,
-      italic: false,
-      underline: false,
-      strikethrough: false,
-      spoiler: false,
-      codeBlock: false,
-      inlineCode: false,
-      codeBlockContent: false,
-      inlineCodeContent: false,
-      escape: false,
-      maskedLink: true,
-    }),
-    length,
-  );
+  cut(text.replaceAll("](", "]\u200b("), length);
 
 const day = (date: Date) => time(date, TimestampStyles.LongDate);
 const embed = () => new EmbedBuilder().setColor(accent);
@@ -140,7 +128,7 @@ export const ticketForm = () =>
 const ticketEmbed = (ticket: Ticket, form: TicketForm, length: number) => {
   const view = embed()
     .setTitle(typed(ticketTitle(ticket), 256))
-    .setDescription(typed(form.text, length))
+    .setDescription(typed(form.text, length) || null)
     .addFields({
       name: t("tickets.post.from"),
       value: userMention(form.authorId),
@@ -201,7 +189,7 @@ export const ticketActions = ({ id, closed, takenBy }: Ticket) =>
     : [
         buttons(
           new ButtonBuilder()
-            .setCustomId(`${ids.takeTicket}${id}`)
+            .setCustomId(idOf(ids.takeTicket, id))
             .setLabel(takenBy ? t("tickets.join") : t("tickets.take"))
             .setStyle(takenBy ? ButtonStyle.Secondary : ButtonStyle.Primary),
         ),
@@ -214,14 +202,14 @@ export const ticketLinks = (tickets: Ticket[]) =>
     .join("\n");
 
 export const agreementOffer = (
-  { text }: AgreementText,
+  { text, sha256 }: AgreementText,
   before: Agreement | undefined,
 ) => ({
   embeds: [embed().setDescription(text)],
   components: [
     buttons(
       new ButtonBuilder()
-        .setCustomId(ids.acceptAgreement)
+        .setCustomId(idOf(ids.acceptAgreement, shortHash(sha256)))
         .setLabel(before ? t("agreement.acceptAgain") : t("agreement.accept"))
         .setStyle(before ? ButtonStyle.Secondary : ButtonStyle.Primary),
       new ButtonBuilder()
@@ -232,15 +220,17 @@ export const agreementOffer = (
   ],
   ...(before && {
     content: t("agreement.before", {
+      id: before.id,
       date: day(before.acceptedAt),
       github: before.githubName,
     }),
   }),
 });
 
-export const agreementForm = () =>
+/** [shown] is the short hash of the text that stood above the button. */
+export const agreementForm = (shown: string) =>
   new ModalBuilder()
-    .setCustomId(ids.agreementForm)
+    .setCustomId(idOf(ids.agreementForm, shown))
     .setTitle(t("agreement.form.title"))
     .addLabelComponents(
       new LabelBuilder()
@@ -267,7 +257,7 @@ export const agreementForm = () =>
         .setCheckboxComponent((box) => box.setCustomId(fields.confirm)),
     );
 
-export const agreementPost = (agreement: Agreement, text: AgreementText) => ({
+export const agreementPost = (agreement: Agreement) => ({
   embeds: [
     embed()
       .setTitle(t("agreement.post.title", { id: agreement.id }))
@@ -287,8 +277,8 @@ export const agreementPost = (agreement: Agreement, text: AgreementText) => ({
         {
           name: t("agreement.post.text"),
           value: t("agreement.post.textValue", {
-            version: text.version,
-            hash: text.sha256.slice(0, 12),
+            version: agreement.version,
+            hash: shortHash(agreement.textSha256),
           }),
         },
         {
@@ -299,14 +289,20 @@ export const agreementPost = (agreement: Agreement, text: AgreementText) => ({
   ],
 });
 
-export const contributorLine = (agreement: Agreement) =>
-  t("agreement.someone", {
-    github: agreement.githubName,
-    name: typed(agreement.realName, 200),
-    discord: userMention(agreement.discordId),
-    version: agreement.version,
-    date: day(agreement.acceptedAt),
-  });
+/** All who agreed under one account at GitHub, each with the number that a pull request of theirs names. */
+export const contributorsOf = (agreements: Agreement[]) =>
+  [
+    t("agreement.found", { github: agreements[0]?.githubName }),
+    ...agreements.slice(0, maxAgreements).map((agreement) =>
+      t("agreement.someone", {
+        id: agreement.id,
+        name: typed(agreement.realName, 200),
+        discord: userMention(agreement.discordId),
+        version: agreement.version,
+        date: day(agreement.acceptedAt),
+      }),
+    ),
+  ].join("\n");
 
 export const askForm = () =>
   new ModalBuilder()
@@ -325,7 +321,11 @@ export const askForm = () =>
     );
 
 /** The sections that fit a question, each with its address, or that there are none. */
-export const answer = (hits: Hit[], addressOf: (path: string) => string) => {
+export const answer = (
+  hits: Hit[],
+  addressOf: (path: string) => string,
+  note?: string,
+) => {
   const text = hits
     .map(({ path, page, heading, snippets }) => {
       const title = heading ? `${page} › ${heading}` : page;
@@ -335,16 +335,19 @@ export const answer = (hits: Hit[], addressOf: (path: string) => string) => {
       ].join("\n");
     })
     .join("\n\n");
+  const content = [
+    ...(note ? [note] : []),
+    ...(hits.length > 0 ? [] : [t("ask.nothing")]),
+  ];
   return {
-    ...(hits.length > 0
-      ? {
-          embeds: [
-            embed()
-              .setTitle(t("ask.title"))
-              .setDescription(cut(text, maxDescription)),
-          ],
-        }
-      : { content: t("ask.nothing") }),
+    ...(content.length > 0 && { content: content.join("\n") }),
+    ...(hits.length > 0 && {
+      embeds: [
+        embed()
+          .setTitle(t("ask.title"))
+          .setDescription(cut(text, maxDescription)),
+      ],
+    }),
     components: [
       buttons(
         openTicketButton().setStyle(ButtonStyle.Secondary),

@@ -14,8 +14,8 @@ import { log } from "./log.ts";
 import { PostgresStore } from "./store.ts";
 import { Tickets } from "./tickets.ts";
 
-const hour = 60 * 60_000;
-const retry = 60_000;
+const minute = 60_000;
+const hour = 60 * minute;
 /** Closed tickets say who asked for help and when, which nobody needs for long. */
 const keepClosedTickets = 90 * 24 * hour;
 /** The database beside the bot stops only after it, within the same 30 seconds. */
@@ -42,10 +42,11 @@ const health = serveHealth(config.healthPort, connection);
 
 const desk = new Desk(client, config.guildId, store);
 const docs = new Docs(config.docsTexts);
+const tickets = new Tickets(store, store, desk, now, report);
 const bot = new Bot(
   config.guildId,
   desk,
-  new Tickets(store, store, desk, now, report),
+  tickets,
   new Contributors(
     agreementText(
       readFileSync(new URL("../agreement.md", import.meta.url), "utf8"),
@@ -87,22 +88,35 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
     // Discord may be out of reach, and then never answers the goodbye.
     setTimeout(() => process.exit(), longestGoodbye).unref();
     health.close();
+    await bot.idle();
     await client.destroy();
     await pool.end();
   });
 
 await client.login(config.token);
 
-while (!stopping.signal.aborted) {
-  let next = hour;
-  try {
-    await docs.refresh();
-  } catch (error) {
-    log.error("the docs were not read", error);
-    next = retry;
+/** Does its work now and then again and again until the bot stops, sooner after a failure. */
+async function keepDoing(
+  what: string,
+  interval: number,
+  work: () => Promise<void>,
+) {
+  while (!stopping.signal.aborted) {
+    let next = interval;
+    try {
+      await work();
+    } catch (error) {
+      log.error(`${what} failed`, error);
+      next = minute;
+    }
+    await pause(next, undefined, { signal: stopping.signal }).catch(() => {});
   }
-  await store
-    .forgetClosedBefore(new Date(Date.now() - keepClosedTickets))
-    .catch((error) => log.error("old tickets were not forgotten", error));
-  await pause(next, undefined, { signal: stopping.signal }).catch(() => {});
 }
+
+await Promise.all([
+  keepDoing("reading the docs", hour, () => docs.refresh()),
+  keepDoing("looking after the tickets", 5 * minute, async () => {
+    await tickets.makeUp();
+    await store.forgetClosedBefore(new Date(Date.now() - keepClosedTickets));
+  }),
+]);

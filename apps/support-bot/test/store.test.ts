@@ -93,7 +93,7 @@ test("helpers go on and off, twice as well", async () => {
 test("a ticket goes its way", async () => {
   const added = await store.add(form, at("2026-01-01T10:00:00Z"));
   await store.setThread(added.id, "thread");
-  await store.setTeamMessage(added.id, "post");
+  await store.setTeamPost(added.id, { channelId: "team", messageId: "post" });
   const other = await store.add(
     { ...form, authorId: "other" },
     at("2026-01-01T09:00:00Z"),
@@ -114,10 +114,13 @@ test("a ticket goes its way", async () => {
   assert.deepEqual(await store.ofThread("thread"), {
     ...added,
     threadId: "thread",
-    teamMessageId: "post",
+    teamPost: { channelId: "team", messageId: "post" },
     takenBy: taken[0] ? "a" : "b",
     closed: true,
   });
+
+  await store.close(other.id, at("2027-01-01T10:00:00Z"));
+  assert.equal(await store.take(other.id, "a"), false);
 
   await store.remove(other.id);
   assert.deepEqual(await store.openOnes(), []);
@@ -139,15 +142,18 @@ test("an agreement keeps the text it was about, and the newest one counts", asyn
   const old = agreementText("Version 1\nold");
   const first = await store.save(given, old);
   await store.save({ ...given, discordId: "2", githubId: 8 }, old);
-  assert.deepEqual(await store.ofGithubUser(7_000_000_000), first);
+  assert.deepEqual(await store.ofGithubUser(7_000_000_000), [first]);
+  assert.deepEqual(await store.ofGithubUser(9), []);
 
-  const second = await store.save(given, agreementText("Version 2\nnew"));
+  const newer = agreementText("Version 2\nnew");
+  const second = await store.save(given, newer);
   await store.posted(second.id, "post");
 
   assert.deepEqual(await store.ofDiscordUser("1"), {
     ...given,
     id: second.id,
     version: 2,
+    textSha256: newer.sha256,
     messageId: "post",
   });
   assert.equal(await store.ofDiscordUser("3"), undefined);

@@ -100,7 +100,8 @@ export class DocsIndex {
 
   /** The sections that answer [question] best, the best one first; none when the docs say nothing about it. */
   search(question: string): Hit[] {
-    const asked = words(tellingPart(question));
+    const telling = tellingPart(question);
+    const asked = words(telling);
     const distinct = [...new Set(asked)];
     const wholeQuestion = ` ${asked.join(" ")} `;
     const total = distinct.reduce((sum, word) => sum + this.rarity(word), 0);
@@ -120,7 +121,7 @@ export class DocsIndex {
           block,
           fits: quotes.length > 0 || covered >= total * minCovered,
           score:
-            (block.topic?.named.test(question) === false ? unnamedTopic : 1) *
+            (block.topic?.named.test(telling) === false ? unnamedTopic : 1) *
             (this.score(block, this.blockLength, distinct) +
               pageShare * this.score(block.whole, this.pageLength, distinct) +
               quoteBonus * bonus),

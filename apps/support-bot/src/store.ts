@@ -7,13 +7,20 @@ import type {
 } from "./agreement.ts";
 import { migrations } from "./schema.ts";
 import type { Settings, SettingsStore } from "./settings.ts";
-import type { DutyStore, Ticket, TicketForm, TicketStore } from "./tickets.ts";
+import type {
+  DutyStore,
+  TeamPost,
+  Ticket,
+  TicketForm,
+  TicketStore,
+} from "./tickets.ts";
 
 interface TicketRow {
   id: number;
   author_id: string;
   subject: string;
   thread_id: string | null;
+  team_channel_id: string | null;
   team_message_id: string | null;
   taken_by: string | null;
   opened_at: Date;
@@ -29,6 +36,7 @@ interface AgreementRow {
   github_id: string;
   github_name: string;
   version: number;
+  text_sha256: string;
   accepted_at: Date;
   message_id: string | null;
 }
@@ -158,16 +166,19 @@ export class PostgresStore
     ]);
   }
 
-  async setTeamMessage(id: number, messageId: string): Promise<void> {
+  async setTeamPost(
+    id: number,
+    { channelId, messageId }: TeamPost,
+  ): Promise<void> {
     await this.pool.query(
-      "update tickets set team_message_id = $2 where id = $1",
-      [id, messageId],
+      "update tickets set team_channel_id = $2, team_message_id = $3 where id = $1",
+      [id, channelId, messageId],
     );
   }
 
   async take(id: number, helperId: string): Promise<boolean> {
     const { rowCount } = await this.pool.query(
-      "update tickets set taken_by = $2 where id = $1 and taken_by is null",
+      "update tickets set taken_by = $2 where id = $1 and taken_by is null and closed_at is null",
       [id, helperId],
     );
     return rowCount === 1;
@@ -217,23 +228,23 @@ export class PostgresStore
   }
 
   async ofDiscordUser(discordId: string): Promise<Agreement | undefined> {
-    return this.newestAgreement("discord_id = $1", discordId);
+    return (await this.agreements("discord_id = $1", discordId))[0];
   }
 
-  async ofGithubUser(githubId: number): Promise<Agreement | undefined> {
-    return this.newestAgreement("github_id = $1", githubId);
+  async ofGithubUser(githubId: number): Promise<Agreement[]> {
+    return this.agreements("github_id = $1", githubId);
   }
 
-  private async newestAgreement(
+  private async agreements(
     condition: string,
     value: string | number,
-  ): Promise<Agreement | undefined> {
-    const row = await this.first<AgreementRow>(
+  ): Promise<Agreement[]> {
+    const { rows } = await this.pool.query<AgreementRow>(
       `select agreements.*, version from agreements join agreement_texts on text_sha256 = sha256
-       where ${condition} order by id desc limit 1`,
+       where ${condition} order by id desc`,
       [value],
     );
-    return row && agreementOf(row);
+    return rows.map(agreementOf);
   }
 
   private async first<Row extends QueryResultRow>(
@@ -280,7 +291,10 @@ const ticketOf = (row: TicketRow): Ticket => ({
   authorId: row.author_id,
   subject: row.subject,
   threadId: row.thread_id ?? undefined,
-  teamMessageId: row.team_message_id ?? undefined,
+  teamPost:
+    row.team_channel_id && row.team_message_id
+      ? { channelId: row.team_channel_id, messageId: row.team_message_id }
+      : undefined,
   takenBy: row.taken_by ?? undefined,
   openedAt: row.opened_at,
   closed: row.closed_at !== null,
@@ -294,6 +308,7 @@ const agreementOf = (row: AgreementRow): Agreement => ({
   githubId: Number(row.github_id),
   githubName: row.github_name,
   version: row.version,
+  textSha256: row.text_sha256,
   acceptedAt: row.accepted_at,
   messageId: row.message_id ?? undefined,
 });

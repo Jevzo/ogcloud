@@ -10,10 +10,12 @@ on_host() { ssh "${ssh_args[@]}" "$@"; }
 
 on_host kubectl apply -f - <deploy/support-bot/namespace.yaml
 if [ "${1:-}" = --token ]; then
-  # From stdin into the file kubectl reads, so it stands on no command line.
+  token=$(tr -d '[:space:]')
+  [ -n "$token" ] || { echo "stdin holds no token" >&2; exit 1; }
+  # Through stdin once more, so it stands on no command line.
   on_host 'set -euo pipefail
-    tr -d "[:space:]" | kubectl -n ogcloud-support create secret generic support-bot-discord --from-file=token=/dev/stdin \
-      --dry-run=client -o yaml | kubectl apply -f -'
+    kubectl -n ogcloud-support create secret generic support-bot-discord --from-file=token=/dev/stdin \
+      --dry-run=client -o yaml | kubectl apply -f -' <<<"$token"
 fi
 
 case $(on_host uname -m) in
@@ -34,4 +36,5 @@ sed "s|$image:TAG|$image:$tag|" deploy/support-bot/support-bot.yaml | on_host ku
 [ "${1:-}" != --token ] || on_host kubectl -n ogcloud-support rollout restart statefulset/support-bot
 on_host kubectl -n ogcloud-support rollout status statefulset/support-bot --timeout=5m
 
-on_host "k3s ctr -n k8s.io images ls -q name~=$image: | grep -v ':$tag\$' | xargs -r k3s ctr -n k8s.io images rm"
+# By way of the kubelet's own store, which drops an image's layers too. A tag says what is in it, so no other image is the same.
+on_host "k3s ctr -n k8s.io images ls -q name~=$image: | grep -v ':$tag\$' | xargs -r k3s crictl rmi"
