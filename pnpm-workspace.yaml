@@ -39,7 +39,7 @@ catalog:
   fumadocs-openapi: 13.0.2
   fumadocs-ui: 17.0.6
   i18next: 27.2.13
-  i18next-cli: 1.98.0
+  i18next-cli: 1.100.0
   jscpd: 5.4.3
   lean-qr: 2.7.4
   lucide-react: 1.94.0
@@ -70,3 +70,7 @@ allowBuilds:
 overrides:
   bedrock-protocol>raknet-native: "-"
   prismarine-xbox-services: "link:./testing/e2e/stubs/prismarine-xbox-services"
+  # What the API client's generator and the test bots' Minecraft client ask for has known holes.
+  "orval>js-yaml": 4.3.3
+  "@azure/msal-node>uuid": 11.1.1
+  "yggdrasil>uuid": 11.1.1
