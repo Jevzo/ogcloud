@@ -11,6 +11,7 @@ import {
 import { createCodeUsageGeneratorRegistry } from "fumadocs-openapi/requests/generators";
 import { curl } from "fumadocs-openapi/requests/generators/curl";
 import { createOpenAPIPage } from "fumadocs-openapi/ui";
+import { Callout } from "fumadocs-ui/components/callout";
 import { Fragment, type ReactNode } from "react";
 import { anchor, loadContract } from "../api/contract.ts";
 
@@ -60,21 +61,24 @@ const methodColours: Record<string, string> = {
 };
 
 function CallText() {
-  const { title, description, method, path, security, ...call } =
+  const { title, description, method, path, security, operation, ...call } =
     useOperation();
   const { Heading, Markdown } = useComponents();
   const id = anchor(title);
   const answer = call.responses[0];
+  const text = description && <Markdown md={description} />;
   return (
     <section className="flex flex-col gap-x-8 gap-y-4 @4xl:flex-row @4xl:items-start">
       <div className="prose-no-margin flex min-w-0 flex-1 flex-col gap-4">
         <Heading id={id} depth={2} className="my-0!">
           {title}
         </Heading>
-        {description && (
-          <div className="prose-no-margin">
-            <Markdown md={description} />
-          </div>
+        {operation.deprecated ? (
+          <Callout type="warn" title="Marked for removal" className="my-0!">
+            {text}
+          </Callout>
+        ) : (
+          text && <div className="prose-no-margin">{text}</div>
         )}
         <p className="not-prose overflow-x-auto rounded-lg border bg-fd-card px-3 py-2.5 font-mono text-[0.8125rem] whitespace-nowrap">
           <span
