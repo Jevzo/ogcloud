@@ -1,5 +1,5 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { areas } from "../src/api/contract.ts";
 import { siteUrl as docsUrl, sourceUrl } from "../src/site.ts";
 
@@ -19,7 +19,7 @@ const attributes = (html: string, name: string) =>
 const frames = ["404.html", "sdk/navigation.html"];
 const pages = new Map(
   globSync("**/*.html", { cwd: site, exclude: frames }).map((file) => [
-    `/${file.replace(/(^|\/)index\.html$/, "$1")}`,
+    `/${file.replaceAll(sep, "/").replace(/(^|\/)index\.html$/, "$1")}`,
     readFileSync(join(site, file), "utf8"),
   ]),
 );
@@ -32,7 +32,7 @@ function problem(link: string, from: string): string | undefined {
       ? undefined
       : "no such file in the repository";
   if (link.startsWith(docsUrl)) {
-    const page = join(docs, new URL(link).pathname).replace(/\/$/, "");
+    const page = join(docs, new URL(link).pathname.replace(/\/$/, ""));
     return existsSync(join(page, "index.mdx")) ||
       existsSync(`${page}.mdx`) ||
       areas.some(({ file }) => page === join(docs, "api", file))
