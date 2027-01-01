@@ -49,6 +49,10 @@
     "title": "From the docs",
     "unread": "The docs do not answer right now. Try again in a few minutes, or open a ticket."
   },
+  "changelog": {
+    "source": "On GitHub",
+    "title": "OgCloud {{version}} is out"
+  },
   "commands": {
     "ask": "Find the page that answers your question or explains an error",
     "askLog": "A log file with the error in it",
@@ -59,32 +63,35 @@
     "contributorGithub": "Their name on GitHub",
     "setup": "Choose the roles and channels this bot uses",
     "setupAgreements": "Where accepted agreements are posted. Only for the team",
+    "setupChangelog": "Where new releases of OgCloud are posted",
     "setupContributor": "The role contributors get",
-    "setupSupport": "The role of the people who help",
+    "setupSupport": "The role of whoever is on duty. New tickets mention it",
     "setupTeam": "Where new tickets are announced to the people who help. Only for them",
     "setupTickets": "Where people open tickets. Each becomes a private thread there",
     "support": "Go on or off duty",
-    "supportOff": "New tickets no longer mention you",
-    "supportOn": "Every new ticket mentions you",
+    "supportOff": "Give the support role back: new tickets no longer mention you",
+    "supportOn": "Get the support role: every new ticket mentions you",
     "supportStatus": "See who is on duty and which tickets wait",
     "ticket": "Ask for help. Only you and the people who help see it"
   },
   "common": {
     "failed": "Something went wrong here. Try again in a moment.",
-    "helpersOnly": "Only {{role}} can do that.",
+    "helpersOnly": "Only moderators and {{role}} can do that.",
     "notSetUp": "An admin has to run `/setup` first.",
     "teamOnly": "Only OgCloud's team can do that."
   },
   "duty": {
     "more": "and {{more}} more",
-    "nobody": "Nobody is on duty.",
     "nothingWaits": "No ticket waits.",
-    "off": "You are off duty. New tickets no longer mention you.",
-    "on": "You are on duty. Every new ticket mentions you.",
+    "off": "You are off duty: {{role}} is gone, and new tickets no longer mention you.",
+    "on": "You are on duty: you have {{role}}, which every new ticket mentions.",
     "waiting": "These tickets wait for somebody:",
-    "who": "On duty: {{helpers}}"
+    "who_one": "{{count}} person is on duty as {{role}}.",
+    "who_other": "{{count}} people are on duty as {{role}}.",
+    "who_zero": "Nobody is on duty: nobody has {{role}}."
   },
   "setup": {
+    "changelog": "New releases are posted in {{channel}}.",
     "done": "All set. People open tickets in {{channel}} now.",
     "everyone": "Choose a role that not everybody has.",
     "manageRoles": "Give me the right **Manage Roles**.",
@@ -95,6 +102,7 @@
       "CreatePrivateThreads": "Create Private Threads",
       "EmbedLinks": "Embed Links",
       "ManageThreads": "Manage Threads",
+      "MentionEveryone": "Mention @everyone, @here and All Roles",
       "ReadMessageHistory": "Read Message History",
       "SendMessages": "Send Messages",
       "SendMessagesInThreads": "Send Messages in Threads",

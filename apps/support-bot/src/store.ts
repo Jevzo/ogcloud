@@ -5,15 +5,10 @@ import type {
   AgreementText,
   NewAgreement,
 } from "./agreement.ts";
+import type { ChangelogStore } from "./changelog.ts";
 import { migrations } from "./schema.ts";
 import type { Settings, SettingsStore } from "./settings.ts";
-import type {
-  DutyStore,
-  TeamPost,
-  Ticket,
-  TicketForm,
-  TicketStore,
-} from "./tickets.ts";
+import type { TeamPost, Ticket, TicketForm, TicketStore } from "./tickets.ts";
 
 interface TicketRow {
   id: number;
@@ -46,7 +41,7 @@ const migrationLock = 384;
 
 /** What the bot remembers, in a PostgreSQL of its own (D-0384). */
 export class PostgresStore
-  implements TicketStore, DutyStore, AgreementStore, SettingsStore
+  implements TicketStore, AgreementStore, SettingsStore, ChangelogStore
 {
   private readonly pool: Pool;
 
@@ -73,7 +68,7 @@ export class PostgresStore
   }
 
   async settings(): Promise<Settings | undefined> {
-    const row = await this.first<Record<string, string>>(
+    const row = await this.first<Record<string, string | null>>(
       "select * from settings",
     );
     if (!row) return undefined;
@@ -84,6 +79,7 @@ export class PostgresStore
       ticketChannelId: of("ticket_channel_id"),
       teamChannelId: of("team_channel_id"),
       agreementChannelId: of("agreement_channel_id"),
+      changelogChannelId: row.changelog_channel_id ?? undefined,
       panelMessageId: of("panel_message_id"),
     };
   }
@@ -93,33 +89,33 @@ export class PostgresStore
       await client.query("delete from settings");
       await client.query(
         `insert into settings (support_role_id, contributor_role_id, ticket_channel_id, team_channel_id,
-           agreement_channel_id, panel_message_id) values ($1, $2, $3, $4, $5, $6)`,
+           agreement_channel_id, changelog_channel_id, panel_message_id) values ($1, $2, $3, $4, $5, $6, $7)`,
         [
           settings.supportRoleId,
           settings.contributorRoleId,
           settings.ticketChannelId,
           settings.teamChannelId,
           settings.agreementChannelId,
+          settings.changelogChannelId,
           settings.panelMessageId,
         ],
       );
     });
   }
 
-  async setOnDuty(userId: string, onDuty: boolean): Promise<void> {
-    await this.pool.query(
-      onDuty
-        ? "insert into helpers_on_duty (user_id) values ($1) on conflict do nothing"
-        : "delete from helpers_on_duty where user_id = $1",
-      [userId],
+  async postedUntil(): Promise<Date | undefined> {
+    const row = await this.first<{ posted_until: Date }>(
+      "select posted_until from changelog",
     );
+    return row?.posted_until;
   }
 
-  async onDuty(): Promise<string[]> {
-    const { rows } = await this.pool.query<{ user_id: string }>(
-      "select user_id from helpers_on_duty order by user_id",
+  async setPostedUntil(time: Date): Promise<void> {
+    await this.pool.query(
+      `insert into changelog (posted_until) values ($1)
+       on conflict (only_row) do update set posted_until = excluded.posted_until`,
+      [time],
     );
-    return rows.map(({ user_id }) => user_id);
   }
 
   async add(form: TicketForm, openedAt: Date): Promise<Ticket> {

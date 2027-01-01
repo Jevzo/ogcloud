@@ -8,11 +8,9 @@ import {
   type MessageContextMenuCommandInteraction,
   MessageFlags,
   type ModalSubmitInteraction,
-  messageLink,
   PermissionFlagsBits,
   type RepliableInteraction,
   roleMention,
-  userMention,
 } from "discord.js";
 import { type Contributors, githubName } from "../agreement.ts";
 import type { Docs } from "../docs.ts";
@@ -23,6 +21,7 @@ import type { Tickets } from "../tickets.ts";
 import { searchMessage } from "./commands.ts";
 import { type Desk, NotSetUp } from "./desk.ts";
 import { setUp } from "./setup.ts";
+import { helps } from "./team.ts";
 import { t } from "./texts.ts";
 import {
   agreementForm,
@@ -34,7 +33,7 @@ import {
   ids,
   ticketForm,
   ticketLinks,
-  ticketTitle,
+  waitingTickets,
 } from "./views.ts";
 
 type Command = ChatInputCommandInteraction<"cached">;
@@ -45,7 +44,6 @@ type Asked = RepliableInteraction<"cached">;
 const ephemeral = { flags: MessageFlags.Ephemeral } as const;
 /** Enough for the log of a server that crashed, and little to read; all files of a message together. */
 const maxLogBytes = 1024 * 1024;
-const maxWaitingShown = 10;
 
 /** Answers what people type and click. */
 export class Bot {
@@ -216,40 +214,21 @@ export class Bot {
 
   private async support(from: Command) {
     await from.deferReply(ephemeral);
-    if (!(await this.fromHelper(from))) return;
+    const { supportRoleId } = await this.desk.settings();
+    const about = { role: roleMention(supportRoleId) };
     const wanted = from.options.getSubcommand();
-    if (wanted !== "status")
-      await this.tickets.setOnDuty(from.user.id, wanted === "on");
-    const helpers = await this.tickets.helpersOnDuty();
-    const said =
-      helpers.length > 0
-        ? t("duty.who", { helpers: helpers.map(userMention).join(", ") })
-        : t("duty.nobody");
-    await from.editReply(
-      [
-        ...(wanted === "on" ? [t("duty.on")] : []),
-        ...(wanted === "off" ? [t("duty.off")] : []),
-        ...(wanted === "status" ? [said] : []),
-        ...(wanted === "off" ? [] : [await this.waiting()]),
-      ].join("\n"),
-    );
-  }
-
-  /** The tickets nobody works on, each with its post, whose button leads into it. */
-  private async waiting(): Promise<string> {
-    const tickets = await this.tickets.waiting();
-    if (tickets.length === 0) return t("duty.nothingWaits");
-    const more = tickets.length - maxWaitingShown;
-    return [
-      t("duty.waiting"),
-      ...tickets.slice(0, maxWaitingShown).map((ticket) => {
-        const { channelId, messageId } = ticket.teamPost ?? {};
-        return channelId && messageId
-          ? `- ${messageLink(channelId, messageId, this.guildId)}`
-          : `- ${ticketTitle(ticket)}`;
-      }),
-      ...(more > 0 ? [t("duty.more", { more })] : []),
-    ].join("\n");
+    if (wanted === "off") {
+      await this.desk.setOnDuty(from.user.id, false);
+      await from.editReply(t("duty.off", about));
+      return;
+    }
+    let said: string;
+    if (wanted === "on") {
+      await this.desk.setOnDuty(from.user.id, true);
+      said = t("duty.on", about);
+    } else said = t("duty.who", { ...about, count: await this.desk.onDuty() });
+    const waiting = waitingTickets(await this.tickets.waiting(), this.guildId);
+    await from.editReply([said, waiting].join("\n"));
   }
 
   private async offerAgreement(from: Command) {
@@ -353,7 +332,7 @@ export class Bot {
 
   private async fromHelper(from: Asked): Promise<boolean> {
     const { supportRoleId } = await this.desk.settings();
-    if (from.member.roles.cache.has(supportRoleId)) return true;
+    if (helps(from.member, supportRoleId)) return true;
     await from.editReply(
       t("common.helpersOnly", { role: roleMention(supportRoleId) }),
     );

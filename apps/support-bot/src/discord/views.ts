@@ -9,6 +9,8 @@ import {
   hyperlink,
   LabelBuilder,
   ModalBuilder,
+  messageLink,
+  roleMention,
   TextInputBuilder,
   TextInputStyle,
   TimestampStyles,
@@ -16,6 +18,8 @@ import {
   userMention,
 } from "discord.js";
 import { type Agreement, type AgreementText, shortHash } from "../agreement.ts";
+import { type Release, releaseNotes } from "../changelog.ts";
+import { repository } from "../github.ts";
 import type { Hit } from "../search.ts";
 import type { Ticket, TicketForm } from "../tickets.ts";
 import { t } from "./texts.ts";
@@ -45,8 +49,7 @@ export const fields = {
   question: "question",
 } as const;
 
-const agreementSource =
-  "https://github.com/Jevzo/ogcloud/blob/main/apps/support-bot/agreement.md";
+const agreementSource = `https://github.com/${repository}/blob/main/apps/support-bot/agreement.md`;
 const accent = themes.light.colours.accent as ColorResolvable;
 
 /** Discord's own limits. */
@@ -56,11 +59,19 @@ const maxFormText = 4000;
 
 const maxSnippet = 600;
 const maxAgreements = 5;
+const maxWaitingShown = 10;
 /** Of a ticket's text, what the team reads before it opens the ticket. */
 const maxTeaser = 1000;
 
 const cut = (text: string, length: number) =>
   text.length > length ? `${text.slice(0, length - 1)}…` : text;
+
+/** As many whole lines as fit. */
+const cutLines = (text: string, length: number) => {
+  if (text.length <= length) return text;
+  const end = text.lastIndexOf("\n", length - 2);
+  return end > 0 ? `${text.slice(0, end)}\n…` : cut(text, length);
+};
 
 /** What somebody typed. A link's text and target are kept apart by nothing visible, so that no link hides where it leads. */
 const typed = (text: string, length: number) =>
@@ -158,14 +169,14 @@ export const welcome = (ticket: Ticket, form: TicketForm) => ({
   ],
 });
 
-/** What tells the team, with a mention for each of those on duty. */
+/** What tells the team. It mentions the role of everybody on duty. */
 export const teamPost = (
   ticket: Ticket,
   form: TicketForm,
-  helpers: string[],
+  supportRoleId: string,
 ) => ({
-  content: helpers.map((id) => userMention(id)).join(" "),
-  allowedMentions: { users: helpers },
+  content: roleMention(supportRoleId),
+  allowedMentions: { roles: [supportRoleId] },
   embeds: [
     ticketEmbed(ticket, form, maxTeaser).addFields({
       name: t("tickets.post.state"),
@@ -200,6 +211,24 @@ export const ticketLinks = (tickets: Ticket[]) =>
     .filter(({ threadId }) => threadId !== undefined)
     .map(({ threadId = "" }) => `- ${channelMention(threadId)}`)
     .join("\n");
+
+/** The tickets nobody works on, each with its post, whose button leads into it. */
+export const waitingTickets = (tickets: Ticket[], guildId: string) => {
+  if (tickets.length === 0) return t("duty.nothingWaits");
+  const more = tickets.length - maxWaitingShown;
+  return [
+    t("duty.waiting"),
+    ...tickets.slice(0, maxWaitingShown).map((ticket) => {
+      const { channelId, messageId } = ticket.teamPost ?? {};
+      const title = `- ${typed(ticketTitle(ticket), 80)}`;
+      // The title too: moderators who are off may not see the team's channel.
+      return channelId && messageId
+        ? `${title} ${messageLink(channelId, messageId, guildId)}`
+        : title;
+    }),
+    ...(more > 0 ? [t("duty.more", { more })] : []),
+  ].join("\n");
+};
 
 export const agreementOffer = (
   { text, sha256 }: AgreementText,
@@ -303,6 +332,25 @@ export const contributorsOf = (agreements: Agreement[]) =>
       }),
     ),
   ].join("\n");
+
+export const releasePost = (release: Release) => ({
+  embeds: [
+    embed()
+      .setTitle(t("changelog.title", { version: release.version }))
+      .setURL(release.address)
+      .setDescription(
+        cutLines(releaseNotes(release.notes), maxDescription) || null,
+      ),
+  ],
+  components: [
+    buttons(
+      new ButtonBuilder()
+        .setURL(release.address)
+        .setLabel(t("changelog.source"))
+        .setStyle(ButtonStyle.Link),
+    ),
+  ],
+});
 
 export const askForm = () =>
   new ModalBuilder()

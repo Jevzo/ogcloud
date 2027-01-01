@@ -11,11 +11,14 @@ import {
   userMention,
 } from "discord.js";
 import type { Agreement, AgreementDesk } from "../agreement.ts";
+import type { ChangelogDesk, Release } from "../changelog.ts";
 import type { Settings, SettingsStore } from "../settings.ts";
 import type { TeamPost, Ticket, TicketDesk, TicketForm } from "../tickets.ts";
+import { helps } from "./team.ts";
 import { t } from "./texts.ts";
 import {
   agreementPost,
+  releasePost,
   teamPost,
   threadName,
   ticketActions,
@@ -27,7 +30,7 @@ import {
 export class NotSetUp extends Error {}
 
 /** Everything the bot does on the server, in the channels and with the roles that `/setup` named. */
-export class Desk implements TicketDesk, AgreementDesk {
+export class Desk implements TicketDesk, AgreementDesk, ChangelogDesk {
   private readonly client: Client;
   private readonly guildId: string;
   private readonly store: SettingsStore;
@@ -74,15 +77,25 @@ export class Desk implements TicketDesk, AgreementDesk {
     return thread !== undefined && !thread.locked;
   }
 
-  async tellTeam(
-    ticket: Ticket,
-    form: TicketForm,
-    helpers: string[],
-  ): Promise<TeamPost> {
-    const { teamChannelId } = await this.settings();
+  async tellTeam(ticket: Ticket, form: TicketForm): Promise<TeamPost> {
+    const { teamChannelId, supportRoleId } = await this.settings();
     const channel = await this.channel(teamChannelId);
-    const message = await channel.send(teamPost(ticket, form, helpers));
+    const message = await channel.send(teamPost(ticket, form, supportRoleId));
     return { channelId: teamChannelId, messageId: message.id };
+  }
+
+  async onDuty(): Promise<number> {
+    const { supportRoleId } = await this.settings();
+    const counts = await (await this.guild).roles.fetchMemberCounts();
+    return counts.get(supportRoleId) ?? 0;
+  }
+
+  /** Gives somebody the support role, or takes it from them. */
+  async setOnDuty(userId: string, onDuty: boolean): Promise<void> {
+    const { supportRoleId } = await this.settings();
+    const { members } = await this.guild;
+    const change = { user: userId, role: supportRoleId };
+    await (onDuty ? members.addRole(change) : members.removeRole(change));
   }
 
   async sayTeamNotTold(threadId: string): Promise<void> {
@@ -139,7 +152,7 @@ export class Desk implements TicketDesk, AgreementDesk {
     const member = await found(
       (await this.guild).members.fetch({ user: userId, force: true }),
     );
-    return member?.roles.cache.has(supportRoleId) ?? false;
+    return member !== undefined && helps(member, supportRoleId);
   }
 
   async post(agreement: Agreement): Promise<string> {
@@ -153,6 +166,22 @@ export class Desk implements TicketDesk, AgreementDesk {
     await (await this.guild).members.addRole({
       user: discordId,
       role: contributorRoleId,
+    });
+  }
+
+  async hasChangelog(): Promise<boolean> {
+    return (await this.store.settings())?.changelogChannelId !== undefined;
+  }
+
+  async postRelease(release: Release): Promise<void> {
+    const { changelogChannelId } = await this.settings();
+    if (!changelogChannelId) throw new NotSetUp("the changelog has no channel");
+    const channel = await this.channel(changelogChannelId);
+    await channel.send({
+      ...releasePost(release),
+      // Sent again after an answer that got lost, it stays one message.
+      nonce: String(release.id),
+      enforceNonce: true,
     });
   }
 
