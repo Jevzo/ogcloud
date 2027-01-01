@@ -9,6 +9,10 @@ TARGET = 'minikube'
 MONITORING = os.getenv('OGCLOUD_MONITORING', '') == 'true'
 DEV = 'build/dev'
 
+# Every command runs in bash, on Windows too: a plain string would go to cmd there.
+def bash(script):
+    return ['bash', '-c', script]
+
 def merge(base, extra):
     merged = dict(base)
     for key, value in extra.items():
@@ -19,14 +23,14 @@ def merge(base, extra):
     return merged
 
 def write(path, content):
-    local('mkdir -p "$(dirname %s)" && umask 077 && cat > %s' % (path, path), stdin=content, quiet=True, echo_off=True)
+    local(bash('mkdir -p "$(dirname %s)" && umask 077 && cat > %s' % (path, path)), stdin=content, quiet=True, echo_off=True)
 
 # Infisical's first super-admin (D-0114), made up once and kept out of git. It reaches the cluster as the seed Secret,
 # never as a chart value (D-0188), and bootstrap deletes that after the import.
 SEED = DEV + '/seed.yaml'
 SEED_SECRET = DEV + '/seed-secret.yaml'
 if not os.path.exists(SEED):
-    local('mkdir -p %s && umask 077 && printf "INFISICAL_ADMIN_EMAIL: admin@ogcloud.localhost\\nINFISICAL_ADMIN_PASSWORD: %%s\\n" "$(openssl rand -hex 24)" > %s' % (DEV, SEED), quiet=True, echo_off=True)
+    local(bash('mkdir -p %s && umask 077 && printf "INFISICAL_ADMIN_EMAIL: admin@ogcloud.localhost\\nINFISICAL_ADMIN_PASSWORD: %%s\\n" "$(openssl rand -hex 24)" > %s' % (DEV, SEED)), quiet=True, echo_off=True)
 seed = read_yaml(SEED)
 # A seed file from before D-0188 held a values file.
 if 'bootstrap' in seed:
@@ -42,7 +46,7 @@ write(SEED_SECRET, encode_yaml({
 # default priority (D-0299).
 local_resource(
     'namespace',
-    cmd='kubectl apply -f deploy/priority-class.yaml -f deploy/namespace.yaml -f deploy/edge-namespace.yaml',
+    cmd=bash('kubectl apply -f deploy/priority-class.yaml -f deploy/namespace.yaml -f deploy/edge-namespace.yaml'),
     labels=['platform'],
 )
 
@@ -57,8 +61,8 @@ for manifest in deps['manifests']:
     # Forced, since Helm's server-side installs co-own the CRDs a chart ships (D-0244).
     local_resource(
         manifest['name'],
-        cmd='mkdir -p "$(dirname {p})" && curl -fsSL {url} -o {p} && echo "{sha}  {p}" | shasum -a 256 -c - && kubectl apply --server-side --force-conflicts -f {p}'.format(
-            p=path, url=manifest['url'], sha=manifest['sha256']),
+        cmd=bash('mkdir -p "$(dirname {p})" && curl -fsSL {url} -o {p} && openssl dgst -sha256 -r {p} | grep -q "^{sha} " && kubectl apply --server-side --force-conflicts -f {p}'.format(
+            p=path, url=manifest['url'], sha=manifest['sha256'])),
         resource_deps=previous,
         labels=['platform'],
     )
@@ -70,12 +74,13 @@ for chart in deps['charts']:
     values = merge(chart.get('values', {}), chart.get('targets', {}).get(TARGET, {}))
     path = '%s/values/%s.yaml' % (DEV, chart['name'])
     write(path, encode_yaml(values))
-    # The operators wait for their webhooks, so the next chart's resources are admitted.
+    # The operators wait for their webhooks, so the next chart's resources are admitted. The list of repositories is an
+    # empty one, since Helm fails while the index of one on the developer's own list is missing.
     local_resource(
         chart['name'],
-        cmd='helm upgrade --install {name} {chart} --repo {repo} --version {version} --namespace {ns} --create-namespace --values {values} --wait --timeout 10m'.format(
+        cmd=bash('helm upgrade --install {name} {chart} --repo {repo} --version {version} --namespace {ns} --create-namespace --values {values} --repository-config {dev}/helm-repositories.yaml --wait --timeout 10m'.format(
             name=chart['name'], chart=chart['chart'], repo=chart['repository'], version=chart['version'],
-            ns=chart['namespace'], values=path),
+            ns=chart['namespace'], values=path, dev=DEV)),
         resource_deps=previous,
         labels=['platform'],
     )
@@ -84,20 +89,20 @@ for chart in deps['charts']:
 # Every image `mise run images:build` makes, straight into minikube's Docker; rerun it from the UI after changes.
 local_resource(
     'images',
-    cmd='eval "$(minikube -p ogcloud docker-env)" && REGISTRY=ogcloud-local VERSION=dev mise run images:build',
+    cmd=bash('eval "$(minikube -p ogcloud docker-env --shell bash)" && REGISTRY=ogcloud-local VERSION=dev mise run images:build'),
     labels=['ogcloud'],
 )
 
 # The seed's hash as a value, so a changed seed upgrades the release and reaches bootstrap (D-0188).
-chart_values = '--values deploy/helm/ogcloud/ci/minikube.yaml --values deploy/dev/values.yaml --set bootstrap.seedChecksum=$(shasum -a 256 %s | cut -d" " -f1)' % SEED_SECRET
+chart_values = '--values deploy/helm/ogcloud/ci/minikube.yaml --values deploy/dev/values.yaml --set bootstrap.seedChecksum=$(openssl dgst -sha256 -r %s | cut -d" " -f1)' % SEED_SECRET
 if MONITORING:
     chart_values += ' --set monitoring.enabled=true'
 k8s_custom_deploy(
     'ogcloud',
     # Helm waits for the bootstrap hooks even without --wait; a first install pulls images and migrates Infisical.
     # Tilt tracks what apply_cmd prints, with UIDs, so the release's objects are read back from the cluster.
-    apply_cmd='kubectl apply -f %s >&2 && helm upgrade --install ogcloud deploy/helm/ogcloud --namespace ogcloud --timeout 30m %s >&2 && helm get manifest ogcloud --namespace ogcloud | kubectl get -f - -o yaml' % (SEED_SECRET, chart_values),
-    delete_cmd='helm uninstall ogcloud --namespace ogcloud',
+    apply_cmd=bash('kubectl apply -f %s >&2 && helm upgrade --install ogcloud deploy/helm/ogcloud --namespace ogcloud --timeout 30m %s >&2 && helm get manifest ogcloud --namespace ogcloud | kubectl get -f - -o yaml' % (SEED_SECRET, chart_values)),
+    delete_cmd=bash('helm uninstall ogcloud --namespace ogcloud'),
     deps=['deploy/helm/ogcloud', 'deploy/dev'],
 )
 k8s_resource('ogcloud', resource_deps=previous + ['images'], labels=['ogcloud'])
@@ -110,7 +115,7 @@ for name, forward, link in [
 ]:
     local_resource(
         name,
-        serve_cmd='while true; do kubectl port-forward %s; sleep 2; done' % forward,
+        serve_cmd=bash('while true; do kubectl port-forward %s; sleep 2; done' % forward),
         resource_deps=['ogcloud'],
         links=[link] if link else [],
         labels=['access'],
