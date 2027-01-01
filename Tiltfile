@@ -107,6 +107,14 @@ k8s_custom_deploy(
 )
 k8s_resource('ogcloud', resource_deps=previous + ['images'], labels=['ogcloud'])
 
+# Tilt follows one pod of the release, PostgreSQL's, and calls it healthy while the services still wait for their secrets.
+local_resource(
+    'ready',
+    cmd=bash('source deploy/k3s/converged.sh && until pods=$(unready_pods) && [ -z "$pods" ]; do echo "Not ready yet:" $pods; sleep 5; done'),
+    resource_deps=['ogcloud'],
+    labels=['ogcloud'],
+)
+
 # The public origin, the Minecraft edge and Infisical's UI (its admin is in build/dev/seed.yaml).
 for name, forward, link in [
     ('https', 'svc/traefik 8443:443 --namespace traefik', 'https://ogcloud.localhost:8443/.well-known/openid-configuration'),
