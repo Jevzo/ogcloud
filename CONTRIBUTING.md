@@ -13,4 +13,5 @@ To send in code:
 
 macOS, Linux and Windows all work. On Windows you need [what the cluster on your machine needs](https://docs.ogcloud.dev/try-it/), and
 two tools the other systems bring along or their package managers have: `winget install BrechtSanders.WinLibs.POSIX.UCRT` (gcc, for
-Go's race detector) and `winget install jqlang.jq` (for `mise run check:images`). The template loader's tests run on Linux and macOS only.
+Go's race detector) and `winget install jqlang.jq` (for `mise run check:images`). The template loader's tests and the
+install tests on k3d (`mise run test:k3s`, `test:restore` and `test:upgrade`) run on Linux and macOS only; CI runs them all.
