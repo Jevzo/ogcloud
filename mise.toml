@@ -148,7 +148,8 @@ set -euo pipefail
 mise run images:build
 ./gradlew :images:smoke-test:test -Pogcloud.smoke
 scan() { trivy image --ignore-unfixed --exit-code 1 --quiet "$@"; }
-tags() { docker buildx bake -f images/docker-bake.json -f images/docker-bake.hcl --print "$1" 2>/dev/null | jq -er '.target[].tags[]'; }
+# On Windows jq ends its lines with a carriage return.
+tags() { docker buildx bake -f images/docker-bake.json -f images/docker-bake.hcl --print "$1" 2>/dev/null | jq -er '.target[].tags[]' | tr -d '\\r'; }
 platform=$(tags platform)
 servers=$(tags default)
 # Caddy and Geyser come built, so only their next release closes a hole in them; the critical ones still fail (D-0339).
