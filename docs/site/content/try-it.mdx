@@ -10,6 +10,14 @@ This runs OgCloud in minikube, a small Kubernetes cluster inside Docker. Nothing
 - Docker, with about 6 CPUs and 14 GB of memory to spare
 - [mise](https://mise.jdx.dev), which installs every other tool in the version OgCloud wants
 
+On Windows also:
+
+- [Git for Windows](https://gitforwindows.org), whose bash runs OgCloud's commands. Start them from any terminal.
+- WSL 2.5.7 or newer under Docker Desktop. `wsl --version` shows yours, `wsl --update` gets the newest; restart Docker Desktop
+  after it. With an older one the cluster's network never starts.
+- On a machine with less than 32 GB of memory, a higher `memory` in
+  [`.wslconfig`](https://learn.microsoft.com/windows/wsl/wsl-config): Docker gets half of it otherwise.
+
 ## Start it
 
 ```sh

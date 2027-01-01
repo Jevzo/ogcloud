@@ -249,7 +249,8 @@ backups, orphaned objects).
 - **Local development:** `mise run dev` starts the minikube profile `ogcloud` (Calico, the Docker runtime, D-0155)
   and Tilt. The `Tiltfile` installs `deploy/platform-deps.yaml` in order, builds the images into minikube's Docker
   and installs the chart with `deploy/dev/values.yaml`; the dashboard origin is `https://ogcloud.localhost:8443`
-  through Traefik's port-forward. `mise run dev:ci` is `tilt ci`; `mise run dev:clean` deletes the profile.
+  through Traefik's port-forward. `mise run dev:ci` is `tilt ci`; `mise run dev:clean` deletes the profile. It runs on macOS, Linux
+  and Windows alike: every mise task and every command in the `Tiltfile` goes through bash, on Windows Git's.
 - **k3s:** `deploy/terraform/modules/k3s-helmcharts` renders `platform-deps.yaml` and the chart as k3s HelmChart
   resources (D-0156): each chart's values plus its target's (one of the targets `platform-deps.yaml` names), the
   pinned manifests fetched and checked by sha256 (D-0158), OgCloud's values in a Secret, and the seed as a Secret
