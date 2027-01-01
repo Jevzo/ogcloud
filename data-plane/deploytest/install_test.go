@@ -15,7 +15,7 @@ func converged(t *testing.T, dir string, env []string, call string) (string, err
 		t.Fatal(err)
 	}
 	driver := filepath.Join(dir, "driver.sh")
-	writeFile(t, driver, "set -euo pipefail\nwork=$FAKE\nsource "+script+"\n"+call+"\n", 0o600)
+	writeFile(t, driver, "set -euo pipefail\nwork=$FAKE\nsource "+posix(script)+"\n"+call+"\n", 0o600)
 	return runScript(t, env, driver)
 }
 

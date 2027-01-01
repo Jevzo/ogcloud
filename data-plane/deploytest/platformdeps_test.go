@@ -226,7 +226,9 @@ func (c platformChart) pull(t *testing.T) string {
 		if err := errors.Join(os.RemoveAll(dir), os.MkdirAll(dir, 0o750)); err != nil {
 			t.Fatal(err)
 		}
-		run(t, "helm", "pull", c.Chart, "--repo", c.Repository, "--version", c.Version, "--destination", dir)
+		// An empty list of repositories: Helm fails while the index of one on the developer's own list is missing.
+		run(t, "helm", "pull", c.Chart, "--repo", c.Repository, "--version", c.Version, "--destination", dir,
+			"--repository-config", filepath.Join(t.TempDir(), "repositories.yaml"))
 		archives, _ = filepath.Glob(filepath.Join(dir, "*.tgz"))
 	}
 	if len(archives) != 1 {
