@@ -8,7 +8,6 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"syscall"
 	"unicode/utf8"
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/templateobjects"
@@ -117,11 +116,8 @@ func readable(info fs.FileInfo) bool {
 }
 
 func stampOf(info fs.FileInfo) templateparts.Stamp {
-	stamp := templateparts.Stamp{Written: info.ModTime().UnixNano()}
-	if inode, known := info.Sys().(*syscall.Stat_t); known {
-		stamp.Changed = changedAt(inode)
-	}
-	return stamp
+	changed, _ := inodeOf(info)
+	return templateparts.Stamp{Written: info.ModTime().UnixNano(), Changed: changed}
 }
 
 // inWorlds returns those of files that belong to a world.
