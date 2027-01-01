@@ -6,8 +6,8 @@
   "scripts": {
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test 'src/**/!(*.database).test.ts'",
-    "test:database": "node --test 'src/**/*.database.test.ts'"
+    "test:unit": "node --test \"src/**/!(*.database).test.ts\"",
+    "test:database": "node --test \"src/**/*.database.test.ts\""
   },
   "dependencies": {
     "@ogcloud/i18n": "workspace:*",
