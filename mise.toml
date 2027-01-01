@@ -32,6 +32,10 @@ rust = { version = "1.101.0", profile = "minimal", components = "clippy,rustfmt"
 # What minikube runs and the chart is validated against: the minor of the k3s in testing/images.properties.
 kubernetes = "1.37.0"
 
+# Every task runs in bash, on Windows too, where mise finds Git's (by default Windows would take cmd).
+[task_config]
+shell = "bash -o errexit -c"
+
 # Each ecosystem has its own check, fmt, build and test tasks; `check` aggregates them through `depends`.
 [tasks.check]
 description = "Run every quality gate: lint, format check, tests, secret scan"
