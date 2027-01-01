@@ -1,2 +1,3 @@
-# Git on Windows would check them out with line ends that bash does not read.
-*.sh text eol=lf
+# Git on Windows would else check text out with CRLF, which bash does not read and the formatters count as a change.
+# A file committed with CRLF keeps it.
+* text=auto eol=lf
