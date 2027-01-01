@@ -40,23 +40,16 @@ export interface TicketStore {
   close(id: number, closedAt: Date): Promise<void>;
 }
 
-export interface DutyStore {
-  setOnDuty(userId: string, onDuty: boolean): Promise<void>;
-  onDuty(): Promise<string[]>;
-}
-
 /** What tickets need of the Discord server. */
 export interface TicketDesk {
   /** Opens the thread with what the author wrote and answers with its id. */
   openThread(ticket: Ticket, form: TicketForm): Promise<string>;
   /** Whether the thread is there and nobody locked it by hand. */
   isOpen(threadId: string): Promise<boolean>;
-  /** Posts the ticket for the team and mentions [helpers]. */
-  tellTeam(
-    ticket: Ticket,
-    form: TicketForm,
-    helpers: string[],
-  ): Promise<TeamPost>;
+  /** Posts the ticket for the team and mentions everybody on duty. */
+  tellTeam(ticket: Ticket, form: TicketForm): Promise<TeamPost>;
+  /** How many are on duty, which is whoever has the support role. */
+  onDuty(): Promise<number>;
   /** Says in the thread that the team has to be asked by hand. */
   sayTeamNotTold(threadId: string): Promise<void>;
   /** Brings the team's post up to date. */
@@ -69,7 +62,7 @@ export interface TicketDesk {
 }
 
 export type Opened =
-  /** [onDuty] is how many were mentioned; none when the team could not be told. */
+  /** [onDuty] is how many hear of it; none when nobody knows. */
   | { kind: "opened"; ticket: Ticket; onDuty: number | undefined }
   | { kind: "too-many"; open: Ticket[] }
   | { kind: "too-fast" };
@@ -82,7 +75,6 @@ const underWay = 60_000;
 
 export class Tickets {
   private readonly store: TicketStore;
-  private readonly duty: DutyStore;
   private readonly desk: TicketDesk;
   private readonly now: () => Date;
   private readonly report: (problem: string, error: unknown) => void;
@@ -92,13 +84,11 @@ export class Tickets {
 
   constructor(
     store: TicketStore,
-    duty: DutyStore,
     desk: TicketDesk,
     now: () => Date,
     report: (problem: string, error: unknown) => void,
   ) {
     this.store = store;
-    this.duty = duty;
     this.desk = desk;
     this.now = now;
     this.report = report;
@@ -114,12 +104,14 @@ export class Tickets {
       if (open.length >= maxOpenTickets) return { kind: "too-many", open };
       if (!this.pace.allows(authorId)) return { kind: "too-fast" };
       const ticket = await this.withThread(form);
-      const onDuty = await this.tellTeam(ticket, form);
-      if (onDuty === undefined)
+      if (!(await this.tellTeam(ticket, form)))
         await this.tolerate(
           "a ticket does not say that the team was not told",
           () => this.desk.sayTeamNotTold(ticket.threadId),
         );
+      const onDuty = await this.tolerate("nobody knows who is on duty", () =>
+        this.desk.onDuty(),
+      );
       return { kind: "opened", ticket, onDuty };
     } finally {
       this.opening.delete(authorId);
@@ -176,19 +168,6 @@ export class Tickets {
     return (await this.store.openOnes()).filter(({ takenBy }) => !takenBy);
   }
 
-  async setOnDuty(userId: string, onDuty: boolean): Promise<void> {
-    await this.duty.setOnDuty(userId, onDuty);
-  }
-
-  /** Those who are on and still belong to the helpers; whoever left them is off from then on. */
-  async helpersOnDuty(): Promise<string[]> {
-    const helpers: string[] = [];
-    for (const userId of await this.duty.onDuty())
-      if (await this.stillHelps(userId)) helpers.push(userId);
-      else await this.duty.setOnDuty(userId, false);
-    return helpers;
-  }
-
   /** Brings to an end what an outage or a restart cut off: tickets without a thread, and those the team never heard of. */
   async makeUp(): Promise<void> {
     const now = this.now().getTime();
@@ -223,25 +202,16 @@ export class Tickets {
     }
   }
 
-  /** How many were mentioned; none when the team was not told. */
+  /** The team's post; none when the team was not told. */
   private async tellTeam(
     ticket: Ticket,
     form: TicketForm,
-  ): Promise<number | undefined> {
+  ): Promise<TeamPost | undefined> {
     return this.tolerate("the team was not told of a ticket", async () => {
-      const helpers = await this.helpersOnDuty();
-      const post = await this.desk.tellTeam(ticket, form, helpers);
+      const post = await this.desk.tellTeam(ticket, form);
       await this.store.setTeamPost(ticket.id, post);
-      return helpers.length;
+      return post;
     });
-  }
-
-  /** While Discord does not say, whoever is on duty stays so. */
-  private async stillHelps(userId: string): Promise<boolean> {
-    const helps = await this.tolerate("somebody's role is not known", () =>
-      this.desk.isHelper(userId),
-    );
-    return helps ?? true;
   }
 
   /** Somebody's open tickets, without those whose thread was deleted or locked by hand. */

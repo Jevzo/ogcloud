@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import {
-  type DutyStore,
   maxOpenTickets,
   maxTicketsAnHour,
   type TeamPost,
@@ -20,9 +19,8 @@ const form: TicketForm = {
 };
 
 /** The database, in memory. */
-class FakeStore implements TicketStore, DutyStore {
+class FakeStore implements TicketStore {
   tickets = new Map<number, Ticket>();
-  helpers = new Set<string>();
 
   async add({ authorId, subject }: TicketForm, openedAt: Date) {
     const ticket: Ticket = {
@@ -69,13 +67,6 @@ class FakeStore implements TicketStore, DutyStore {
   async close(id: number) {
     this.change(id, { closed: true });
   }
-  async setOnDuty(userId: string, onDuty: boolean) {
-    if (onDuty) this.helpers.add(userId);
-    else this.helpers.delete(userId);
-  }
-  async onDuty() {
-    return [...this.helpers];
-  }
 
   private change(id: number, to: Partial<Ticket>) {
     const ticket = this.tickets.get(id);
@@ -87,7 +78,8 @@ class FakeStore implements TicketStore, DutyStore {
 /** The Discord server, which only notes what is asked of it. */
 class FakeDesk implements TicketDesk {
   threads = new Set<string>();
-  team: { ticket: number; helpers: string[] }[] = [];
+  /** The tickets the team was told of. */
+  team: number[] = [];
   refreshed: Ticket[] = [];
   inside: string[] = [];
   told: string[] = [];
@@ -106,10 +98,14 @@ class FakeDesk implements TicketDesk {
   async isOpen(threadId: string) {
     return this.threads.has(threadId);
   }
-  async tellTeam({ id }: Ticket, _: TicketForm, helpers: string[]) {
+  async tellTeam({ id }: Ticket) {
     this.tries("tellTeam");
-    this.team.push({ ticket: id, helpers });
+    this.team.push(id);
     return { channelId: "team", messageId: `post-${id}` };
+  }
+  async onDuty() {
+    this.tries("onDuty");
+    return this.withRole.size;
   }
   async sayTeamNotTold(threadId: string) {
     this.notTold.push(threadId);
@@ -130,7 +126,6 @@ class FakeDesk implements TicketDesk {
     this.threads.delete(threadId);
   }
   async isHelper(userId: string) {
-    this.tries("isHelper");
     return this.withRole.has(userId);
   }
 
@@ -157,36 +152,27 @@ beforeEach(() => {
   time = 0;
   tickets = new Tickets(
     store,
-    store,
     desk,
     () => new Date(time),
     (problem) => problems.push(problem),
   );
 });
 
-test("a new ticket mentions those on duty, and nobody else", async () => {
-  await tickets.setOnDuty("helper", true);
-  await tickets.setOnDuty("second", true);
-  await tickets.setOnDuty("second", false);
+test("the team is told of a new ticket, and its author hears how many are on duty", async () => {
+  const opened = await tickets.open(form);
+
+  assert.ok(opened.kind === "opened" && opened.onDuty === 2);
+  assert.deepEqual(desk.team, [1]);
+});
+
+test("a ticket stands also while nobody knows who is on duty", async () => {
+  desk.failing.add("onDuty");
 
   const opened = await tickets.open(form);
 
-  assert.equal(opened.kind, "opened");
-  assert.deepEqual(desk.team, [{ ticket: 1, helpers: ["helper"] }]);
-  assert.equal(opened.kind === "opened" && opened.onDuty, 1);
-});
-
-test("whoever lost the helpers' role is mentioned no more, also when they get it back", async () => {
-  await tickets.setOnDuty("helper", true);
-  desk.withRole.delete("helper");
-  await tickets.open(form);
-  desk.withRole.add("helper");
-  await tickets.open(form);
-
-  assert.deepEqual(
-    desk.team.map(({ helpers }) => helpers),
-    [[], []],
-  );
+  assert.ok(opened.kind === "opened" && opened.onDuty === undefined);
+  assert.deepEqual(desk.team, [1]);
+  assert.deepEqual(desk.notTold, []);
 });
 
 test("a ticket without a thread leaves nothing behind", async () => {
@@ -198,12 +184,11 @@ test("a ticket without a thread leaves nothing behind", async () => {
 });
 
 test("a ticket stands also when the team cannot be told, and its thread says so", async () => {
-  await tickets.setOnDuty("helper", true);
   desk.failing.add("tellTeam");
 
   const opened = await tickets.open(form);
 
-  assert.ok(opened.kind === "opened" && opened.onDuty === undefined);
+  assert.equal(opened.kind, "opened");
   assert.deepEqual(desk.notTold, ["thread-1"]);
   assert.equal(problems.length, 1);
 
@@ -214,16 +199,7 @@ test("a ticket stands also when the team cannot be told, and its thread says so"
   time += 60_000;
   await tickets.makeUp();
   await tickets.makeUp();
-  assert.deepEqual(desk.team, [{ ticket: 1, helpers: ["helper"] }]);
-});
-
-test("while Discord does not say who helps, those on duty are mentioned all the same", async () => {
-  await tickets.setOnDuty("helper", true);
-  desk.failing.add("isHelper");
-
-  await tickets.open(form);
-
-  assert.deepEqual(desk.team, [{ ticket: 1, helpers: ["helper"] }]);
+  assert.deepEqual(desk.team, [1]);
 });
 
 test("what a restart left without a thread goes, and what has lost it is closed", async () => {

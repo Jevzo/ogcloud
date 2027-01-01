@@ -9,10 +9,18 @@ network reaches.
 | `/ask`, or "Search the docs" on a message | everybody | Finds the pages of the docs that fit a question, an error or a log |
 | `/ticket`, or the button in the ticket channel | everybody | Opens a private thread for its author and the helpers |
 | `/close` | the ticket's author, helpers | Ends a ticket |
-| `/support on`, `off`, `status` | helpers | Whether a new ticket mentions them, who is on duty and what waits |
+| `/support on`, `off` | moderators and everybody above them | Gives them the support role, or takes it back. Every new ticket mentions that role |
+| `/support status` | the same | How many have the role, and which tickets wait |
 | `/contribute` | everybody | The contributor agreement (D-0385), which gives the contributor role and a number |
 | `/contributor <github>` | whoever sees the agreements' channel | Who agreed under that account at GitHub, with their numbers |
 | `/setup` | administrators | Chooses the roles and channels, and says which right is missing |
+
+Helpers are whoever has the support role, and moderators also while they are off. Discord takes everybody for a moderator who has
+the right "Timeout Members"; to let others use `/support` too, name them under Server Settings > Integrations > the bot. Somebody
+else who helps can also get the role by hand, and is mentioned until it is taken away.
+
+Within five minutes of a release on GitHub, the bot posts its notes in the changelog's channel, each release once. It takes the notes
+as they are then, so they should be finished before the release is public.
 
 Before you merge a pull request, look for "Contributor agreement #<number>" in it and compare it with `/contributor`. The number
 goes from Discord to the account at GitHub, which shows that both belong to the same person: anybody can name anybody's account.
@@ -36,9 +44,10 @@ goes from Discord to the account at GitHub, which shows that both belong to the 
    ```
 
 4. Start it (below) with its token.
-5. On the server, make a role for the helpers and one for contributors, a channel for tickets that everybody sees, and two that
-   only the team and the bot see: one for new tickets, one for agreements. Then run `/setup`, which checks all of it and posts
-   the button. The bot's own role has to stand above the contributors' one.
+5. On the server, make a role for the helpers and one for contributors, a channel for tickets and one for the changelog that
+   everybody sees, and two that only the team and the bot see: one for new tickets, one for agreements. The bot's own role has to
+   stand above both roles, and it needs the right "Mention @everyone, @here and All Roles" in the channel for new tickets. Then run
+   `/setup`, which checks all of it and posts the button.
 
 ## Start it, or update it
 
@@ -80,4 +89,4 @@ ssh root@<server> "kubectl -n ogcloud-support rollout restart statefulset/suppor
   `kubectl -n ogcloud-support exec support-bot-0 -c postgres -- psql -U support -c "delete from agreements where id = <number>"`.
 - **Tickets**: author, subject, helper and times, until 90 days after they were closed. What was written is in the threads, on
   Discord alone.
-- **Who is on duty.**
+- **When the newest release came out** that it posted. Who is on duty stands in Discord alone: it is who has the role.

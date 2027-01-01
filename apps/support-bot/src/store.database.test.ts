@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { Pool } from "pg";
-import { agreementText } from "../src/agreement.ts";
-import { PostgresStore } from "../src/store.ts";
+import { agreementText } from "./agreement.ts";
+import { PostgresStore } from "./store.ts";
 
 const docker = (...args: string[]) =>
   execFileSync("docker", args, { encoding: "utf8" }).trim();
@@ -63,7 +63,7 @@ const at = (time: string) => new Date(time);
 test("every step runs once, also when two bots start together", async () => {
   await Promise.all([store.migrate(), store.migrate()]);
   const { rows } = await pool.query("select step from migrations");
-  assert.deepEqual(rows, [{ step: 0 }]);
+  assert.deepEqual(rows, [{ step: 0 }, { step: 1 }]);
 });
 
 test("what an admin chose last counts", async () => {
@@ -73,21 +73,22 @@ test("what an admin chose last counts", async () => {
     ticketChannelId: "3",
     teamChannelId: "4",
     agreementChannelId: "5",
+    changelogChannelId: undefined,
     panelMessageId: "6",
   };
   assert.equal(await store.settings(), undefined);
   await store.saveSettings(settings);
-  await store.saveSettings({ ...settings, teamChannelId: "7" });
-  assert.deepEqual(await store.settings(), { ...settings, teamChannelId: "7" });
+  assert.deepEqual(await store.settings(), settings);
+  const last = { ...settings, teamChannelId: "7", changelogChannelId: "8" };
+  await store.saveSettings(last);
+  assert.deepEqual(await store.settings(), last);
 });
 
-test("helpers go on and off, twice as well", async () => {
-  await store.setOnDuty("a", true);
-  await store.setOnDuty("a", true);
-  await store.setOnDuty("b", true);
-  await store.setOnDuty("a", false);
-  await store.setOnDuty("a", false);
-  assert.deepEqual(await store.onDuty(), ["b"]);
+test("the store remembers up to when releases were posted", async () => {
+  assert.equal(await store.postedUntil(), undefined);
+  await store.setPostedUntil(at("2027-01-01T10:00:00Z"));
+  await store.setPostedUntil(at("2027-01-02T10:00:00Z"));
+  assert.deepEqual(await store.postedUntil(), at("2027-01-02T10:00:00Z"));
 });
 
 test("a ticket goes its way", async () => {

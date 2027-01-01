@@ -4,12 +4,13 @@ import { setTimeout as pause } from "node:timers/promises";
 import { Client, Events, GatewayIntentBits, Options } from "discord.js";
 import { Pool } from "pg";
 import { agreementText, Contributors } from "./agreement.ts";
+import { Changelog } from "./changelog.ts";
 import { readConfig } from "./config.ts";
 import { Bot } from "./discord/bot.ts";
 import { commands } from "./discord/commands.ts";
 import { Desk } from "./discord/desk.ts";
 import { Docs } from "./docs.ts";
-import { findGithubUser } from "./github.ts";
+import { findGithubUser, findReleases } from "./github.ts";
 import { Connection, serveHealth } from "./health.ts";
 import { log } from "./log.ts";
 import { PostgresStore } from "./store.ts";
@@ -43,7 +44,8 @@ let health: Server | undefined;
 
 const desk = new Desk(client, config.guildId, store);
 const docs = new Docs(config.docsTexts);
-const tickets = new Tickets(store, store, desk, now, report);
+const tickets = new Tickets(store, desk, now, report);
+const changelog = new Changelog(store, desk, findReleases);
 const bot = new Bot(
   config.guildId,
   desk,
@@ -118,6 +120,8 @@ async function keepDoing(
 
 await Promise.all([
   keepDoing("reading the docs", hour, () => docs.refresh()),
+  // Well within the 60 questions an hour that GitHub answers.
+  keepDoing("looking for new releases", 5 * minute, () => changelog.catchUp()),
   keepDoing("looking after the tickets", 5 * minute, async () => {
     await tickets.makeUp();
     await store.forgetClosedBefore(new Date(Date.now() - keepClosedTickets));

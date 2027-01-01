@@ -9,6 +9,7 @@ import {
   type SlashCommandRoleOption,
   type SlashCommandStringOption,
 } from "discord.js";
+import { moderatorRight } from "./team.ts";
 import { t } from "./texts.ts";
 
 /** Shown in the menu of a message, so a helper can look up what somebody else wrote. */
@@ -54,6 +55,7 @@ export const commands = [
   new SlashCommandBuilder()
     .setName("support")
     .setDescription(t("commands.support"))
+    .setDefaultMemberPermissions(moderatorRight)
     .addSubcommand((sub) =>
       sub.setName("on").setDescription(t("commands.supportOn")),
     )
@@ -83,5 +85,6 @@ export const commands = [
     .addRoleOption(role("contributor-role", t("commands.setupContributor")))
     .addChannelOption(channel("tickets", t("commands.setupTickets")))
     .addChannelOption(channel("team", t("commands.setupTeam")))
-    .addChannelOption(channel("agreements", t("commands.setupAgreements"))),
+    .addChannelOption(channel("agreements", t("commands.setupAgreements")))
+    .addChannelOption(channel("changelog", t("commands.setupChangelog"))),
 ];

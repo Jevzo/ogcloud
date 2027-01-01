@@ -20,14 +20,19 @@ type Right = keyof typeof PermissionFlagsBits &
     | "SendMessages"
     | "EmbedLinks"
     | "ReadMessageHistory"
+    | "MentionEveryone"
     | "CreatePrivateThreads"
     | "SendMessagesInThreads"
     | "ManageThreads"
   );
 
 const toPost: Right[] = ["ViewChannel", "SendMessages", "EmbedLinks"];
-/** The team's posts are read again when a ticket goes on. */
-const toUpdate: Right[] = [...toPost, "ReadMessageHistory"];
+/** The team's posts mention the support role, and are read again when a ticket goes on. */
+const toTellTeam: Right[] = [
+  ...toPost,
+  "ReadMessageHistory",
+  "MentionEveryone",
+];
 const forTickets: Right[] = [
   ...toPost,
   "CreatePrivateThreads",
@@ -49,12 +54,14 @@ export async function setUp(
   const tickets = await channelOf("tickets");
   const team = await channelOf("team");
   const agreements = await channelOf("agreements");
+  const changelog = await channelOf("changelog");
 
   const me = await guild.members.fetchMe({ force: true });
   const problems = [
     ...missingRights(tickets, me, forTickets),
-    ...missingRights(team, me, toUpdate),
+    ...missingRights(team, me, toTellTeam),
     ...missingRights(agreements, me, toPost),
+    ...missingRights(changelog, me, toPost),
     ...[team, agreements]
       .filter(isPublic)
       .map((channel) =>
@@ -63,7 +70,7 @@ export async function setUp(
     ...[supportRole, contributorRole]
       .filter((role) => role.id === guild.roles.everyone.id)
       .map(() => t("setup.everyone")),
-    ...roleProblems(contributorRole, me),
+    ...roleProblems([supportRole, contributorRole], me),
     ...(sees(supportRole, team)
       ? []
       : [
@@ -87,11 +94,13 @@ export async function setUp(
     ticketChannelId: tickets.id,
     teamChannelId: team.id,
     agreementChannelId: agreements.id,
+    changelogChannelId: changelog.id,
     panelMessageId: message.id,
   });
   if (before) await removePanel(guild, before);
   return [
     t("setup.done", { channel: channelMention(tickets.id) }),
+    t("setup.changelog", { channel: channelMention(changelog.id) }),
     ...[team, agreements].map(seenBy),
   ].join("\n");
 }
@@ -142,10 +151,9 @@ const missingRights = (
 const isPublic = (channel: TextChannel) =>
   sees(channel.guild.roles.everyone, channel);
 
-const roleProblems = (role: Role, me: GuildMember) => {
-  if (!me.permissions.has(PermissionFlagsBits.ManageRoles))
-    return [t("setup.manageRoles")];
-  return role.editable
-    ? []
-    : [t("setup.roleAbove", { role: roleMention(role.id) })];
-};
+const roleProblems = (roles: Role[], me: GuildMember) =>
+  me.permissions.has(PermissionFlagsBits.ManageRoles)
+    ? roles
+        .filter((role) => !role.editable)
+        .map((role) => t("setup.roleAbove", { role: roleMention(role.id) }))
+    : [t("setup.manageRoles")];

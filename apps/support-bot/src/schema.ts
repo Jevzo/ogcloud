@@ -41,4 +41,12 @@ export const migrations = [
   create index on agreements (discord_id);
   create index on agreements (github_id);
   `,
+  `
+  drop table helpers_on_duty;
+  alter table settings add column changelog_channel_id text;
+  create table changelog (
+    only_row boolean primary key default true check (only_row),
+    posted_until timestamptz not null
+  );
+  `,
 ];
