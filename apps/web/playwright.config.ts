@@ -1,11 +1,13 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 import { DEV_PORT, MOCKS_MODE } from "./vite.config.ts";
 import { LOGIN_DEV_PORT } from "./vite.login.config.ts";
 
 export default defineConfig({
   testDir: "screenshots",
-  outputDir: new URL("../../build/screenshots/web/results", import.meta.url)
-    .pathname,
+  outputDir: fileURLToPath(
+    new URL("../../build/screenshots/web/results", import.meta.url),
+  ),
   reporter: "list",
   use: {
     ...devices["Desktop Chrome"],

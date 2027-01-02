@@ -1,10 +1,12 @@
+import { fileURLToPath } from "node:url";
 import { layout, themeNames } from "@ogcloud/tokens";
 import { test } from "@playwright/test";
 import { LOGIN_DEV_PORT } from "../vite.login.config.ts";
 
 // The login pages' steps against fixtures (`?step=`, `?error`), in both themes; the name and the path after /login/.
-const OUT = new URL("../../../build/screenshots/web/", import.meta.url)
-  .pathname;
+const OUT = fileURLToPath(
+  new URL("../../../build/screenshots/web/", import.meta.url),
+);
 const PAGES = [
   ["credentials", "?step=credentials"],
   ["credentials-error", "?step=credentials&error"],

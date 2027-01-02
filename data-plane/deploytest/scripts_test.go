@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -32,7 +33,7 @@ func fakes(t *testing.T, tools, files map[string]string) (string, []string) {
 	for name, script := range tools {
 		writeFile(t, filepath.Join(dir, name), "#!/bin/sh\n"+script, 0o700)
 	}
-	return dir, append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "FAKE="+dir)
+	return dir, append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "FAKE="+posix(dir))
 }
 
 func writeFile(t *testing.T, path, content string, mode os.FileMode) {
@@ -42,10 +43,22 @@ func writeFile(t *testing.T, path, content string, mode os.FileMode) {
 	}
 }
 
+// posix writes a path as bash and its tools read it: on Windows, tar would take the C of C:\ for a host.
+func posix(path string) string {
+	volume := filepath.VolumeName(path)
+	if volume == "" {
+		return path
+	}
+	return "/" + strings.ToLower(strings.TrimSuffix(volume, ":")) + filepath.ToSlash(path[len(volume):])
+}
+
 // runScript runs a repository script with bash and returns what it printed.
 func runScript(t *testing.T, env []string, script string, args ...string) (string, error) {
 	t.Helper()
-	command := exec.CommandContext(t.Context(), "bash", append([]string{script}, args...)...)
+	command := exec.CommandContext(t.Context(), "bash", posix(script))
+	for _, arg := range args {
+		command.Args = append(command.Args, posix(arg))
+	}
 	command.Env = env
 	out, err := command.CombinedOutput()
 	return string(out), err
@@ -124,6 +137,9 @@ func TestAFailedRootKeyExportKeepsTheOldOne(t *testing.T) {
 }
 
 func TestTheRootKeyExportIsReadableByItsOwnerOnly(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no file modes")
+	}
 	dir, env := fakes(t, map[string]string{"kubectl": "cat \"$FAKE/labelled\"\n"}, map[string]string{"labelled": exported(essentials...)})
 	file := filepath.Join(dir, "root-key.yaml")
 	writeFile(t, file, "an older export", 0o644)

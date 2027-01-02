@@ -91,7 +91,8 @@ func baseChart(t *testing.T, ref string) string {
 	if err := archive.Run(); err != nil {
 		t.Fatalf("git archive %s: %v", ref, err)
 	}
-	extract := exec.CommandContext(context.Background(), "tar", "-x", "-C", dir)
+	extract := exec.CommandContext(context.Background(), "tar", "-x")
+	extract.Dir = dir
 	extract.Stdin = &tarball
 	if output, err := extract.CombinedOutput(); err != nil {
 		t.Fatalf("extract the chart of %s: %v\n%s", ref, err, output)

@@ -1,3 +1,4 @@
+import "./localhost.ts";
 import { fileURLToPath } from "node:url";
 
 /** The cluster the suite runs against: the minikube dev profile (`mise run dev`) unless OGCLOUD_E2E_* say otherwise. */

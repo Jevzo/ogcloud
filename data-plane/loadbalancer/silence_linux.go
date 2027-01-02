@@ -3,7 +3,6 @@ package loadbalancer
 import (
 	"fmt"
 	"net"
-	"runtime"
 	"syscall"
 	"time"
 )
@@ -12,10 +11,10 @@ import (
 const tcpUserTimeout = 18
 
 // dropWhenSilent has the kernel end conn once the other side has taken nothing of what was sent for timeout. By itself
-// it keeps trying for about 15 minutes, in which a player who is gone holds their place. Only Linux can do this.
+// it keeps trying for about 15 minutes, in which a player who is gone holds their place.
 func dropWhenSilent(conn net.Conn, timeout time.Duration) error {
 	socket, ok := conn.(syscall.Conn)
-	if !ok || runtime.GOOS != "linux" {
+	if !ok {
 		return nil
 	}
 	raw, err := socket.SyscallConn()

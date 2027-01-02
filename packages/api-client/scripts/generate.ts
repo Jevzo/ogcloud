@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // orval writes into a sibling of src/generated, so its relative imports come out the same, and src/generated is then
 // brought in line file by file: orval itself keeps a removed schema's export in the shared model index, and emptying
@@ -24,11 +25,12 @@ function files(root: string): string[] {
 
 rmSync(NEXT, { recursive: true, force: true });
 try {
-  execFileSync(
-    join("node_modules", ".bin", "orval"),
-    ["--config", "orval.config.ts"],
-    { stdio: "inherit", env: { ...process.env, OGCLOUD_API_CLIENT_OUT: NEXT } },
-  );
+  // Node runs orval's own entry: what pnpm puts into node_modules/.bin is a shell script, which Windows cannot start.
+  const orval = fileURLToPath(import.meta.resolve("orval/bin/orval"));
+  execFileSync(process.execPath, [orval, "--config", "orval.config.ts"], {
+    stdio: "inherit",
+    env: { ...process.env, OGCLOUD_API_CLIENT_OUT: NEXT },
+  });
   const made = new Set(files(NEXT));
   for (const file of made) {
     const content = readFileSync(join(NEXT, file));

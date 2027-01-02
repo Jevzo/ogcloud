@@ -8,6 +8,7 @@ import (
 	"text/template"
 
 	"github.com/moby/moby/api/types/container"
+	dockermount "github.com/moby/moby/api/types/mount"
 	"github.com/testcontainers/testcontainers-go"
 )
 
@@ -140,9 +141,9 @@ func (m mounts) write(path, content string, mode os.FileMode) {
 // restricted runs a container as the chart's pods run: uid 1000 on a read-only root, the files bind-mounted
 // read-only (Docker copies nothing onto a read-only root) and tmpfs at writable. It keeps modifiers set before it.
 func (m mounts) restricted(writable ...string) testcontainers.CustomizeRequestOption {
-	var binds []string
+	var binds []dockermount.Mount
 	for path, host := range m.host {
-		binds = append(binds, host+":"+path+":ro")
+		binds = append(binds, dockermount.Mount{Type: dockermount.TypeBind, Source: host, Target: path, ReadOnly: true})
 	}
 	return func(request *testcontainers.GenericContainerRequest) error {
 		config, host := request.ConfigModifier, request.HostConfigModifier
@@ -157,7 +158,7 @@ func (m mounts) restricted(writable ...string) testcontainers.CustomizeRequestOp
 				host(h)
 			}
 			h.ReadonlyRootfs = true
-			h.Binds = append(h.Binds, binds...)
+			h.Mounts = append(h.Mounts, binds...)
 			h.Tmpfs = map[string]string{}
 			for _, path := range writable {
 				h.Tmpfs[path] = "uid=1000"

@@ -10,7 +10,6 @@ import (
 	"os"
 	"path"
 	"slices"
-	"syscall"
 
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/parallel"
@@ -200,9 +199,9 @@ func makeRoom(root *os.Root, version templateparts.Version) ([]int64, error) {
 // changesAlone reports whether a file can be changed in place: one that may not be read or written cannot, and one with a
 // second name, a hard link, would take the file of that name along.
 func changesAlone(info fs.FileInfo) bool {
-	inode, known := info.Sys().(*syscall.Stat_t)
+	_, alone := inodeOf(info)
 	const both = ownerReads | ownerWrites
-	return info.Mode().Perm()&both == both && known && inode.Nlink == 1
+	return info.Mode().Perm()&both == both && alone
 }
 
 func resize(root *os.Root, file templateparts.File) error {

@@ -32,6 +32,10 @@ rust = { version = "1.101.0", profile = "minimal", components = "clippy,rustfmt"
 # What minikube runs and the chart is validated against: the minor of the k3s in testing/images.properties.
 kubernetes = "1.37.0"
 
+# Every task runs in bash, on Windows too, where mise finds Git's (by default Windows would take cmd).
+[task_config]
+shell = "bash -o errexit -c"
+
 # Each ecosystem has its own check, fmt, build and test tasks; `check` aggregates them through `depends`.
 [tasks.check]
 description = "Run every quality gate: lint, format check, tests, secret scan"
@@ -144,7 +148,8 @@ set -euo pipefail
 mise run images:build
 ./gradlew :images:smoke-test:test -Pogcloud.smoke
 scan() { trivy image --ignore-unfixed --exit-code 1 --quiet "$@"; }
-tags() { docker buildx bake -f images/docker-bake.json -f images/docker-bake.hcl --print "$1" 2>/dev/null | jq -er '.target[].tags[]'; }
+# On Windows jq ends its lines with a carriage return.
+tags() { docker buildx bake -f images/docker-bake.json -f images/docker-bake.hcl --print "$1" 2>/dev/null | jq -er '.target[].tags[]' | tr -d '\\r'; }
 platform=$(tags platform)
 servers=$(tags default)
 # Caddy and Geyser come built, so only their next release closes a hole in them; the critical ones still fail (D-0339).
@@ -214,9 +219,9 @@ terraform -chdir="$dir" init -input=false >/dev/null
 terraform -chdir="$dir" apply -auto-approve -input=false -state="$work/terraform.tfstate" >/dev/null
 terraform -chdir="$dir" output -state="$work/terraform.tfstate" -raw user_data > "$work/user-data.yaml"
 image=$(sed -n 's/^vpn-box=//p' testing/images.properties)
-# Privileged, since a network namespace plays the peer.
-docker run --rm --privileged -v "$work:/work:ro" -v "$PWD/$dir/check.sh:/check.sh:ro" "$image" \
-  bash /check.sh /work/user-data.yaml
+# Privileged, since a network namespace plays the peer. Piped in, since Git's bash on Windows rewrites a container's paths.
+tar -c -C "$work" user-data.yaml -C "$PWD/$dir" check.sh |
+  docker run --rm --interactive --privileged "$image" bash -c 'tar -x -C /tmp && bash /tmp/check.sh /tmp/user-data.yaml'
 """
 
 # kube-hetzner's Leap Micro snapshot for x86 (D-0250, D-0253), built from the template of the release envs/prod pins.

@@ -1,11 +1,13 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 import { SHEET_PORT } from "./vite.config.ts";
 
 export default defineConfig({
   testDir: import.meta.dirname,
   testMatch: "screenshots.spec.ts",
-  outputDir: new URL("../../../build/screenshots/ui/results", import.meta.url)
-    .pathname,
+  outputDir: fileURLToPath(
+    new URL("../../../build/screenshots/ui/results", import.meta.url),
+  ),
   reporter: "list",
   use: {
     ...devices["Desktop Chrome"],

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { layout, motion, themeNames } from "@ogcloud/tokens";
 import { type Page, test } from "@playwright/test";
 import { cases } from "../src/mocks/cases.ts";
@@ -10,8 +11,9 @@ import {
 import { chatRules, punishmentTemplates } from "../src/mocks/moderation.ts";
 
 // The dashboard against orval's mocks (D-0211), at the smallest layout and a large monitor (D-0170, D-0231).
-const OUT = new URL("../../../build/screenshots/web/", import.meta.url)
-  .pathname;
+const OUT = fileURLToPath(
+  new URL("../../../build/screenshots/web/", import.meta.url),
+);
 const VIEWPORTS = layout.reviewViewports;
 const THEMES = themeNames;
 // Counters count up and charts draw in once their data is there.

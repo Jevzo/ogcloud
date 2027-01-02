@@ -34,7 +34,7 @@ spec:
       annotations:
         checksum/config: {{ include "ogcloud.adminProxyConfig" . | sha256sum }}
     spec:
-      {{- include "ogcloud.platformPod" (dict "root" . "service" "admin-proxy") | nindent 6 }}
+      {{- include "ogcloud.caddyPod" (dict "root" . "service" "admin-proxy") | nindent 6 }}
       containers:
         - name: admin-proxy
           {{- include "ogcloud.caddyContainer" (dict "root" . "resources" .Values.admin.proxy.resources) | nindent 10 }}

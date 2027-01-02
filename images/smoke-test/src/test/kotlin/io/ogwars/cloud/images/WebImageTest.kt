@@ -8,6 +8,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.testcontainers.Testcontainers
@@ -20,6 +21,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -189,31 +191,46 @@ class WebImageTest {
     }
 
     @Test
-    fun `a large upload passes through, and a refused one still says why`() {
+    fun `a large upload passes through`() {
         withApi({ exchange ->
-            if (exchange.requestURI.path.endsWith("refused")) {
-                exchange.answer(TOO_LARGE, "too large")
-                exchange.responseBody.flush()
-                // As Tomcat does: it answers, takes 2 MB more and then closes the connection.
-                exchange.requestBody.readNBytes(SWALLOWED_BYTES)
-            } else {
-                exchange.answer(
-                    OK,
-                    exchange.requestBody
-                        .use { body ->
-                            body.transferTo(OutputStream.nullOutputStream())
-                        }.toString(),
-                )
-            }
+            exchange.answer(
+                OK,
+                exchange.requestBody
+                    .use { body ->
+                        body.transferTo(OutputStream.nullOutputStream())
+                    }.toString(),
+            )
         }) { web ->
             val piece = HttpRequest.BodyPublishers.ofByteArray(ByteArray(PIECE_BYTES))
-            val upload = { path: String, pieces: Int ->
-                val body = HttpRequest.BodyPublishers.concat(*Array(pieces) { piece })
-                http.send(request(web, path).POST(body).build(), HttpResponse.BodyHandlers.ofString())
-            }
+            val body = HttpRequest.BodyPublishers.concat(*Array(MORE_THAN_MEMORY) { piece })
+            val answer =
+                http.send(
+                    request(web, "/api/v1/upload").POST(body).build(),
+                    HttpResponse.BodyHandlers.ofString(),
+                )
 
-            upload("/api/v1/taken", MORE_THAN_MEMORY).body() shouldBe "${MORE_THAN_MEMORY.toLong() * PIECE_BYTES}"
-            repeat(REFUSALS) { upload("/api/v1/refused", 1).body() shouldBe "too large" }
+            answer.body() shouldBe "${MORE_THAN_MEMORY.toLong() * PIECE_BYTES}"
+        }
+    }
+
+    @Test
+    fun `a refused upload still says why`() {
+        withApi({ exchange ->
+            exchange.answer(TOO_LARGE, "too large")
+            exchange.responseBody.flush()
+            // As Tomcat does: it answers, takes 2 MB more and then closes the connection.
+            exchange.requestBody.readNBytes(SWALLOWED_BYTES)
+        }) { web ->
+            val address =
+                web.containerInfo.networkSettings.networks.values
+                    .first()
+                    .ipAddress
+            neighbour().use { sender ->
+                repeat(REFUSALS) {
+                    sender.execInContainer("bash", "-c", UPLOAD, "upload", address).stdout shouldEndWith
+                        "\r\n\r\ntoo large"
+                }
+            }
         }
     }
 
@@ -275,9 +292,16 @@ class WebImageTest {
                     ?.withReadonlyRootfs(true)
                     ?.withMemory(MEMORY_BYTES)
                     ?.withMemorySwap(MEMORY_BYTES)
+                    ?.withSysctls(BUFFERS)
                     ?.withCapDrop(Capability.ALL)
                     ?.withSecurityOpts(listOf("no-new-privileges"))
             }.waitingFor(Wait.forHttp("/healthz"))
+            .also { it.start() }
+
+    // Docker Desktop's port forwarding loses answers that come before an upload's end, so this one sends from inside.
+    private fun neighbour(): GenericContainer<*> =
+        GenericContainer(System.getProperty("ogcloud.image.valkey"))
+            .withCreateContainerCmdModifier { it.withEntrypoint("sleep", "infinity") }
             .also { it.start() }
 
     private fun get(
@@ -293,7 +317,10 @@ class WebImageTest {
     private fun request(
         web: GenericContainer<*>,
         path: String,
-    ): HttpRequest.Builder = HttpRequest.newBuilder(URI("http://${web.host}:${web.getMappedPort(PORT)}$path"))
+    ): HttpRequest.Builder =
+        HttpRequest
+            .newBuilder(URI("http://${web.host}:${web.getMappedPort(PORT)}$path"))
+            .timeout(Duration.ofMinutes(ANSWER_MINUTES))
 
     private fun nonceOf(response: HttpResponse<String>): String =
         NONCE.find(response.headers().firstValue(CSP).orElse(""))?.groupValues?.get(1)
@@ -310,14 +337,27 @@ class WebImageTest {
         const val VISITOR = "203.0.113.7"
         const val HOST = "cloud.example.com"
         const val PATIENCE_SECONDS = 10L
+        const val ANSWER_MINUTES = 2L
         const val TICKET = "aGlkZGVu"
 
         /** The chart's limit (`web.resources`), which an upload held back in memory would break. */
         const val MEMORY_BYTES = 256L * 1024 * 1024
+
+        /** How much of a connection the chart lets the kernel hold (`ogcloud.caddyPod`, D-0387). */
+        val BUFFERS =
+            mapOf("net.ipv4.tcp_rmem" to "4096 131072 1048576", "net.ipv4.tcp_wmem" to "4096 16384 1048576")
+
         const val PIECE_BYTES = 64 * 1024 * 1024
         const val MORE_THAN_MEMORY = 5
         const val REFUSALS = 10
         const val SWALLOWED_BYTES = 2 * 1024 * 1024
+
+        /** Reads the answer while it still sends, as browsers and Traefik do. */
+        const val UPLOAD =
+            "exec 3<>/dev/tcp/\$1/$PORT; " +
+                "printf 'POST /api/v1/upload HTTP/1.1\\r\\nHost: $HOST\\r\\n" +
+                "Content-Length: $PIECE_BYTES\\r\\n\\r\\n' >&3; " +
+                "head -c $PIECE_BYTES /dev/zero >&3 & timeout $PATIENCE_SECONDS cat <&3"
         const val CSP = "Content-Security-Policy"
         val NONCE = Regex("'nonce-([^']+)'")
         val SCRIPT = Regex("""<script type="module" crossorigin src="([^"]+)">""")

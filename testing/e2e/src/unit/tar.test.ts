@@ -8,23 +8,25 @@ import { tarGz } from "../tar.ts";
 
 test("tar reads the archive back with every file", () => {
   const dir = mkdtempSync(join(tmpdir(), "ogcloud-tar-"));
-  const archive = join(dir, "template.tar.gz");
   writeFileSync(
-    archive,
+    join(dir, "template.tar.gz"),
     tarGz({
       "server.properties": "motd=e2e\n",
       "plugins/marker.txt": "x".repeat(600),
     }),
   );
 
-  assert.deepEqual(
-    execFileSync("tar", ["-tzf", archive], { encoding: "utf8" })
-      .trim()
-      .split("\n")
-      .sort(),
-    ["plugins/marker.txt", "server.properties"],
-  );
-  execFileSync("tar", ["-xzf", archive, "-C", dir]);
+  // It runs in the folder, since a tar like Git Bash's takes the "C:" of a path for another computer.
+  const tar = (flags: string) =>
+    execFileSync("tar", [flags, "template.tar.gz"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+  assert.deepEqual(tar("-tzf").trim().split("\n").sort(), [
+    "plugins/marker.txt",
+    "server.properties",
+  ]);
+  tar("-xzf");
   assert.equal(
     readFileSync(join(dir, "server.properties"), "utf8"),
     "motd=e2e\n",
