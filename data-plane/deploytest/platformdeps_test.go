@@ -178,6 +178,15 @@ func TestTraefikWaitsHoursForAnUpload(t *testing.T) {
 	}
 }
 
+// Every upload passes through Traefik, those the API refuses too, so it holds as little of each as the web pods (D-0389).
+func TestTraefiksConnectionsHoldLittleMemory(t *testing.T) {
+	for _, chart := range loadPlatformDeps(t).Charts {
+		if chart.Name == "traefik" {
+			wantSmallBuffers(t, "Traefik", chart.Values["podSecurityContext"])
+		}
+	}
+}
+
 // Traefik binds a Gateway listener only to an entrypoint on the same port, the one in its ports section, not
 // the Service's 80 or 443; a mismatch leaves the Gateway unattached and the site unreachable.
 func TestGatewaysListenOnTraefiksEntrypoints(t *testing.T) {

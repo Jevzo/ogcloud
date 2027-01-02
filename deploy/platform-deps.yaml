@@ -180,6 +180,14 @@ charts:
           memory: 128Mi
         limits:
           memory: 512Mi
+      # What the kernel holds of a connection counts towards that limit, up to 32 MB each on current Linux, so many uploads
+      # at once filled it, refused ones too (D-0389).
+      podSecurityContext:
+        sysctls:
+          - name: net.ipv4.tcp_rmem
+            value: 4096 131072 1048576
+          - name: net.ipv4.tcp_wmem
+            value: 4096 16384 1048576
       # The ports OgCloud's Gateway listeners name (edge.ports in its chart); the Service shows them as 80 and 443.
       ports:
         web:

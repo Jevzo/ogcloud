@@ -128,19 +128,25 @@ func TestThePublicOriginGoesToTheDashboardsServerAndOnToTheAPI(t *testing.T) {
 // What the kernel holds of a connection, up to 32 MB on current Linux, counts towards the container's memory, so a few dozen
 // large uploads at once filled it (D-0387).
 func TestTheWebServersConnectionsHoldLittleMemory(t *testing.T) {
-	const most = 1 << 20
 	objects := render(t, hetznerValues)
 	for _, name := range []string{"ogcloud-web", "ogcloud-admin-proxy"} {
-		held := map[string]string{}
-		sysctls, _ := get(objects.find(t, "Deployment", name).podSpec(), "securityContext", "sysctls").([]any)
-		for _, sysctl := range sysctls {
-			held[str(sysctl, "name")] = str(sysctl, "value")
-		}
-		for _, buffer := range []string{"net.ipv4.tcp_rmem", "net.ipv4.tcp_wmem"} {
-			var least, usual, largest int
-			if _, err := fmt.Sscan(held[buffer], &least, &usual, &largest); err != nil || largest > most {
-				t.Errorf("%s: %s is %q, want at most %d bytes", name, buffer, held[buffer], most)
-			}
+		wantSmallBuffers(t, name, objects.find(t, "Deployment", name).podSpec()["securityContext"])
+	}
+}
+
+// wantSmallBuffers fails unless a pod's security context ends what the kernel holds of a connection at 1 MB each way.
+func wantSmallBuffers(t *testing.T, name string, podSecurity any) {
+	t.Helper()
+	const most = 1 << 20
+	held := map[string]string{}
+	sysctls, _ := get(podSecurity, "sysctls").([]any)
+	for _, sysctl := range sysctls {
+		held[str(sysctl, "name")] = str(sysctl, "value")
+	}
+	for _, buffer := range []string{"net.ipv4.tcp_rmem", "net.ipv4.tcp_wmem"} {
+		var least, usual, largest int
+		if _, err := fmt.Sscan(held[buffer], &least, &usual, &largest); err != nil || largest > most {
+			t.Errorf("%s: %s is %q, want at most %d bytes", name, buffer, held[buffer], most)
 		}
 	}
 }
