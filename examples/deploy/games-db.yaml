@@ -1,0 +1,144 @@
+# The PostgreSQL of the example plugins: friends, parties, coins and stats. deploy.sh makes its passwords first.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: games-db
+  namespace: games
+data:
+  # Runs once, on an empty volume. The plugins get a user of their own, who owns this database and nothing else, since
+  # whoever may read a template knows its password.
+  games.sql: |
+    \set password `cat /var/run/secrets/games-db/password`
+    CREATE ROLE games LOGIN PASSWORD :'password';
+    CREATE DATABASE games OWNER games;
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: games-db
+  namespace: games
+spec:
+  selector:
+    app.kubernetes.io/name: games-db
+  ports:
+    - { name: postgres, port: 5432 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: games-db
+  namespace: games
+spec:
+  replicas: 1
+  serviceName: games-db
+  # Otherwise a pod that never got ready is replaced by no update, not even by the one that repairs it.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: &labels
+      app.kubernetes.io/name: games-db
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+          # Each server and proxy opens up to 4 connections, see the plugins' database.properties.
+          args: [-c, shared_buffers=128MB, -c, max_connections=300]
+          env:
+            - { name: POSTGRES_PASSWORD_FILE, value: /var/run/secrets/games-db/admin }
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          startupProbe:
+            # Over the network, where it does not listen yet while it runs games.sql.
+            tcpSocket: { port: postgres }
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket: { port: postgres }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql }
+            - { name: socket, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+            - { name: passwords, mountPath: /var/run/secrets/games-db, readOnly: true }
+            - { name: first-start, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+      volumes:
+        - name: socket
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: passwords
+          secret:
+            secretName: games-db
+            defaultMode: 0440
+        - name: first-start
+          configMap:
+            name: games-db
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi
+---
+# Only game servers and proxies come in, and nothing goes out.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: games-db
+  namespace: games
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ogcloud-servers
+          podSelector:
+            matchExpressions:
+              - { key: cloud.ogwars.io/role, operator: Exists }
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+# OgCloud lets its servers reach only what they need; this adds the database to it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: games-db
+  namespace: ogcloud-servers
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: cloud.ogwars.io/role, operator: Exists }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: games
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: games-db
+      ports:
+        - { protocol: TCP, port: 5432 }

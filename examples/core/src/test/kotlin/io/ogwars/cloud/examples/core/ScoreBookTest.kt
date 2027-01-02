@@ -17,7 +17,7 @@ class ScoreBookTest {
     private val purse = network.purse
     private val steve = network.joined("Steve")
     private val alex = network.joined("Alex")
-    private val bedwars = Mode("bedwars", "BedWars", mapOf("wins" to "Wins", "kills" to "Kills"), "wins")
+    private val bedwars = Mode("bedwars", "BedWars").stat("wins", "Wins").stat("kills", "Kills")
 
     init {
         network.run { scores.register(it, bedwars) }
@@ -79,7 +79,7 @@ class ScoreBookTest {
     @Test
     fun `a mode can change its stats and keeps what players did`() {
         finish(Round("bedwars").count(steve, "kills", 3))
-        network.run { scores.register(it, Mode("bedwars", "Bed Wars", mapOf("kills" to "Kills"), "kills")) }
+        network.run { scores.register(it, Mode("bedwars", "Bed Wars").stat("kills", "Kills")) }
         with(network.run(scores::modes).single()) { listOf(title, stats, rankedBy) } shouldBe
             listOf("Bed Wars", mapOf("kills" to "Kills"), "kills")
         top() shouldBe listOf(Triple(1, "Steve", 3L))

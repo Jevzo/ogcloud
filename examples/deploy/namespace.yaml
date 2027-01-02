@@ -1,0 +1,7 @@
+# What game plugins store is no part of OgCloud, so its database shares nothing with OgCloud's.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: games
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

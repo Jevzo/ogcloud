@@ -21,7 +21,7 @@ class StatsTest {
     private fun line(text: String) = "[Network] $text"
 
     private fun register(id: String) {
-        val mode = Mode(id, id.uppercase(), mapOf("wins" to "Wins", "kills" to "Kills"), "wins")
+        val mode = Mode(id, id.uppercase()).stat("wins", "Wins").stat("kills", "Kills")
         network.database.run { scores.register(it, mode) }.join()
     }
 

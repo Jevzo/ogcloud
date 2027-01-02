@@ -21,14 +21,13 @@ class ScoreBook(
         connection: Connection,
         mode: Mode,
     ) {
+        require(mode.stats.isNotEmpty()) { "The mode ${mode.id} has no stats" }
         connection.update(
             """
-            INSERT INTO stat_modes (id, title, ranked_by) VALUES (?, ?, ?)
-            ON CONFLICT (id) DO UPDATE SET title = excluded.title, ranked_by = excluded.ranked_by
+            INSERT INTO stat_modes (id, title) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET title = excluded.title
             """,
             mode.id,
             mode.title,
-            mode.rankedBy,
         )
         connection.update("DELETE FROM stat_names WHERE mode = ?", mode.id)
         mode.stats.entries.forEachIndexed { position, (stat, title) ->
@@ -46,13 +45,13 @@ class ScoreBook(
         connection
             .query(
                 """
-                SELECT id, stat_modes.title, ranked_by, stat, stat_names.title AS stat_title
+                SELECT id, stat_modes.title, stat, stat_names.title AS stat_title
                 FROM stat_modes JOIN stat_names ON mode = id ORDER BY stat_modes.title, id, position
                 """,
             ) {
-                listOf("id", "title", "ranked_by", "stat", "stat_title").map(::getString)
+                listOf("id", "title", "stat", "stat_title").map(::getString)
             }.groupBy { it.first() }
-            .map { (id, rows) -> Mode(id, rows.first()[1], rows.associate { it[3] to it[4] }, rows.first()[2]) }
+            .map { (id, rows) -> Mode(id, rows.first()[1]).apply { rows.forEach { stat(it[2], it[3]) } } }
 
     /** Saves a round with its coins; players who never were on the network are left out. */
     fun finish(
@@ -118,9 +117,9 @@ class ScoreBook(
             """
             SELECT rank() OVER (ORDER BY value DESC) AS place, player, name, value
             FROM stats
-            JOIN stat_modes ON stat_modes.id = mode AND ranked_by = stat
+            JOIN stat_names USING (mode, stat)
             JOIN players ON players.id = player
-            WHERE mode = ? AND period = ? AND value > 0
+            WHERE mode = ? AND period = ? AND position = 0 AND value > 0
             ORDER BY value DESC, lower(name) LIMIT ?
             """,
             mode,

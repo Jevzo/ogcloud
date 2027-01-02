@@ -161,6 +161,7 @@ can do, with a page for [every class and method](https://docs.ogcloud.dev/sdk/).
 - [x] Moderation: mutes, kicks and bans, reports that become cases, joining a reported player unseen, pictures and videos on
   cases, hints at second accounts, a chat filter, and the SDK's part for plugins
 - [x] **2.0**, which replaces 1.x, with the SDK on Maven Central
+- [x] [Example plugins](https://docs.ogcloud.dev/plugins/examples/): friends, parties, coins, stats and a lobby
 
 **Later**
 - [ ] Bedrock with a real device and Xbox sign-in
@@ -189,6 +190,7 @@ Before you send in code, read [CONTRIBUTING.md](CONTRIBUTING.md).
 | `data-plane/` | Go: gateway, load balancer, template loader, bootstrap, backup |
 | `integrations/` | JVM plugins and mods (Velocity, Paper and Folia, PandaSpigot, Fabric, NeoForge) and the SDK |
 | `apps/`, `packages/` | The web dashboard, the desktop app, the website, the support server's bot, and what they share |
+| `examples/` | Plugins made with the SDK: friends, parties, coins, stats and a lobby |
 | `images/` | Server and platform container images, their bake files and smoke tests |
 | `deploy/` | Helm chart, Terraform modules, k3s scripts and local development config |
 | `testing/` | The end-to-end suite and the pinned test images |
@@ -197,8 +199,8 @@ Before you send in code, read [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 OgCloud is licensed under the [OgCloud License v1.1](LICENSE): run your own servers and network with it and earn from
-your players, but do not sell OgCloud or offer it as a hosting service. The SDK, the public APIs and the generated clients
-are under [MIT](LICENSE-MIT).
+your players, but do not sell OgCloud or offer it as a hosting service. The SDK, the public APIs, the generated clients
+and the example plugins are under [MIT](LICENSE-MIT).
 
 Whatever OgCloud hands out names the software of others in it, with the licences: every image in `/licenses`, the desktop app
 in its `licenses` folder, the websites and the dashboard at `/third-party.txt`.

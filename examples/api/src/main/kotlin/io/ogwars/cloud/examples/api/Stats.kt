@@ -33,21 +33,32 @@ enum class Period {
     THIS_MONTH,
 }
 
-/**
- * A game mode: its [id] of `a-z 0-9 _ -`, its [title] for players, its stats by id with the names players read, in the order
- * they are shown in, and the one of them that decides the leaderboard.
- */
+/** A game mode by its [id] of `a-z 0-9 _ -`, with the [title] players read. */
 class Mode(
     val id: String,
     val title: String,
-    val stats: Map<String, String>,
-    val rankedBy: String,
 ) {
+    private val named = linkedMapOf<String, String>()
+
+    /** What players read for each stat, by the stat's id. */
+    val stats: Map<String, String> get() = named
+
+    /** The stat that decides the leaderboard, which is the first one. */
+    val rankedBy: String get() = named.keys.first()
+
     init {
         require(ID.matches(id)) { "A mode's id is made of a-z, 0-9, _ and -: $id" }
         require(title.isNotBlank()) { "The mode $id needs a title" }
-        require(stats.keys.all(ID::matches)) { "A stat's id is made of a-z, 0-9, _ and -: ${stats.keys}" }
-        require(rankedBy in stats) { "The mode $id is ranked by $rankedBy, which is none of its stats" }
+    }
+
+    /** Adds a stat; players see them in the order they were added in. */
+    fun stat(
+        id: String,
+        title: String,
+    ): Mode {
+        require(ID.matches(id)) { "A stat's id is made of a-z, 0-9, _ and -: $id" }
+        named[id] = title
+        return this
     }
 
     private companion object {

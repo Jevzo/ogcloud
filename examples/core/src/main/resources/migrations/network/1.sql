@@ -75,15 +75,15 @@ CREATE TABLE party_kicks (
 CREATE INDEX party_kicks_player ON party_kicks (player);
 
 CREATE TABLE stat_modes (
-    id        text PRIMARY KEY,
-    title     text NOT NULL,
-    ranked_by text NOT NULL
+    id    text PRIMARY KEY,
+    title text NOT NULL
 );
 
 CREATE TABLE stat_names (
     mode     text NOT NULL REFERENCES stat_modes ON DELETE CASCADE,
     stat     text NOT NULL,
     title    text NOT NULL,
+    -- The first one, 0, decides the leaderboard.
     position int  NOT NULL,
     PRIMARY KEY (mode, stat)
 );

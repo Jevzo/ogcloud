@@ -8,6 +8,7 @@ val velocityVersion = imageServerVersion("velocity")
 
 dependencies {
     compileOnly(project(":integrations:sdk"))
+    compileOnly(project(":examples:api"))
     compileOnly(libs.paper.api)
     compileOnly(libs.velocity.api) { version { strictly(velocityVersion) } }
 }

@@ -263,7 +263,7 @@ class LobbyTest {
         fun text() = lobby.words(board.text()).lines()
         text() shouldContainExactly listOf("Bed wars", "Soon on this network")
         lobby.network.stats
-            .register(Mode("bedwars", "BedWars", mapOf("wins" to "wins"), "wins"))
+            .register(Mode("bedwars", "BedWars").stat("wins", "wins"))
             .join()
         lobby.ticks(1_200)
         text() shouldContainExactly listOf("BedWars", "The best by wins", "Nobody played yet. Be the first!")

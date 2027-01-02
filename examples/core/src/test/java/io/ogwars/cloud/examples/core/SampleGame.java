@@ -5,7 +5,6 @@ import io.ogwars.cloud.examples.api.Network;
 import io.ogwars.cloud.examples.api.Period;
 import io.ogwars.cloud.examples.api.Round;
 import io.ogwars.cloud.examples.api.Standing;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,10 +19,7 @@ final class SampleGame {
     }
 
     CompletableFuture<Void> start() {
-        Map<String, String> stats = new LinkedHashMap<>();
-        stats.put("wins", "Wins");
-        stats.put("kills", "Kills");
-        return network.getStats().register(new Mode("sample", "Sample", stats, "wins"));
+        return network.getStats().register(new Mode("sample", "Sample").stat("wins", "Wins").stat("kills", "Kills"));
     }
 
     CompletableFuture<Void> end(UUID winner, Map<UUID, Integer> kills) {
