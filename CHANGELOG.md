@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.2](https://github.com/Jevzo/ogcloud/compare/v2.1.1...v2.1.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **chart:** keep many uploads at once from killing the web pods ([faed42f](https://github.com/Jevzo/ogcloud/commit/faed42ff2b77883f3fbf536eb459c2ec1ed4f9b0))
+* **deploy:** keep many uploads at once from killing Traefik ([faed42f](https://github.com/Jevzo/ogcloud/commit/faed42ff2b77883f3fbf536eb459c2ec1ed4f9b0))
+
 ## [2.1.1](https://github.com/Jevzo/ogcloud/compare/v2.1.0...v2.1.1) (2026-12-31)
 
 
