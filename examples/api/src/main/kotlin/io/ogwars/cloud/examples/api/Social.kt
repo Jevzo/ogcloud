@@ -28,7 +28,7 @@ interface Friends {
 }
 
 /** Players who play together. They change it with `/party` or through [Network.run]. */
-interface Parties {
+fun interface Parties {
     fun of(player: UUID): CompletableFuture<Optional<Party>>
 }
 
@@ -43,7 +43,7 @@ interface Party {
     val code: Optional<String>
 }
 
-interface Profiles {
+fun interface Profiles {
     /** For many at once, such as everybody on the server; somebody who never was on the network is missing. */
     fun of(players: Collection<UUID>): CompletableFuture<Map<UUID, Profile>>
 }

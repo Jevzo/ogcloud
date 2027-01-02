@@ -1,0 +1,7 @@
+name: Network
+version: "${version}"
+main: io.ogwars.cloud.examples.paper.NetworkPaper
+description: Coins, stats, friends and parties for game plugins; an example for OgCloud's SDK.
+website: https://docs.ogcloud.dev/plugins/examples/
+api-version: "26.3"
+depend: [OgCloud]
