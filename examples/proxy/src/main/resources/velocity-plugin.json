@@ -1,0 +1,10 @@
+{
+  "id": "network",
+  "name": "Network",
+  "version": "${version}",
+  "description": "Friends, parties, private chats, coins and stats; an example for OgCloud's SDK.",
+  "url": "https://docs.ogcloud.dev/plugins/examples/",
+  "authors": ["Jevzo"],
+  "main": "io.ogwars.cloud.examples.proxy.NetworkProxy",
+  "dependencies": [{ "id": "ogcloud", "optional": false }]
+}

@@ -27,6 +27,9 @@ interface OgCloudNode {
 
     fun findPlayer(name: String): CompletableFuture<Optional<PlayerLocation>>
 
+    /** A player's rank, at once for a player on this node; empty when OgCloud has not seen them for a day. */
+    fun rank(player: UUID): CompletableFuture<Optional<PlayerRank>>
+
     /**
      * Starts a server of the group and completes with its id. Fails with [OgCloudException] when this node is not
      * connected, asked too often, or the group runs its maximum of servers already. When the connection breaks before

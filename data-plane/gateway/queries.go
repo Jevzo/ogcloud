@@ -166,7 +166,7 @@ func (s *Service) ListPortals(ctx context.Context, request *nodev1.ListPortalsRe
 	return portals, s.modelOrNone(ctx, valkeykeys.ReadModelPortalsByGroup, request.GetGroupId(), portals)
 }
 
-// ListChatRules returns what backends hold back of what players write (D-0366).
+// ListChatRules returns what nodes hold back of what players write (D-0366).
 func (s *Service) ListChatRules(ctx context.Context, _ *nodev1.ListChatRulesRequest) (*nodev1.ListChatRulesResponse, error) {
 	rules := &nodev1.ListChatRulesResponse{}
 	return rules, s.listModel(ctx, valkeykeys.ReadModelChatRuleList, rules)

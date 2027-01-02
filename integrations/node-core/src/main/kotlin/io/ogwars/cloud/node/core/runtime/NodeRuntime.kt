@@ -15,13 +15,16 @@ import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.node.client.DeliveryOutcome
 import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
+import io.ogwars.cloud.node.core.moderation.ChatRules
 import io.ogwars.cloud.node.core.moderation.MuteGuard
 import io.ogwars.cloud.node.core.moderation.PunishmentTexts
 import io.ogwars.cloud.node.core.moderation.TypedCommand
+import io.ogwars.cloud.node.core.moderation.WritingGuard
 import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.sdk.LiveChannelHub
+import io.ogwars.cloud.node.core.sdk.PluginPlayers
 import io.ogwars.cloud.node.core.state.NetworkState
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
@@ -50,6 +53,7 @@ abstract class NodeRuntime(
     private val scheduler: ScheduledExecutorService,
     protected val callbacks: Executor,
     protected val clock: Clock,
+    nanoTime: () -> Long,
     sessionOf: (SessionListener) -> NodeSession,
 ) : AutoCloseable {
     protected val log: System.Logger = System.getLogger(javaClass.name)
@@ -63,6 +67,15 @@ abstract class NodeRuntime(
     /** Who hides here, and who sees them all the same (D-0363). */
     val visibility = Visibility(permissions)
     protected val session: NodeSession = sessionOf(Listener())
+
+    /** A server holds all its players write against them, a proxy only what plugins ask about (D-0402). */
+    protected val chatRules =
+        ChatRules(queries, messages, nanoTime) { held ->
+            session.send(SessionRequest.newBuilder().setHeldMessage(held).build())
+        }
+
+    /** Asked before anybody else gets to read what a player writes here. */
+    val writing = WritingGuard(mutes, chatRules, permissions, network)
     internal val live = LiveChannelHub(session, callbacks)
 
     /** Completes on the first Welcome; the SDK's onReady waits for it. */
@@ -78,6 +91,9 @@ abstract class NodeRuntime(
         every(ARRIVAL_RETRY, "arrivals' rank retry") { permissions.reloadArrivals().whenComplete(::retried) }
         every(RANK_RETRY, "rank retry") { permissions.reloadPending().whenComplete(::retried) }
         every(RANK_REFRESH, "rank refresh") { permissions.reloadAll().whenComplete(::reloaded) }
+        every(RULES_UPKEEP, "chat rules upkeep") {
+            chatRules.upkeep(platform.onlinePlayers().mapTo(HashSet(), OnlinePlayer::uuid))
+        }
         startTasks()
     }
 
@@ -110,6 +126,15 @@ abstract class NodeRuntime(
     /** Whom players know to be here; hidden moderators count nowhere. */
     protected fun visiblePlayers(): List<OnlinePlayer> =
         platform.onlinePlayers().filterNot { visibility.isHidden(it.uuid) }
+
+    internal fun pluginPlayers() =
+        PluginPlayers(
+            permissions,
+            mutes,
+            writing,
+            { player -> platform.onlinePlayers().any { it.uuid == player } },
+            { player, text -> platform.message(player, text) },
+        )
 
     /** A joined player's rank: the proxy passes the profile its login returned, a backend loads it. */
     protected fun loadRank(
@@ -170,8 +195,6 @@ abstract class NodeRuntime(
     protected open fun npcsChanged() = Unit
 
     protected open fun portalsChanged() = Unit
-
-    protected open fun chatRulesChanged() = Unit
 
     /** A case was opened or changed (D-0363); only proxies hear of it. */
     protected open fun caseChanged(change: CaseChanged) = Unit
@@ -247,7 +270,7 @@ abstract class NodeRuntime(
             }
 
             NodeBroadcast.UpdateCase.CHAT_RULES -> {
-                chatRulesChanged()
+                chatRules.refresh()
             }
 
             NodeBroadcast.UpdateCase.UPDATE_NOT_SET, null -> {
@@ -274,6 +297,8 @@ abstract class NodeRuntime(
             val before = network.settings
             network.update(welcome.networkSettings)
             this@NodeRuntime.welcomed(welcome)
+            // The gateway does not replay what changed before a session opened.
+            chatRules.refresh()
             settingsChanged(before)
             // A reconnect may have missed rank broadcasts, and the gateway replays none.
             if (!ready.complete(Unit)) permissions.reloadAll().whenComplete(::reloaded)
@@ -308,5 +333,6 @@ abstract class NodeRuntime(
         /** Often, since a mute counts only once it is known (D-0364). */
         val RANK_RETRY: Duration = Duration.ofSeconds(5)
         val RANK_REFRESH: Duration = Duration.ofMinutes(5)
+        val RULES_UPKEEP: Duration = Duration.ofSeconds(30)
     }
 }

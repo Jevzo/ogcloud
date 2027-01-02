@@ -1044,7 +1044,7 @@ func (x *ChatLine) GetSaid() *v1.SaidLine {
 	return nil
 }
 
-// What a chat rule that punishes held back on this backend, so the API can count it (D-0366).
+// What a chat rule that punishes held back of a player on this node, so the API can count it (D-0366).
 type HeldMessage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RuleId        string                 `protobuf:"bytes,1,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`

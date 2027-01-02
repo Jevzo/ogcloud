@@ -5,6 +5,9 @@ import java.util.UUID
 
 interface ServerInfo {
     val serverId: String
+
+    /** Short and readable, such as bedwars-7cd2c8; the dashboard and the commands in game call the server by it. */
+    val displayName: String
     val groupId: String
     val groupType: GroupType
 
@@ -19,6 +22,24 @@ interface ServerInfo {
 
     /** Players without the bypass permission cannot join while the group is in maintenance. */
     val groupMaintenance: Boolean
+}
+
+/** What the network's owner set up for everybody of this rank. The texts are in OgCloud's tag format, as `<gold>VIP`. */
+interface PlayerRank {
+    val id: String
+    val name: String
+
+    /** Heavier ranks stand higher in the tablist. */
+    val weight: Int
+
+    /** In front of the name in chat; may be empty. */
+    val chatPrefix: String
+
+    /** In front of the name in the tablist; may be empty. */
+    val tabPrefix: String
+
+    /** The name with its colours, which stands in it as `{name}`; empty when the rank does not change it. */
+    val nameFormat: String
 }
 
 interface PlayerLocation {

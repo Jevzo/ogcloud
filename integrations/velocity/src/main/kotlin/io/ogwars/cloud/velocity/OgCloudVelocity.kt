@@ -69,7 +69,7 @@ class OgCloudVelocity
                     pod.scheduler,
                     pod.connection.callbacks,
                     Clock.systemUTC(),
-                    pod.connection::session,
+                    sessionOf = pod.connection::session,
                 )
 
             private var tablist: ScheduledTask? = null

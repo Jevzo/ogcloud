@@ -7,7 +7,7 @@ import io.ogwars.cloud.text.RichText
 import java.util.UUID
 
 /**
- * What stands in the way of what players write on a server: a mute (D-0364), or a chat rule (D-0366). It answers with
+ * What stands in the way of what players write on this node: a mute (D-0364), or a chat rule (D-0366). It answers with
  * what the writer reads instead, or null when nothing does. Safe on any thread.
  */
 class WritingGuard(
@@ -16,10 +16,12 @@ class WritingGuard(
     private val permissions: PermissionCache,
     private val network: NetworkState,
 ) {
+    /** The same words to somebody else, as [to] tells them apart, are no repetition. */
     fun said(
         player: UUID,
         text: String,
-    ): RichText? = mutes.refusal(player) ?: rulesFor(player)?.said(player, text)
+        to: String = "",
+    ): RichText? = mutes.refusal(player) ?: rulesFor(player)?.said(player, text, to)
 
     /** A command, with or without its slash; only those for talking are held back. */
     fun ran(

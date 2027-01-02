@@ -225,20 +225,26 @@ func TestAProxysChatIsLimited(t *testing.T) {
 	}
 }
 
-const ruleUUID = "0190f3c4-6b2a-7c3e-9f00-0000000000c1"
+const (
+	ruleUUID    = "0190f3c4-6b2a-7c3e-9f00-0000000000c1"
+	joiningUUID = "0190f3c4-6b2a-7c3e-9f00-0000000000c2"
+)
 
 func held(rule, player, text string) *nodev1.SessionRequest {
 	return &nodev1.SessionRequest{Message: &nodev1.SessionRequest_HeldMessage{HeldMessage: &nodev1.HeldMessage{RuleId: rule, PlayerUuid: player, Text: text}}}
 }
 
-func TestABackendTellsWhatItHeldBackOfItsOwnPlayers(t *testing.T) {
+func TestANodeTellsWhatItHeldBackOfItsOwnPlayers(t *testing.T) {
 	h := start(t, patience)
 	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, PlayerName: "Steve", ProxyId: "s-proxy", ServerId: "s-lobby"}
-	h.state.sessions[adminUUID] = &internalv1.PlayerSession{PlayerUuid: adminUUID, PlayerName: "Admin", ProxyId: "s-proxy", ServerId: "s-other"}
+	h.state.sessions[adminUUID] = &internalv1.PlayerSession{PlayerUuid: adminUUID, PlayerName: "Admin", ProxyId: "s-other", ServerId: "s-other"}
+	h.state.sessions[joiningUUID] = &internalv1.PlayerSession{PlayerUuid: joiningUUID, PlayerName: "Alex", ProxyId: "s-proxy"}
 	lobby := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
 	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
 
 	send(t, proxy, held(ruleUUID, visitorUUID, "You idiot"))
+	send(t, proxy, held(ruleUUID, adminUUID, "You idiot"))
+	send(t, proxy, held(ruleUUID, joiningUUID, "You idiot"))
 	send(t, lobby, held(ruleUUID, visitorUUID, "You idiot"))
 	send(t, lobby, held(ruleUUID, adminUUID, "You idiot"))
 	for _, nonsense := range []*nodev1.SessionRequest{
@@ -249,14 +255,18 @@ func TestABackendTellsWhatItHeldBackOfItsOwnPlayers(t *testing.T) {
 	}
 
 	published := append(h.settle(t, lobby), h.settle(t, proxy)...)
-	if len(published) != 1 || published[0].topic != kafkatopics.ChatHeld || published[0].key != visitorUUID {
+	if len(published) != 2 {
 		t.Fatalf("published %+v", published)
 	}
-	event := published[0].event.(*eventsv1.ChatHeld)
-	if event.GetServerId() != "s-lobby" || event.GetRuleId() != ruleUUID || event.GetPlayerUuid() != visitorUUID || event.GetText() != "You idiot" {
-		t.Errorf("published %v", event)
+	// A proxy names the server the player is on, as the server itself does.
+	for _, record := range published {
+		event := record.event.(*eventsv1.ChatHeld)
+		if record.topic != kafkatopics.ChatHeld || record.key != visitorUUID || event.GetServerId() != "s-lobby" || event.GetRuleId() != ruleUUID ||
+			event.GetPlayerUuid() != visitorUUID || event.GetText() != "You idiot" {
+			t.Errorf("published %s %s: %v", record.topic, record.key, event)
+		}
 	}
-	for reason, want := range map[string]float64{rejectNodeType: 1, rejectNotOwnServer: 1, rejectInvalid: 5} {
+	for reason, want := range map[string]float64{rejectNotOwnServer: 2, rejectInvalid: 6} {
 		if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageHeldMessage, reason)); got != want {
 			t.Errorf("%v held messages rejected as %s, want %v", got, reason, want)
 		}

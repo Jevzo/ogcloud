@@ -10,7 +10,7 @@ In all of these, `server` is what `OgCloud.server()` returns. On a proxy, `OgClo
 <include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#count</include>
 
 `servers()` without a name lists the whole network, and `server(id)` asks for one. Each `ServerInfo` knows its group, state, game
-state, players and slots.
+state, players and slots, and its short name as the dashboard shows it, such as `bedwars-7cd2c8`.
 
 <include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#find</include>
 
@@ -20,6 +20,17 @@ that asks more than 20 times a second for lists gets errors.
 ### Back to the game's thread
 
 <include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#thread</include>
+
+## Show somebody's rank
+
+<include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#rank</include>
+
+A `PlayerRank` has the rank's name, its weight, and what stands in front of the name in chat and in the tablist. Those and the name's own
+format are texts with [tags](/plugins/texts/), where `{name}` stands for the player. MiniMessage reads them too, which Paper and
+Velocity bring along.
+
+For a player on the server or proxy that asks, the answer is there at once. Of somebody who was not online for a day, OgCloud does not
+keep it at hand, and you get nothing.
 
 ## Move a player
 

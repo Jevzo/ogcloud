@@ -1,0 +1,154 @@
+---
+title: Example plugins
+description: Friends, parties, coins, stats and a lobby, made with the SDK. Use them as they are, or take them apart.
+---
+
+The folder [`examples`](https://github.com/Jevzo/ogcloud/tree/main/examples) holds three plugins for a whole network. They know OgCloud
+only through the SDK, and they are under the [MIT license](https://github.com/Jevzo/ogcloud/blob/main/LICENSE-MIT): copy what you like.
+
+| Plugin | Where it goes | What it does |
+| --- | --- | --- |
+| **Network**, for Velocity | Your proxy group | Friends, parties, private chats, coins, stats and playtime, across all proxies |
+| **Network**, for Paper | Every group with one of the other two, or with a game | Gives other plugins coins, stats, friends and parties |
+| **Lobby** | Your lobby group | A navigator, cosmetics, daily rewards, leaderboards, and a map nobody can change |
+
+Both plugins for Paper need Paper 26.3. Folia, PandaSpigot and the mod loaders do not run them.
+
+## What players can do
+
+| Command | |
+| --- | --- |
+| `/friend add`, `accept`, `deny`, `remove` | Up to 255 friends |
+| `/friend list`, `requests` | Who is online and where, and who waits for an answer |
+| `/friend jump` | Go to a friend's server, into a running round too |
+| `/friend toggle` | Requests, messages and jumps, on or off |
+| `/msg`, `/r` | Write to a friend, wherever they are |
+| `/party invite`, `accept`, `deny`, `leave`, `list` | Up to 64 players. Only the owner invites |
+| `/party kick`, `promote`, `disband` | For the owner. When they leave, whoever joined first takes over |
+| `/party public`, `private`, `announce`, `join` | Let others in by a code, or by a button for everybody on the owner's server |
+| `/party follow`, `/p` | Go to the owner's server, and write to the party |
+| `/coins`, `/stats`, `/top` | Coins, one's own stats, and the best of a game mode |
+| `/spawn`, `/snow` | In the lobby: back to the spawn, and snow on or off |
+
+**The party follows its owner** to every server outside of the lobby group. Whoever still plays a round stays and reads where the
+others went. When a server has too little room for all, they go to another one that has it. When none has, the owner stays in the
+lobby, a new server starts, and the party goes there once it runs.
+
+**Muted players** write in none of these chats, and your [chat rules](/dashboard/chat-rules/) count there as well.
+
+## Permissions
+
+Give them to a [rank](/dashboard/players/#give-somebody-a-rank).
+
+| Permission | |
+| --- | --- |
+| `network.party.public` | Open a party to everybody, and announce it |
+| `network.coins.admin` | `/coins add`, `remove` and `set` |
+| `lobby.vip` | Seen by players who show only VIPs |
+| `lobby.rewards.vip` | More coins from the rewards |
+| `lobby.cosmetics.all` | Owns every cosmetic |
+| `lobby.build` | `/build`, which lets one change the map |
+
+## Install them
+
+You need a checkout of the repository and [mise](https://mise.jdx.dev), as for [trying OgCloud](/try-it/).
+
+### 1. Start the database
+
+Friends, coins and stats are in a PostgreSQL of their own, in the namespace `games`. OgCloud's own database stays out of it.
+
+```sh
+examples/deploy/deploy.sh database.properties
+```
+
+It starts the database in the cluster your `kubectl` points at, and writes its password into the file you name. If `kubectl` runs on
+your server only, put `KUBECTL="ssh root@your-server kubectl"` in front.
+
+### 2. Build the plugins
+
+```sh
+mise trust && mise install
+mise x -- ./gradlew :examples:proxy:shadowJar :examples:paper:shadowJar :examples:lobby:shadowJar
+```
+
+### 3. Put them into your templates
+
+If a group has a template already, download it and add to that, since a new version replaces the old one as a whole.
+
+```
+proxy
+└── plugins
+    ├── network.jar               examples/proxy/build/libs/proxy-all.jar
+    └── network
+        └── database.properties   the file from the first step
+lobby
+├── world                         your map
+└── plugins
+    ├── Network.jar               examples/paper/build/libs/paper-all.jar
+    ├── Network
+    │   └── database.properties   the file from the first step
+    ├── Lobby.jar                 examples/lobby/build/libs/lobby-all.jar
+    └── Lobby
+        └── config.yml            examples/lobby/src/main/resources/config.yml
+```
+
+Set at least the spawn in `config.yml`. Then pack each folder's content and upload it under Groups › your group › Templates:
+
+```sh
+COPYFILE_DISABLE=1 tar -czf lobby.tar.gz -C lobby .
+COPYFILE_DISABLE=1 tar -czf proxy.tar.gz -C proxy .
+```
+
+### 4. Restart both groups
+
+Make the new templates active and restart the groups, the lobby first. If your lobby group is not called `lobby`, put its name into
+`plugins/network/config.properties` of the proxies: `lobby = hub`.
+
+## Change them
+
+Every text, price, item and place stands in a file beside the plugin. What you leave out comes from the plugin.
+
+| File | |
+| --- | --- |
+| `messages.properties` | Every text, in [MiniMessage](https://docs.advntr.dev/minimessage/format.html) |
+| `config.properties` of the proxies | The name of the lobby group |
+| `config.yml` of the lobby | The spawn, the hotbar, the navigator, snow, rewards, leaderboards and cosmetics |
+| `database.properties` | Where the database is |
+
+A lobby whose `config.yml` has a mistake does not start, and its log says which line is wrong. Otherwise players would stand on a map
+that nothing protects.
+
+**The map** is never saved by the lobby itself. To change it, join a lobby, type `/build`, build, and push that server's template from
+its page in the dashboard.
+
+## Coins and stats from your game
+
+Add `examples/api/build/libs/api.jar` to your build, without putting it into your own jar, and `depend: [Network]` to your `plugin.yml`.
+The group of your game needs the Network plugin for Paper and its `database.properties`.
+
+Name your game mode when your plugin starts:
+
+<include>../../../examples/src/main/java/com/example/BlockRace.java#start</include>
+
+And tell what happened when a round is over. It is saved as a whole or not at all, so nobody gets half of it:
+
+<include>../../../examples/src/main/java/com/example/BlockRace.java#end</include>
+
+`/stats` and `/top` know the mode from then on. For a leaderboard in the lobby, add it to `boards` in its `config.yml`. Each stat counts
+twice, for all time and for the month, and a month is kept for a year.
+
+Friends who came as a party usually want to play together:
+
+<include>../../../examples/src/main/java/com/example/BlockRace.java#team</include>
+
+`getDatabase()` hands you the same database, for tables of your own.
+
+## Good to know
+
+- **The password** of the database is in your templates. Whoever may download those, and every plugin on those servers, can read it, and so
+  change coins and stats. It opens nothing of OgCloud's.
+- **Backups.** OgCloud does not back this database up. Save it yourself:
+  `kubectl -n games exec games-db-0 -- pg_dump -U postgres games > games.sql`.
+- **Erasing a person** on OgCloud's [privacy page](/run/privacy/#export-or-erase-somebody) does not reach it either. This does, with their UUID:
+  `kubectl -n games exec games-db-0 -- psql -U postgres games -c "DELETE FROM players WHERE id = '…'"`.
+- **Without the database** players still join and play. Commands and menus say that it does not work right now, until it is back.

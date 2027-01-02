@@ -336,7 +336,7 @@ for values in "$chart"/ci/*.yaml; do
   rendered=$(helm template ogcloud "$chart" --namespace ogcloud -f "$values")
   validate "$rendered"
 done
-for manifest in deploy/support-bot/*.yaml; do
+for manifest in deploy/support-bot/*.yaml examples/deploy/*.yaml; do
   validate "$(<"$manifest")"
 done
 # Every chart in platform-deps.yaml with its values and each target's, cached in build/charts (D-0187), and what Traefik's

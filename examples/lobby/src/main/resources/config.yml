@@ -1,0 +1,101 @@
+# The lobby. An item is written as in Minecraft's own /give, so everything an item can have goes in there, as in
+#   item: 'compass[item_model="minecraft:clock",enchantment_glint_override=true]'
+# and `name` and `lore` are MiniMessage: https://docs.advntr.dev/minimessage/format.html
+# Places are x, y and z with yaw (where one looks to) and pitch (up or down), as the F3 screen shows them.
+
+world:
+  # The world players arrive in.
+  name: world
+  # Where they arrive; without it, the spawn of the world.
+  # spawn: { x: 0.5, y: 65, z: 0.5, yaw: 0, pitch: 0 }
+  # Whoever falls below this height comes back to the spawn.
+  lowest: 0
+  # The time of day, which stands still: 6000 is noon, 18000 midnight.
+  time: 6000
+  # Whether players may open doors, which change nothing else. Everything else on the map stays as it is.
+  doors: false
+  # Nobody gets out of this square around x and z.
+  # border: { x: 0, y: 0, z: 0, size: 500 }
+
+# Slots count from 0 to 8. What you take out of here is not in the hotbar.
+hotbar:
+  navigator: { slot: 0, item: compass, name: '<gold>Navigator', lore: ['<gray>Around the lobby'] }
+  players: { slot: 1, item: lime_dye, name: '<green>Players', lore: ['<gray>Whom you see'] }
+  gadget: { slot: 3 }
+  cosmetics: { slot: 4, item: ender_chest, name: '<light_purple>Cosmetics', lore: ['<gray>Boots, balloons, pets, hats and gadgets'] }
+  social: { slot: 7, item: cake, name: '<yellow>Friends and party' }
+  lobbies: { slot: 8, item: nether_star, name: '<aqua>Lobbies' }
+
+# The size in rows, and for each place its slot, counted from 0 at the top left, its item and where it leads.
+navigator:
+  title: Navigator
+  rows: 3
+  places:
+    spawn:
+      slot: 13
+      item: lodestone
+      name: '<gold>Spawn'
+      lore: ['<gray>Where everybody arrives']
+      to: { x: 0.5, y: 65, z: 0.5 }
+
+snow:
+  # Minecraft's own snowfall. Where the biome of your map is warm it is rain, so switch it off there.
+  weather: true
+  # Snowflakes around each player, five times a second.
+  flakes: 12
+
+# An NPC hands them out where you put one.
+rewards:
+  daily: { coins: 100, more-each-day: 20, days: 7 }
+  monthly: { coins: 1000 }
+  # Players with lobby.rewards.vip get this many times as much.
+  vip-factor: 2
+  # npc:
+  #   title: '<gold>Rewards'
+  #   subtitle: '<gray>Every day and every month'
+  #   at: { x: 5.5, y: 65, z: 0.5, yaw: 90 }
+
+# Leaderboards in the air: the id of a game mode, the title while no server has played it yet, period all-time or
+# this-month, and how many places. It turns to whoever reads it, unless `at` has a yaw, as for a board on a wall.
+boards: {}
+#  bedwars: { mode: bedwars, title: BedWars, period: all-time, places: 10, at: { x: 10.5, y: 68, z: 0.5 } }
+
+# What there is to buy. A price of 0 makes it free for everybody; whoever has lobby.cosmetics.all owns everything.
+cosmetics:
+  # Any particle that needs no more than a colour. Dust takes one, as 0xFF8800.
+  boots:
+    frost: { item: 'leather_boots[dyed_color=11393254]', name: '<aqua>Frost', price: 250, particle: snowflake }
+    embers: { item: 'leather_boots[dyed_color=16737792]', name: '<gold>Embers', price: 250, particle: small_flame }
+    hearts: { item: 'leather_boots[dyed_color=16738740]', name: '<light_purple>Hearts', price: 400, particle: heart }
+    music: { item: 'leather_boots[dyed_color=8388736]', name: '<dark_purple>Music', price: 400, particle: note }
+    gold: { item: golden_boots, name: '<yellow>Gold dust', price: 600, particle: dust, colour: 0xFFD700, amount-of-particles: 3 }
+    emerald: { item: 'leather_boots[dyed_color=5635925]', name: '<green>Emerald', price: 600, particle: happy_villager }
+    souls: { item: netherite_boots, name: '<dark_aqua>Souls', price: 900, particle: soul_fire_flame }
+    stars: { item: diamond_boots, name: '<white>Stardust', price: 1200, particle: end_rod }
+  balloons:
+    snowman: { item: snow_block, name: '<white>Snowball', price: 300 }
+    present: { item: red_shulker_box, name: '<red>Present', price: 500 }
+    parcel: { item: lime_shulker_box, name: '<green>Parcel', price: 500 }
+    lantern: { item: glowstone, name: '<yellow>Lantern', price: 700 }
+    tree: { item: spruce_leaves, name: '<dark_green>Fir', price: 700 }
+    star: { item: gold_block, name: '<gold>Gold', price: 1500 }
+  # Any creature that can walk along, young unless `baby` is false.
+  pets:
+    rabbit: { item: rabbit_foot, name: '<white>Rabbit', price: 800, pet: rabbit }
+    fox: { item: sweet_berries, name: '<gold>Fox', price: 1200, pet: fox }
+    cat: { item: cod, name: '<yellow>Cat', price: 1200, pet: cat }
+    wolf: { item: bone, name: '<gray>Wolf', price: 1500, pet: wolf }
+    reindeer: { item: wheat, name: '<#c09060>Reindeer', price: 2000, pet: goat }
+    polar-bear: { item: salmon, name: '<aqua>Polar bear', price: 3000, pet: polar_bear }
+  hats:
+    santa: { item: 'leather_helmet[dyed_color=13369344]', name: '<red>Santa', price: 300 }
+    snow: { item: snow_block, name: '<white>Snow head', price: 300 }
+    pumpkin: { item: jack_o_lantern, name: '<gold>Lantern', price: 400 }
+    diver: { item: light_blue_stained_glass, name: '<aqua>Ice helmet', price: 500 }
+    crown: { item: golden_helmet, name: '<yellow>Crown', price: 1000 }
+    dragon: { item: dragon_head, name: '<dark_purple>Dragon', price: 2500 }
+  # snowball, firework or confetti, and the seconds between two uses.
+  gadgets:
+    snowballs: { item: snowball, name: '<white>Snowballs', price: 500, trick: snowball, wait: 1 }
+    confetti: { item: sugar, name: '<light_purple>Confetti', price: 800, trick: confetti, wait: 8 }
+    fireworks: { item: firework_rocket, name: '<red>Fireworks', price: 1500, trick: firework, wait: 10 }

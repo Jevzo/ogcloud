@@ -1,0 +1,36 @@
+world:
+  name: world
+  spawn: { x: 10.5, y: 70, z: 20.5, yaw: 90 }
+  lowest: 50
+  time: 18000
+  border: { x: 0, y: 0, z: 0, size: 400 }
+hotbar:
+  navigator: { slot: 0, item: compass, name: '<gold>Navigator' }
+  players: { slot: 1, item: lime_dye }
+  gadget: { slot: 3 }
+  cosmetics: { slot: 4, item: ender_chest }
+  social: { slot: 7, item: cake }
+  lobbies: { slot: 8, item: nether_star }
+navigator:
+  title: Navigator
+  rows: 1
+  places:
+    market: { slot: 4, item: bell, name: Market, to: { x: 100, y: 64, z: 100, yaw: 180 } }
+snow: { flakes: 0 }
+rewards:
+  daily: { coins: 100, more-each-day: 20, days: 7 }
+  monthly: { coins: 1000 }
+  npc:
+    title: Rewards
+    subtitle: Every day
+    at: { x: 5.5, y: 65, z: 0.5, yaw: 90 }
+boards:
+  bedwars: { mode: bedwars, title: Bed wars, period: all-time, places: 3, at: { x: 1, y: 68, z: 1 } }
+cosmetics:
+  boots:
+    frost: { item: leather_boots, name: Frost, price: 250, particle: snowflake }
+  hats:
+    crown: { item: golden_helmet, name: Crown, price: 1000 }
+    snow: { item: snow_block, name: Snow head, price: 0 }
+  gadgets:
+    confetti: { item: sugar, name: Confetti, price: 100, trick: confetti, wait: 8 }

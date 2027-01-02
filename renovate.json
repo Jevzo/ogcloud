@@ -17,6 +17,12 @@
   "prConcurrentLimit": 10,
   "timezone": "Europe/Vienna",
   "schedule": ["* 0-5 * * 1,4"],
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^deploy/support-bot/.+\\.yaml$/",
+      "/^examples/deploy/.+\\.yaml$/"
+    ]
+  },
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["before 6am on monday"]

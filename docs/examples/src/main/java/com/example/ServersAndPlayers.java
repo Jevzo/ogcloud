@@ -3,6 +3,7 @@ package com.example;
 import io.ogwars.cloud.sdk.GameState;
 import io.ogwars.cloud.sdk.OgCloudServer;
 import io.ogwars.cloud.sdk.PlayerLocation;
+import io.ogwars.cloud.sdk.PlayerRank;
 import io.ogwars.cloud.sdk.RoutingStrategy;
 import io.ogwars.cloud.sdk.ServerInfo;
 import io.ogwars.cloud.sdk.ServerState;
@@ -43,6 +44,15 @@ final class ServersAndPlayers {
         server.findPlayer("Steve").thenAccept(found -> {
             var serverId = found.flatMap(PlayerLocation::getServerId);
             plugin.getLogger().info("Steve is on " + serverId.orElse("no server"));
+        });
+        //#endregion
+    }
+
+    void greet(Player player) {
+        //#region rank
+        server.rank(player.getUniqueId()).thenAccept(rank -> {
+            String name = rank.map(PlayerRank::getName).orElse("player");
+            player.sendMessage("Welcome back, " + name + "!");
         });
         //#endregion
     }

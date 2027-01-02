@@ -14,7 +14,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The network's chat rules, as a server holds what its players write against them (D-0366). Every rule judges by itself:
+ * The network's chat rules, as a node holds what its players write against them (D-0366). Every rule judges by itself:
  * the writer reads what the first one says, and the platform hears of each that punishes. Safe on any thread.
  */
 class ChatRules(
@@ -42,7 +42,7 @@ class ChatRules(
         ) : Check
     }
 
-    /** What a player wrote lately on this server. */
+    /** What a player wrote lately on this node. */
     private inner class Memory {
         /** What they said last, newest at the end. */
         val said = ArrayDeque<Pair<String, Long>>()
