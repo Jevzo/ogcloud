@@ -5,7 +5,6 @@ import org.bukkit.event.Event
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
-import org.bukkit.event.block.Action
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerJoinEvent
@@ -27,10 +26,13 @@ internal class LobbyListener(
         parts.left(event.player)
     }
 
-    /** Refused like every other click on the map, yet what the item in the hand does goes on, but for a door's. */
+    /**
+     * Refused like every other click on the map, yet what the item in the hand does goes on, unless a door opened.
+     * Left clicks do nothing: a hand that opens a door swings too, which counts as one.
+     */
     @EventHandler(priority = EventPriority.MONITOR)
     fun onInteract(event: PlayerInteractEvent) {
-        if (event.action == Action.PHYSICAL || event.useInteractedBlock() != Event.Result.DENY) return
+        if (!event.action.isRightClick || event.useInteractedBlock() != Event.Result.DENY) return
         parts.button(event.item)?.let { parts.press(event.player, it) }
     }
 
