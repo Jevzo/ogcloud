@@ -12,6 +12,8 @@ world:
   lowest: 0
   # The time of day, which stands still: 6000 is noon, 18000 midnight.
   time: 6000
+  # Whether players may open doors, which change nothing else. Everything else on the map stays as it is.
+  doors: false
   # Nobody gets out of this square around x and z.
   # border: { x: 0, y: 0, z: 0, size: 500 }
 

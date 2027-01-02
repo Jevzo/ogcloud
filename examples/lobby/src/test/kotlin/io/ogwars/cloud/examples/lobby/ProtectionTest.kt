@@ -13,7 +13,9 @@ import org.bukkit.entity.Player
 import org.bukkit.entity.Snowball
 import org.bukkit.event.Cancellable
 import org.bukkit.event.Event
+import org.bukkit.event.block.Action
 import org.bukkit.event.block.BlockBreakEvent
+import org.bukkit.event.block.BlockPhysicsEvent
 import org.bukkit.event.entity.CreatureSpawnEvent
 import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.entity.EntityDamageEvent
@@ -57,6 +59,29 @@ class ProtectionTest {
                 .filter { kind -> Protection.EVENTS.none { it.isAssignableFrom(kind) } }
                 .map { it.simpleName } - HARMLESS
         missing.shouldBeEmpty()
+    }
+
+    @Test
+    fun `doors open where the config says so, and nothing else does`() {
+        fun click(
+            on: Material,
+            how: Action = Action.RIGHT_CLICK_BLOCK,
+        ) = mockk<PlayerInteractEvent>(relaxed = true) {
+            every { action } returns how
+            every { clickedBlock } returns mockk { every { type } returns on }
+        }
+
+        fun halves(of: Material) =
+            mockk<BlockPhysicsEvent>(relaxed = true) { every { block } returns mockk { every { type } returns of } }
+
+        refused(click(Material.SPRUCE_DOOR)) shouldBe true
+        refused(halves(Material.SPRUCE_DOOR)) shouldBe true
+        protection.opensDoors = true
+        refused(click(Material.SPRUCE_DOOR)) shouldBe false
+        refused(halves(Material.SPRUCE_DOOR)) shouldBe false
+        refused(click(Material.SPRUCE_DOOR, Action.LEFT_CLICK_BLOCK)) shouldBe true
+        listOf(Material.BARREL, Material.LEVER, Material.SPRUCE_TRAPDOOR).forEach { refused(click(it)) shouldBe true }
+        refused(halves(Material.SAND)) shouldBe true
     }
 
     @Test

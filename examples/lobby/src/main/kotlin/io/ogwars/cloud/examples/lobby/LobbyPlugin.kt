@@ -24,8 +24,10 @@ class LobbyPlugin : JavaPlugin() {
     override fun onEnable() {
         val builders = Builders(server::getWorlds)
         try {
-            Protection(builders).register(this)
-            val parts = start(builders).also { this.parts = it }
+            val protection = Protection(builders).also { it.register(this) }
+            val config = config()
+            protection.opensDoors = config.part("world").switch("doors", false)
+            val parts = start(builders, config).also { this.parts = it }
             listOf(
                 parts.arrival,
                 LobbyListener(parts),
@@ -38,9 +40,15 @@ class LobbyPlugin : JavaPlugin() {
         }
     }
 
-    private fun start(builders: Builders): LobbyParts {
+    private fun config(): Config {
         saveDefaultConfig()
-        val config = Config.read(server, dataFolder.resolve("config.yml"))
+        return Config.read(server, dataFolder.resolve("config.yml"))
+    }
+
+    private fun start(
+        builders: Builders,
+        config: Config,
+    ): LobbyParts {
         val network =
             requireNotNull(server.servicesManager.load(Network::class.java)) { "The Network plugin did not start" }
         val database = Database(network.database, workers)

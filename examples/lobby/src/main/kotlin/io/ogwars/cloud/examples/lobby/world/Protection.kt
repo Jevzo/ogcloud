@@ -12,6 +12,8 @@ import io.papermc.paper.event.player.PlayerInsertLecternBookEvent
 import io.papermc.paper.event.player.PlayerItemFrameChangeEvent
 import io.papermc.paper.event.player.PlayerNameEntityEvent
 import io.papermc.paper.event.player.PlayerOpenSignEvent
+import org.bukkit.Tag
+import org.bukkit.block.Block
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.entity.Projectile
@@ -19,6 +21,7 @@ import org.bukkit.event.Cancellable
 import org.bukkit.event.Event
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
+import org.bukkit.event.block.Action
 import org.bukkit.event.block.BlockBreakEvent
 import org.bukkit.event.block.BlockBurnEvent
 import org.bukkit.event.block.BlockDamageEvent
@@ -100,6 +103,9 @@ import org.bukkit.plugin.Plugin
 internal class Protection(
     private val builders: Builders,
 ) : Listener {
+    /** Whether players may walk into houses. A door changes no other block, and closes as it opened. */
+    var opensDoors = false
+
     fun register(plugin: Plugin) {
         EVENTS.forEach { kind ->
             // The last to have a say, so that no other plugin allows it again.
@@ -116,11 +122,25 @@ internal class Protection(
     private fun allowed(event: Event): Boolean =
         when (event) {
             is WeatherChangeEvent -> !event.toWeatherState()
+
             is ThunderChangeEvent -> !event.toThunderState()
+
             is CreatureSpawnEvent -> event.spawnReason in SUMMONED
+
+            is PlayerInteractEvent -> opensDoor(event) || cause(event) in builders
+
+            is BlockPhysicsEvent -> opensDoors && event.block.isDoor()
+
+            // Its other half follows.
             is EntityDamageEvent -> event.entity !is Player && (event.cause in REMOVED || cause(event) in builders)
+
             else -> cause(event) in builders
         }
+
+    private fun opensDoor(event: PlayerInteractEvent) =
+        opensDoors && event.action == Action.RIGHT_CLICK_BLOCK && event.clickedBlock?.isDoor() == true
+
+    private fun Block.isDoor() = Tag.MOB_INTERACTABLE_DOORS.isTagged(type)
 
     /** Who is behind it, if anybody is. */
     private fun cause(event: Event): Entity? =
