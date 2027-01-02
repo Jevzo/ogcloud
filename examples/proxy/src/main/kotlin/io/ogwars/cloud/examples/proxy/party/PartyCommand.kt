@@ -42,7 +42,7 @@ internal class PartyCommand(
                 Word("promote", PLAYER, offers = ::members) { player, (name) -> promote(player, name) },
                 Word("disband") { player, _ -> disband(player) },
                 Word("public", permission = PUBLIC) { player, _ -> open(player) },
-                Word("private", permission = PUBLIC) { player, _ -> close(player) },
+                Word("private") { player, _ -> close(player) },
                 Word("announce", permission = PUBLIC) { player, _ -> announce(player) },
             ),
         )
@@ -56,22 +56,23 @@ internal class PartyCommand(
         player: Player,
         name: String,
     ): CompletableFuture<*> =
-        about(name) { connection, friend ->
-            if (!friend.online) throw Refusal(Reason.OFFLINE)
-            hub.parties.invite(connection, player.uniqueId, friend.id)
-            friend
-        }.thenAccept { friend ->
-            hub.names.of(friend).thenAccept { player.sendMessage(hub.texts.line("party.invited", "player" to it)) }
-            hub.names.of(player.uniqueId, player.username).thenAccept {
-                hub.voice.say(
-                    friend.id,
-                    "party.invitation",
-                    "player" to it,
-                    "accept" to hub.texts.button("party.button.join", "/party accept ${player.username}"),
-                    "deny" to hub.texts.button("party.button.deny", "/party deny ${player.username}"),
-                )
+        hub
+            .about(name) { connection, friend ->
+                if (!friend.online) throw Refusal(Reason.OFFLINE)
+                hub.parties.invite(connection, player.uniqueId, friend.id)
+                friend
+            }.thenAccept { friend ->
+                hub.names.of(friend).thenAccept { player.sendMessage(hub.texts.line("party.invited", "player" to it)) }
+                hub.names.of(player.uniqueId, player.username).thenAccept {
+                    hub.voice.say(
+                        friend.id,
+                        "party.invitation",
+                        "player" to it,
+                        "accept" to hub.texts.button("party.button.join", "/party accept ${player.username}"),
+                        "deny" to hub.texts.button("party.button.deny", "/party deny ${player.username}"),
+                    )
+                }
             }
-        }
 
     private fun accept(
         player: Player,
@@ -82,15 +83,16 @@ internal class PartyCommand(
         player: Player,
         name: String,
     ): CompletableFuture<*> =
-        about(name) { connection, owner ->
-            hub.parties.deny(connection, player.uniqueId, owner.id)
-            owner
-        }.thenAccept { owner ->
-            player.sendMessage(hub.texts.line("party.denied"))
-            hub.names.of(player.uniqueId, player.username).thenAccept {
-                hub.voice.say(owner.id, "party.they-denied", "player" to it)
+        hub
+            .about(name) { connection, owner ->
+                hub.parties.deny(connection, player.uniqueId, owner.id)
+                owner
+            }.thenAccept { owner ->
+                player.sendMessage(hub.texts.line("party.denied"))
+                hub.names.of(player.uniqueId, player.username).thenAccept {
+                    hub.voice.say(owner.id, "party.they-denied", "player" to it)
+                }
             }
-        }
 
     private fun enter(
         player: Player,
@@ -148,19 +150,25 @@ internal class PartyCommand(
         player: Player,
         name: String,
     ): CompletableFuture<*> =
-        about(name) { connection, member -> hub.parties.kick(connection, player.uniqueId, member.id) }.thenAccept {
-            hub.voice.say(it.gone.id, "party.you-were-kicked")
-            news.parted(it, "party.kicked")
-        }
+        hub
+            .about(name) { connection, member ->
+                hub.parties.kick(connection, player.uniqueId, member.id)
+            }.thenAccept {
+                hub.voice.say(it.gone.id, "party.you-were-kicked")
+                news.parted(it, "party.kicked")
+            }
 
     private fun promote(
         player: Player,
         name: String,
     ): CompletableFuture<*> =
-        about(name) { connection, member -> hub.parties.promote(connection, player.uniqueId, member.id) }.thenAccept {
-            news.changed(it)
-            news.owns(it)
-        }
+        hub
+            .about(name) { connection, member ->
+                hub.parties.promote(connection, player.uniqueId, member.id)
+            }.thenAccept {
+                news.changed(it)
+                news.owns(it)
+            }
 
     private fun disband(player: Player): CompletableFuture<*> =
         hub.database.run { hub.parties.disband(it, player.uniqueId) }.thenAccept {
@@ -208,15 +216,8 @@ internal class PartyCommand(
     private fun of(player: Player): CompletableFuture<Party> =
         hub.database.run { hub.parties.of(it, player.uniqueId) ?: throw Refusal(Reason.NO_PARTY) }
 
-    private fun <T> about(
-        name: String,
-        work: (Connection, Person) -> T,
-    ): CompletableFuture<T> = hub.database.run { work(it, hub.players.named(it, name)) }
-
     private fun friends(player: Player) =
-        hub.database
-            .run { hub.friends.of(it, player.uniqueId) }
-            .thenApply { all -> all.filter(Person::online).map(Person::name) }
+        hub.friends(player).thenApply { all -> all.filter(Person::online).map(Person::name) }
 
     private fun members(player: Player) = of(player).thenApply { it.members.map(Person::name) - player.username }
 

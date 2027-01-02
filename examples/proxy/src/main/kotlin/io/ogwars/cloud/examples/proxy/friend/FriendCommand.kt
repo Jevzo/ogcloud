@@ -11,7 +11,6 @@ import io.ogwars.cloud.examples.proxy.done
 import io.ogwars.cloud.examples.proxy.serverId
 import com.velocitypowered.api.proxy.Player
 import net.kyori.adventure.text.Component
-import java.sql.Connection
 import java.util.concurrent.CompletableFuture
 
 /** `/friend`: who is friends with whom, and where they are. */
@@ -40,33 +39,36 @@ internal class FriendCommand(
         player: Player,
         name: String,
     ): CompletableFuture<*> =
-        about(name) { connection, friend ->
-            friend to hub.friends.ask(connection, player.uniqueId, friend.id)
-        }.thenAccept { (friend, friends) ->
-            if (friends) {
-                befriended(player, friend)
-            } else {
-                hub.names.of(friend).thenAccept { player.sendMessage(hub.texts.line("friend.asked", "friend" to it)) }
-                hub.names.of(player.uniqueId, player.username).thenAccept {
-                    hub.voice.say(
-                        friend.id,
-                        "friend.request",
-                        "player" to it,
-                        "accept" to hub.texts.button("friend.button.accept", "/friend accept ${player.username}"),
-                        "deny" to hub.texts.button("friend.button.deny", "/friend deny ${player.username}"),
-                    )
-                }
-            }
+        hub
+            .about(name) { connection, friend ->
+                friend to hub.friends.ask(connection, player.uniqueId, friend.id)
+            }.thenAccept { (friend, friends) -> if (friends) befriended(player, friend) else asked(player, friend) }
+
+    private fun asked(
+        player: Player,
+        friend: Person,
+    ) {
+        hub.names.of(friend).thenAccept { player.sendMessage(hub.texts.line("friend.asked", "friend" to it)) }
+        hub.names.of(player.uniqueId, player.username).thenAccept {
+            hub.voice.say(
+                friend.id,
+                "friend.request",
+                "player" to it,
+                "accept" to hub.texts.button("friend.button.accept", "/friend accept ${player.username}"),
+                "deny" to hub.texts.button("friend.button.deny", "/friend deny ${player.username}"),
+            )
         }
+    }
 
     private fun accept(
         player: Player,
         name: String,
     ): CompletableFuture<*> =
-        about(name) { connection, friend ->
-            hub.friends.accept(connection, player.uniqueId, friend.id)
-            friend
-        }.thenAccept { befriended(player, it) }
+        hub
+            .about(name) { connection, friend ->
+                hub.friends.accept(connection, player.uniqueId, friend.id)
+                friend
+            }.thenAccept { befriended(player, it) }
 
     private fun befriended(
         player: Player,
@@ -82,27 +84,29 @@ internal class FriendCommand(
         player: Player,
         name: String,
     ): CompletableFuture<*> =
-        about(name) { connection, friend ->
-            hub.friends.deny(connection, player.uniqueId, friend.id)
-            friend
-        }.thenCompose(hub.names::of)
+        hub
+            .about(name) { connection, friend ->
+                hub.friends.deny(connection, player.uniqueId, friend.id)
+                friend
+            }.thenCompose(hub.names::of)
             .thenAccept { player.sendMessage(hub.texts.line("friend.denied", "friend" to it)) }
 
     private fun remove(
         player: Player,
         name: String,
     ): CompletableFuture<*> =
-        about(name) { connection, friend ->
-            hub.friends.remove(connection, player.uniqueId, friend.id)
-            friend
-        }.thenCompose(hub.names::of)
+        hub
+            .about(name) { connection, friend ->
+                hub.friends.remove(connection, player.uniqueId, friend.id)
+                friend
+            }.thenCompose(hub.names::of)
             .thenAccept { player.sendMessage(hub.texts.line("friend.removed", "friend" to it)) }
 
     private fun list(
         player: Player,
         page: Int,
     ): CompletableFuture<*> =
-        hub.database.run { hub.friends.of(it, player.uniqueId) }.thenCompose { all ->
+        hub.friends(player).thenCompose { all ->
             if (all.isEmpty()) {
                 player.sendMessage(hub.texts.line("friend.list.empty"))
                 return@thenCompose done()
@@ -166,29 +170,30 @@ internal class FriendCommand(
         player: Player,
         name: String,
     ): CompletableFuture<*> =
-        about(name) { connection, friend ->
-            if (!hub.friends.areFriends(connection, player.uniqueId, friend.id)) throw Refusal(Reason.NOT_FRIENDS)
-            if (!hub.players
-                    .switches(
-                        connection,
-                        friend.id,
-                    ).getValue(Switch.JUMPS)
-            ) {
-                throw Refusal(Reason.TAKES_NO_JUMPS)
+        hub
+            .about(name) { connection, friend ->
+                if (!hub.friends.areFriends(connection, player.uniqueId, friend.id)) throw Refusal(Reason.NOT_FRIENDS)
+                if (!hub.players
+                        .switches(
+                            connection,
+                            friend.id,
+                        ).getValue(Switch.JUMPS)
+                ) {
+                    throw Refusal(Reason.TAKES_NO_JUMPS)
+                }
+                friend
+            }.thenCompose { friend ->
+                // OgCloud knows best where they are, and says nothing of a moderator who hides.
+                hub.ogcloud.findPlayer(friend.id).thenCombine(hub.places.all()) { found, places ->
+                    val server = found.flatMap { it.serverId }.orElseThrow { Refusal(Reason.OFFLINE) }
+                    if (server == player.serverId) throw Refusal(Reason.SAME_SERVER)
+                    if (places.any { it.serverId == server && it.room <= 0 }) throw Refusal(Reason.SERVER_FULL)
+                    friend to server
+                }
+            }.thenCompose { (friend, server) ->
+                hub.names.of(friend).thenAccept { player.sendMessage(hub.texts.line("friend.jump", "friend" to it)) }
+                hub.ogcloud.transferPlayer(player.uniqueId, server)
             }
-            friend
-        }.thenCompose { friend ->
-            // OgCloud knows best where they are, and says nothing of a moderator who hides.
-            hub.ogcloud.findPlayer(friend.id).thenCombine(hub.places.all()) { found, places ->
-                val server = found.flatMap { it.serverId }.orElseThrow { Refusal(Reason.OFFLINE) }
-                if (server == player.serverId) throw Refusal(Reason.SAME_SERVER)
-                if (places.any { it.serverId == server && it.room <= 0 }) throw Refusal(Reason.SERVER_FULL)
-                friend to server
-            }
-        }.thenCompose { (friend, server) ->
-            hub.names.of(friend).thenAccept { player.sendMessage(hub.texts.line("friend.jump", "friend" to it)) }
-            hub.ogcloud.transferPlayer(player.uniqueId, server)
-        }
 
     private fun toggle(
         player: Player,
@@ -213,13 +218,7 @@ internal class FriendCommand(
             }
     }
 
-    private fun <T> about(
-        name: String,
-        work: (Connection, Person) -> T,
-    ): CompletableFuture<T> = hub.database.run { work(it, hub.players.named(it, name)) }
-
-    private fun friends(player: Player) =
-        hub.database.run { hub.friends.of(it, player.uniqueId) }.thenApply { it.map(Person::name) }
+    private fun friends(player: Player) = hub.friends(player).thenApply { it.map(Person::name) }
 
     private fun asking(player: Player) =
         hub.database.run { hub.friends.requests(it, player.uniqueId) }.thenApply { it.map(Person::name) }

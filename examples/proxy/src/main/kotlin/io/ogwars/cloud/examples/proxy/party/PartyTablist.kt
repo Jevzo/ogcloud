@@ -45,7 +45,11 @@ internal class PartyTablist(
 
     private fun refresh(viewer: Player) {
         val now = mates[viewer.uniqueId].orEmpty()
-        now.forEach { mate -> hub.names.inParty(mate.id, mate.name).thenAccept { mark(viewer, mate.id, it) } }
+        now.forEach { mate ->
+            hub.names.inTablist(mate.id, mate.name).thenAccept { name ->
+                mark(viewer, mate.id, hub.texts.of("party.tablist", "player" to name))
+            }
+        }
         val ids = now.mapTo(HashSet(), Person::id)
         marked.put(viewer.uniqueId, ids)?.minus(ids)?.forEach { mark(viewer, it, null) }
         if (ids.isEmpty()) marked -= viewer.uniqueId

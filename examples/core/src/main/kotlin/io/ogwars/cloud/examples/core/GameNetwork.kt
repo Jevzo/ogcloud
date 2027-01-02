@@ -1,4 +1,4 @@
-package io.ogwars.cloud.examples.paper
+package io.ogwars.cloud.examples.core
 
 import io.ogwars.cloud.examples.api.Coins
 import io.ogwars.cloud.examples.api.Friends
@@ -9,7 +9,6 @@ import io.ogwars.cloud.examples.api.Period
 import io.ogwars.cloud.examples.api.Profiles
 import io.ogwars.cloud.examples.api.Round
 import io.ogwars.cloud.examples.api.Stats
-import io.ogwars.cloud.examples.core.Signals
 import io.ogwars.cloud.examples.core.data.Database
 import io.ogwars.cloud.examples.core.friend.FriendBook
 import io.ogwars.cloud.examples.core.party.PartyBook
@@ -24,7 +23,7 @@ import java.util.random.RandomGenerator
 import javax.sql.DataSource
 
 /** The network as a game server sees it: it reads everything, but leaves friends and parties to the proxies. */
-internal class PaperNetwork(
+class GameNetwork(
     private val books: Database,
     private val signals: Signals,
     clock: Clock,

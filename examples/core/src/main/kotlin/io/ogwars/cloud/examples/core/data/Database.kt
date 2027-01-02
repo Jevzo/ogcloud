@@ -24,6 +24,21 @@ class Database(
 
     fun migrate(migrations: Migrations) = transaction(migrations::run)
 
+    /** Makes the tables of [parts], now or as soon as the database answers. Until then whatever asks for them fails. */
+    fun prepare(vararg parts: Migrations) {
+        executor.execute {
+            while (true) {
+                try {
+                    parts.forEach(::migrate)
+                    return@execute
+                } catch (e: SQLException) {
+                    log.log(System.Logger.Level.WARNING, "The database does not answer yet, or refuses: ${e.message}")
+                    Thread.sleep(AGAIN)
+                }
+            }
+        }
+    }
+
     private fun <T> transaction(work: (Connection) -> T): T =
         source.connection.use { connection ->
             connection.autoCommit = false
@@ -38,35 +53,42 @@ class Database(
                 throw e
             }
         }
+
+    private companion object {
+        val AGAIN: Duration = Duration.ofSeconds(5)
+        val log: System.Logger = System.getLogger(Database::class.java.name)
+    }
+}
+
+/** Threads for a plugin's work on the database, cheap enough to have one for each question. */
+class Workers :
+    Executor,
+    AutoCloseable {
+    private val threads = Executors.newVirtualThreadPerTaskExecutor()
+
+    override fun execute(work: Runnable) = threads.execute(work)
+
+    /** Lets what is under way finish, such as the coins of a round that just ended. */
+    override fun close() {
+        threads.shutdown()
+        if (!threads.awaitTermination(PATIENCE.toMillis(), TimeUnit.MILLISECONDS)) threads.shutdownNow()
+    }
+
+    private companion object {
+        val PATIENCE: Duration = Duration.ofSeconds(3)
+    }
 }
 
 /** The connections of one server or proxy to PostgreSQL, from the plugin's `database.properties`. */
 class Connections private constructor(
     private val pool: HikariDataSource,
 ) : AutoCloseable {
-    private val threads = Executors.newVirtualThreadPerTaskExecutor()
+    private val workers = Workers()
 
-    val database = Database(pool, threads)
+    val database = Database(pool, workers)
 
-    /** Makes the tables of [parts], now or as soon as the database answers. Until then whatever asks for it fails. */
-    fun prepare(vararg parts: Migrations) {
-        threads.execute {
-            while (!pool.isClosed) {
-                try {
-                    parts.forEach(database::migrate)
-                    return@execute
-                } catch (e: SQLException) {
-                    log.log(System.Logger.Level.WARNING, "The database does not answer yet, or refuses: ${e.message}")
-                    Thread.sleep(AGAIN)
-                }
-            }
-        }
-    }
-
-    /** Lets what is under way finish, such as the coins of a round that just ended. */
     override fun close() {
-        threads.shutdown()
-        if (!threads.awaitTermination(PATIENCE.toMillis(), TimeUnit.MILLISECONDS)) threads.shutdownNow()
+        workers.close()
         pool.close()
     }
 
@@ -74,8 +96,6 @@ class Connections private constructor(
         /** So that nobody waits long for an answer while the database is away. */
         private val PATIENCE: Duration = Duration.ofSeconds(3)
         private val IDLE: Duration = Duration.ofMinutes(1)
-        private val AGAIN: Duration = Duration.ofSeconds(5)
-        private val log = System.getLogger(Connections::class.java.name)
 
         fun open(
             folder: Path,

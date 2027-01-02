@@ -7,9 +7,11 @@ import io.ogwars.cloud.sdk.Moderation
 import io.ogwars.cloud.sdk.OgCloudException
 import io.ogwars.cloud.sdk.OgCloudNode
 import io.ogwars.cloud.sdk.OgCloudProxy
+import io.ogwars.cloud.sdk.OgCloudServer
 import io.ogwars.cloud.sdk.PlayerLocation
 import io.ogwars.cloud.sdk.PlayerRank
 import io.ogwars.cloud.sdk.RoutingStrategy
+import io.ogwars.cloud.sdk.RuntimeNpcs
 import io.ogwars.cloud.sdk.ServerInfo
 import io.ogwars.cloud.sdk.ServerState
 import java.util.Optional
@@ -73,15 +75,29 @@ class FakeCloud {
         state: GameState = GameState.LOBBY,
     ) = FakeServer(id, group, slots, players, state).also { servers[id] = it }
 
-    fun proxy(id: String): OgCloudProxy = object : FakeNode(this, id), OgCloudProxy {}
+    fun proxy(id: String): OgCloudProxy = object : FakeNode(this, id, "proxy", GroupType.PROXY), OgCloudProxy {}
+
+    /** The side of a game server that is in [servers] already. */
+    fun server(
+        id: String,
+        npcs: RuntimeNpcs,
+    ): OgCloudServer =
+        object : FakeNode(this, id, servers.getValue(id).groupId, GroupType.DYNAMIC), OgCloudServer {
+            override var gameState = GameState.LOBBY
+            override val npcs = npcs
+
+            override fun pushTemplate(): CompletableFuture<Void> = throw UnsupportedOperationException()
+
+            override fun stop(): CompletableFuture<Void> = throw UnsupportedOperationException()
+        }
 }
 
 open class FakeNode(
     private val cloud: FakeCloud,
     override val serverId: String,
+    override val groupId: String,
+    override val groupType: GroupType,
 ) : OgCloudNode {
-    override val groupId = "proxy"
-    override val groupType = GroupType.PROXY
     override val liveChannels: LiveChannels get() = cloud.channels
 
     override fun servers(): CompletableFuture<List<ServerInfo>> = completedFuture(cloud.servers.values.toList())

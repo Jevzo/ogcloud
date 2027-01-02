@@ -34,7 +34,7 @@ class NetworkProxy
         ) {
             val settings = Settings.read(folder.resolve("config.properties"), javaClass)
             val connections = Connections.open(folder, javaClass).also { this.connections = it }
-            connections.prepare(Migrations("network", Migrations::class.java))
+            connections.database.prepare(Migrations("network", Migrations::class.java))
             val hub =
                 Hub(
                     proxy,

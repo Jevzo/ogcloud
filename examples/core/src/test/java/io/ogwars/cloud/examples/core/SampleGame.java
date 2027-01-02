@@ -1,4 +1,4 @@
-package io.ogwars.cloud.examples.paper;
+package io.ogwars.cloud.examples.core;
 
 import io.ogwars.cloud.examples.api.Mode;
 import io.ogwars.cloud.examples.api.Network;

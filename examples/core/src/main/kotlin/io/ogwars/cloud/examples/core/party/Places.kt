@@ -1,16 +1,15 @@
-package io.ogwars.cloud.examples.proxy
+package io.ogwars.cloud.examples.core.party
 
-import io.ogwars.cloud.examples.core.party.Place
-import io.ogwars.cloud.sdk.OgCloudProxy
+import io.ogwars.cloud.sdk.OgCloudNode
 import io.ogwars.cloud.sdk.ServerState
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
 
-/** The network's running servers, asked for every other second at most, since OgCloud limits how often a proxy may. */
-internal class Places(
-    private val ogcloud: OgCloudProxy,
+/** The network's running servers, asked for every other second at most, since OgCloud limits how often one may. */
+class Places(
+    private val ogcloud: OgCloudNode,
     private val clock: Clock,
 ) {
     private var asked = Instant.MIN

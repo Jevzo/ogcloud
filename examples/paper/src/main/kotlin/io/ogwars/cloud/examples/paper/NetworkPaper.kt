@@ -1,6 +1,7 @@
 package io.ogwars.cloud.examples.paper
 
 import io.ogwars.cloud.examples.api.Network
+import io.ogwars.cloud.examples.core.GameNetwork
 import io.ogwars.cloud.examples.core.Signals
 import io.ogwars.cloud.examples.core.data.Connections
 import io.ogwars.cloud.examples.core.data.Migrations
@@ -16,8 +17,8 @@ class NetworkPaper : JavaPlugin() {
     override fun onEnable() {
         val connections = Connections.open(dataFolder.toPath(), javaClass).also { this.connections = it }
         // A proxy made the tables long ago, unless this server is the network's first.
-        connections.prepare(Migrations("network", Migrations::class.java))
-        val network = PaperNetwork(connections.database, Signals(OgCloud.server().liveChannels), Clock.systemUTC())
+        connections.database.prepare(Migrations("network", Migrations::class.java))
+        val network = GameNetwork(connections.database, Signals(OgCloud.server().liveChannels), Clock.systemUTC())
         server.servicesManager.register(Network::class.java, network, this, ServicePriority.Normal)
     }
 

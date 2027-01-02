@@ -9,6 +9,4 @@ dependencies {
     // OgCloud's own plugin and Paper are there already.
     compileOnly(project(":integrations:sdk"))
     compileOnly(libs.paper.api)
-    testImplementation(testFixtures(project(":examples:core")))
-    testImplementation(libs.paper.api)
 }

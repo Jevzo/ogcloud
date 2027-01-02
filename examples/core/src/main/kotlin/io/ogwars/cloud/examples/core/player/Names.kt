@@ -1,8 +1,7 @@
-package io.ogwars.cloud.examples.proxy
+package io.ogwars.cloud.examples.core.player
 
 import io.ogwars.cloud.examples.api.Person
-import io.ogwars.cloud.examples.core.text.Texts
-import io.ogwars.cloud.sdk.OgCloudProxy
+import io.ogwars.cloud.sdk.OgCloudNode
 import io.ogwars.cloud.sdk.PlayerRank
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
@@ -15,9 +14,8 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 
 /** Players' names in the colours of their rank. OgCloud writes its ranks in tags that MiniMessage reads too. */
-internal class Names(
-    private val ogcloud: OgCloudProxy,
-    private val texts: Texts,
+class Names(
+    private val ogcloud: OgCloudNode,
     private val clock: Clock,
 ) {
     private val mini = MiniMessage.miniMessage()
@@ -36,15 +34,17 @@ internal class Names(
         return CompletableFuture.allOf(*names.values.toTypedArray()).thenApply { names.mapValues { it.value.join() } }
     }
 
-    /** A member of a party as the others of it see them in the tablist. */
-    fun inParty(
+    /** A name as the tablist shows it, behind the prefix of the rank. */
+    fun inTablist(
         player: UUID,
         name: String,
     ): CompletableFuture<Component> =
         rank(player).thenApply { rank ->
-            val prefix = rank?.tabPrefix.orEmpty()
-            texts.of("party.tablist", "prefix" to mini.deserialize(prefix), "player" to coloured(rank, name))
+            Component.textOfChildren(mini.deserialize(rank?.tabPrefix.orEmpty()), coloured(rank, name))
         }
+
+    /** The name of a player's rank, in the colours it gives their own. */
+    fun ofRank(player: UUID): CompletableFuture<Component> = rank(player).thenApply { coloured(it, it?.name.orEmpty()) }
 
     /** Ranks nobody asked for lately. */
     fun cleanUp() {

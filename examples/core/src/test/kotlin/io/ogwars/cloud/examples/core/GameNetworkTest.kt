@@ -1,11 +1,5 @@
-package io.ogwars.cloud.examples.paper
+package io.ogwars.cloud.examples.core
 
-import io.ogwars.cloud.examples.core.FakeChannels
-import io.ogwars.cloud.examples.core.Reason
-import io.ogwars.cloud.examples.core.Refusal
-import io.ogwars.cloud.examples.core.Signals
-import io.ogwars.cloud.examples.core.TestClock
-import io.ogwars.cloud.examples.core.TestDatabase
 import io.ogwars.cloud.examples.core.friend.FriendBook
 import io.ogwars.cloud.examples.core.party.PartyBook
 import io.ogwars.cloud.examples.core.player.Players
@@ -16,11 +10,11 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 import java.util.concurrent.CompletionException
 
-class PaperNetworkTest {
+class GameNetworkTest {
     private val clock = TestClock()
     private val database = TestDatabase.migrated()
     private val channels = FakeChannels()
-    private val network = PaperNetwork(database, Signals(channels), clock)
+    private val network = GameNetwork(database, Signals(channels), clock)
     private val game = SampleGame(network)
     private val steve = player("Steve")
     private val alex = player("Alex")
