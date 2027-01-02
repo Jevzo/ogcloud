@@ -1,0 +1,28 @@
+name: Lobby
+version: "${version}"
+main: io.ogwars.cloud.examples.lobby.LobbyPlugin
+description: A lobby with a navigator, cosmetics, rewards and a map nobody can change; an example for OgCloud's SDK.
+website: https://docs.ogcloud.dev/plugins/examples/
+api-version: "26.3"
+depend: [OgCloud, Network]
+commands:
+  spawn:
+    description: Back to where everybody arrives
+  snow:
+    description: Snow, on or off, for yourself
+  build:
+    description: Change the map, or stop changing it
+    permission: lobby.build
+permissions:
+  lobby.build:
+    description: May change the map after /build
+    default: op
+  lobby.vip:
+    description: Stays visible for players who only show VIPs
+    default: false
+  lobby.rewards.vip:
+    description: Gets more coins from the daily and the monthly reward
+    default: false
+  lobby.cosmetics.all:
+    description: Owns every cosmetic
+    default: false
