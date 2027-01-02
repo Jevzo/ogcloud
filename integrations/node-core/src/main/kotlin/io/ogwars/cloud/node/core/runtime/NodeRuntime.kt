@@ -68,7 +68,7 @@ abstract class NodeRuntime(
     val visibility = Visibility(permissions)
     protected val session: NodeSession = sessionOf(Listener())
 
-    /** A server holds all its players write against them, a proxy only what plugins ask about (D-0387). */
+    /** A server holds all its players write against them, a proxy only what plugins ask about (D-0402). */
     protected val chatRules =
         ChatRules(queries, messages, nanoTime) { held ->
             session.send(SessionRequest.newBuilder().setHeldMessage(held).build())

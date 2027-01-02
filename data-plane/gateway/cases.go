@@ -142,7 +142,7 @@ func validLine(line *nodev1.ChatLine) bool {
 }
 
 // heldMessage passes on what a chat rule held back of a player on the sending server, for the API to count (D-0366), or of
-// one on the sending proxy, whose plugins may have a chat of their own (D-0387).
+// one on the sending proxy, whose plugins may have a chat of their own (D-0402).
 func (s *Service) heldMessage(ctx context.Context, session *Session, held *nodev1.HeldMessage) {
 	player, length := held.GetPlayerUuid(), utf8.RuneCountInString(held.GetText())
 	if !uuidText.MatchString(held.GetRuleId()) || !uuidText.MatchString(player) || length == 0 || length > maxHeldText ||

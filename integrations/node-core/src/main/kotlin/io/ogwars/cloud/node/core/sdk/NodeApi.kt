@@ -91,10 +91,8 @@ internal open class NodeApi(
         Optional.ofNullable(location?.takeUnless { it.hidden }?.toSdk())
 
     override fun rank(player: UUID): CompletableFuture<Optional<PlayerRank>> {
-        players.permissions
-            .rank(
-                player,
-            )?.let { return CompletableFuture.completedFuture(Optional.of(it.group.toSdk())) }
+        val here = players.permissions.rank(player)
+        if (here != null) return CompletableFuture.completedFuture(Optional.of(here.group.toSdk()))
         val group =
             queries.profile(player).thenCompose { profile ->
                 profile?.let { queries.permissionGroup(it.permissionGroupId) }
