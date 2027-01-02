@@ -35,6 +35,25 @@ class PartyBook(
         player: UUID,
     ): Party? = idOf(connection, player)?.let { load(connection, it) }
 
+    /** Whoever shares a party with one of [players], for those who have a party. */
+    fun mates(
+        connection: Connection,
+        players: Collection<UUID>,
+    ): Map<UUID, List<Person>> =
+        connection
+            .query(
+                """
+                SELECT mine.player AS viewer, ${person("players")}
+                FROM party_members mine
+                JOIN party_members theirs ON theirs.party = mine.party AND theirs.player <> mine.player
+                JOIN players ON players.id = theirs.player
+                WHERE mine.player = ANY (?)
+                """,
+                clock.instant(),
+                players,
+            ) { uuid("viewer") to person() }
+            .groupBy({ it.first }, { it.second })
+
     /** Invites a friend, into a new party if there is none yet. */
     fun invite(
         connection: Connection,

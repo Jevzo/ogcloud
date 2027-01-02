@@ -90,25 +90,33 @@ class Players(
         ) > 0
     }
 
-    /** Keeps the players who are still on [proxyId] online, and adds to their playtime. */
+    /**
+     * Keeps the players who are still on [proxyId] online, each on the server they are on now, and adds to their playtime.
+     * Answers who of them is known to be here: whoever is missing never [arrived], as while the database was away.
+     */
     fun stillHere(
         connection: Connection,
-        players: Collection<UUID>,
+        players: Map<UUID, String?>,
         proxyId: String,
-    ) {
+    ): Set<UUID> {
         val now = clock.instant()
-        connection.update(
-            """
+        return connection
+            .query(
+                """
             WITH here AS (
-                SELECT id AS here FROM players WHERE id = ANY (?) AND proxy_id = ? ORDER BY id FOR NO KEY UPDATE
+                SELECT id AS here, server
+                FROM players JOIN unnest(?, ?) AS word (player, server) ON player = id
+                WHERE proxy_id = ? ORDER BY id FOR NO KEY UPDATE OF players
             )
-            UPDATE players SET $PLAYED, seen_at = ? FROM here WHERE id = here
+            UPDATE players SET $PLAYED, seen_at = ?, server_id = server FROM here WHERE id = here RETURNING id
             """,
-            players,
-            proxyId,
-            now,
-            now,
-        )
+                players.keys,
+                players.values.toTypedArray(),
+                proxyId,
+                now,
+                now,
+            ) { uuid("id") }
+            .toSet()
     }
 
     /** Hides a moderator from their friends or shows them again; answers whether that is new. */
@@ -130,6 +138,14 @@ class Players(
                 clock.instant(),
                 name,
             ) { person() }
+            .firstOrNull() ?: refuse(Reason.UNKNOWN_PLAYER)
+
+    fun known(
+        connection: Connection,
+        player: UUID,
+    ): Person =
+        connection
+            .query("SELECT ${person("players")} FROM players WHERE id = ?", clock.instant(), player) { person() }
             .firstOrNull() ?: refuse(Reason.UNKNOWN_PLAYER)
 
     fun switches(

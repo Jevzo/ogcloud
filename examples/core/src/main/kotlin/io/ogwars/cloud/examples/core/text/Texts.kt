@@ -2,6 +2,7 @@ package io.ogwars.cloud.examples.core.text
 
 import io.ogwars.cloud.examples.core.data.Settings
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
@@ -41,6 +42,12 @@ class Texts private constructor(
             .lines()
             .filter(String::isNotEmpty)
             .map { render(it, values) }
+
+    /** A text that runs [command] for whoever clicks it. */
+    fun button(
+        key: String,
+        command: String,
+    ): Component = of(key).clickEvent(ClickEvent.runCommand(command)).hoverEvent(Component.text(command))
 
     private fun render(
         text: String,

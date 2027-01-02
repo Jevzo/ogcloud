@@ -2,6 +2,7 @@ package io.ogwars.cloud.examples.core.party
 
 import io.ogwars.cloud.examples.api.Party
 import io.ogwars.cloud.examples.api.Person
+import io.ogwars.cloud.sdk.GameState
 import java.util.Optional
 import java.util.UUID
 
@@ -18,16 +19,19 @@ data class PartyOfPlayers(
 /** Who takes over when the owner is gone: of those who are there, whoever has been in the party the longest. */
 fun successor(remaining: List<Person>): Person? = remaining.firstOrNull { it.online } ?: remaining.firstOrNull()
 
-/** A server as far as a party cares; [waiting] while its round has not begun. */
+/** A running server as far as a party cares. */
 data class Place(
     val serverId: String,
     val name: String,
     val group: String,
     val players: Int,
     val slots: Int,
-    val waiting: Boolean,
+    val state: GameState,
 ) {
     val room get() = slots - players
+
+    /** Its round has not begun. */
+    val waiting get() = state == GameState.LOBBY
 }
 
 /** What comes of it when a party's owner goes to another server. */
@@ -68,7 +72,7 @@ fun planMove(
     val others =
         party.members.filter { it.id != party.owner && it.online && it.serverId.orElse(null) != target.serverId }
     val (staying, followers) =
-        others.partition { member -> member.serverId.map { whereabouts[it]?.waiting == false }.orElse(false) }
+        others.partition { member -> member.serverId.map { whereabouts[it]?.state == GameState.INGAME }.orElse(false) }
     val players = followers.size + 1
     if (target.room >= players || followers.isEmpty()) return Move.Go(target, followers, staying)
     if (!target.waiting) return Move.NoRoomToWatch(target, followers)

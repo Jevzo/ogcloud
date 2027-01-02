@@ -34,7 +34,8 @@ class PlayersTest {
     @Test
     fun `a proxy that dies keeps nobody online`() {
         network.clock.pass(Duration.ofMinutes(2))
-        network.run { players.stillHere(it, listOf(steve), PROXY) }
+        network.run { players.stillHere(it, mapOf(steve to "s-1"), PROXY) } shouldBe setOf(steve)
+        find().serverId shouldBe Optional.of("s-1")
         network.clock.pass(Duration.ofMinutes(2))
         find().online shouldBe true
         network.clock.pass(Duration.ofMinutes(1))
@@ -46,6 +47,7 @@ class PlayersTest {
         network.run { players.arrived(it, steve, "Steve", "p-2", false) } shouldBe false
         network.run { players.moved(it, steve, PROXY, "s-9") }
         network.run { players.left(it, steve, PROXY) } shouldBe false
+        network.run { players.stillHere(it, mapOf(steve to "s-9"), PROXY) } shouldBe emptySet()
         find().online shouldBe true
         find().serverId shouldBe Optional.empty()
     }
@@ -53,7 +55,7 @@ class PlayersTest {
     @Test
     fun `playtime counts while the proxy reports, and a gap counts as three minutes at most`() {
         network.clock.pass(Duration.ofMinutes(1))
-        network.run { players.stillHere(it, listOf(steve), PROXY) }
+        network.run { players.stillHere(it, mapOf(steve to null), PROXY) }
         network.clock.pass(Duration.ofSeconds(30))
         network.run { players.left(it, steve, PROXY) }
         profile().playtime shouldBe Duration.ofSeconds(90)

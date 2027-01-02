@@ -11,6 +11,9 @@ enum class Reason {
     TOO_MANY_REQUESTS,
     NO_REQUEST,
     TAKES_NO_REQUESTS,
+    TAKES_NO_JUMPS,
+    SAME_SERVER,
+    SERVER_FULL,
     YOUR_FRIENDS_FULL,
     THEIR_FRIENDS_FULL,
     NO_PARTY,
@@ -23,7 +26,10 @@ enum class Reason {
     NO_INVITATION,
     WRONG_CODE,
     KICKED_FROM_PARTY,
+    PARTY_IS_PRIVATE,
+    ANNOUNCED_ALREADY,
     NOT_ENOUGH_COINS,
+    UNKNOWN_MODE,
 }
 
 /** Undoes the transaction it is thrown in; the player reads the [reason]. */

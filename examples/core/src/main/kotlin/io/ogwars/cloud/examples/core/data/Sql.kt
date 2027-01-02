@@ -8,7 +8,10 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** Runs [sql], with [values] in place of its question marks, and returns how many rows it touched. */
+/**
+ * Runs [sql], with [values] in place of its question marks, and returns how many rows it touched. A collection stands for
+ * ids, an array for texts.
+ */
 fun Connection.update(
     sql: String,
     vararg values: Any?,
@@ -31,6 +34,7 @@ private fun PreparedStatement.fill(values: Array<out Any?>): PreparedStatement {
         when (value) {
             is Instant -> setObject(index + 1, value.atOffset(ZoneOffset.UTC))
             is Collection<*> -> setArray(index + 1, connection.createArrayOf("uuid", value.toTypedArray()))
+            is Array<*> -> setArray(index + 1, connection.createArrayOf("text", value))
             else -> setObject(index + 1, value)
         }
     }

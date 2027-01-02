@@ -9,7 +9,8 @@ description = "What the example plugins share: their rules, their database and w
 
 dependencies {
     api(project(":examples:api"))
-    implementation(libs.hikari)
+    // Servers and proxies have a logger of their own, and a second SLF4J beside it would have none to write to.
+    implementation(libs.hikari) { exclude(group = "org.slf4j") }
     implementation(libs.postgresql)
     // Paper and Velocity both bring these along; OgCloud's own plugin provides the SDK.
     compileOnly(project(":integrations:sdk"))

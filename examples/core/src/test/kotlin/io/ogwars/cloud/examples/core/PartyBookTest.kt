@@ -169,5 +169,16 @@ class PartyBookTest {
         partyOf(owner) shouldBe null
     }
 
-    private fun online(vararg players: UUID) = network.run { network.players.stillHere(it, players.toList(), PROXY) }
+    @Test
+    fun `everybody's mates are found at once`() {
+        join(alex, rita)
+        val mates = network.run { parties.mates(it, listOf(owner, alex, network.joined("Alone"))) }
+        mates.mapValues { (_, others) -> others.map { it.name }.sorted() } shouldBe
+            mapOf(owner to listOf("Alex", "Rita"), alex to listOf("Owner", "Rita"))
+    }
+
+    private fun online(vararg players: UUID) =
+        network.run {
+            network.players.stillHere(it, players.associateWith { null }, PROXY)
+        }
 }

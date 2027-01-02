@@ -7,6 +7,8 @@ import java.util.function.Consumer
 
 /** Live channels that deliver at once to everybody who holds them, as OgCloud does a moment later. */
 class FakeChannels : LiveChannels {
+    /** Loses every message, as live channels may. */
+    var silent = false
     private val listeners = mutableListOf<Pair<String, Consumer<LiveMessage>>>()
 
     override fun publish(
@@ -14,6 +16,7 @@ class FakeChannels : LiveChannels {
         typeId: String,
         payload: ByteArray,
     ) {
+        if (silent) return
         val message =
             object : LiveMessage {
                 override val channel = channel

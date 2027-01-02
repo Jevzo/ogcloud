@@ -7,14 +7,15 @@ import io.ogwars.cloud.examples.core.party.Place
 import io.ogwars.cloud.examples.core.party.planMove
 import io.ogwars.cloud.examples.core.party.successor
 import io.ogwars.cloud.examples.core.player.Somebody
+import io.ogwars.cloud.sdk.GameState
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.util.Optional
 import java.util.UUID
 
 class PartyRulesTest {
-    private val lobby = Place("l-1", "lobby-1", "lobby", 10, 50, true)
-    private val target = Place("b-1", "bedwars-1", "bedwars", 0, 8, true)
+    private val lobby = Place("l-1", "lobby-1", "lobby", 10, 50, GameState.LOBBY)
+    private val target = Place("b-1", "bedwars-1", "bedwars", 0, 8, GameState.LOBBY)
     private val owner = person("Owner", "l-1")
 
     private fun person(
@@ -37,7 +38,7 @@ class PartyRulesTest {
         val alex = person("Alex", "l-1")
         val playing = person("Playing", "b-2")
         val others = listOf(alex, playing, person("Away", null), person("There", "b-1"))
-        move(target, others, target.copy(serverId = "b-2", waiting = false)) shouldBe
+        move(target, others, target.copy(serverId = "b-2", state = GameState.INGAME)) shouldBe
             Move.Go(target, listOf(alex), listOf(playing))
     }
 
@@ -54,7 +55,7 @@ class PartyRulesTest {
             arrayOf(
                 target.copy(serverId = "b-2", players = 1),
                 target.copy(serverId = "b-3", players = 4),
-                target.copy(serverId = "b-4", players = 4, waiting = false),
+                target.copy(serverId = "b-4", players = 4, state = GameState.INGAME),
                 target.copy(serverId = "b-5", players = 5),
                 target.copy(serverId = "s-1", group = "skywars"),
             )
@@ -72,7 +73,7 @@ class PartyRulesTest {
     @Test
     fun `nobody starts a server to watch a running round`() {
         val others = listOf(person("Alex", "l-1"))
-        val running = target.copy(players = 7, waiting = false)
+        val running = target.copy(players = 7, state = GameState.INGAME)
         move(running, others) shouldBe Move.NoRoomToWatch(running, others)
         move(running.copy(players = 6), others) shouldBe Move.Go(running.copy(players = 6), others, emptyList())
     }

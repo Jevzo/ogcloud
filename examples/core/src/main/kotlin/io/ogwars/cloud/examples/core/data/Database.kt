@@ -5,10 +5,12 @@ import com.zaxxer.hikari.HikariDataSource
 import org.postgresql.ds.PGSimpleDataSource
 import java.nio.file.Path
 import java.sql.Connection
+import java.sql.SQLException
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
 /** Work on the database, always on threads of its own, since a server or proxy that waits for it stands still. */
@@ -46,9 +48,25 @@ class Connections private constructor(
 
     val database = Database(pool, threads)
 
+    /** Makes the tables of [parts], now or as soon as the database answers. Until then whatever asks for it fails. */
+    fun prepare(vararg parts: Migrations) {
+        threads.execute {
+            while (!pool.isClosed) {
+                try {
+                    parts.forEach(database::migrate)
+                    return@execute
+                } catch (e: SQLException) {
+                    log.log(System.Logger.Level.WARNING, "The database does not answer yet, or refuses: ${e.message}")
+                    Thread.sleep(AGAIN)
+                }
+            }
+        }
+    }
+
     /** Lets what is under way finish, such as the coins of a round that just ended. */
     override fun close() {
-        threads.close()
+        threads.shutdown()
+        if (!threads.awaitTermination(PATIENCE.toMillis(), TimeUnit.MILLISECONDS)) threads.shutdownNow()
         pool.close()
     }
 
@@ -56,6 +74,8 @@ class Connections private constructor(
         /** So that nobody waits long for an answer while the database is away. */
         private val PATIENCE: Duration = Duration.ofSeconds(3)
         private val IDLE: Duration = Duration.ofMinutes(1)
+        private val AGAIN: Duration = Duration.ofSeconds(5)
+        private val log = System.getLogger(Connections::class.java.name)
 
         fun open(
             folder: Path,
@@ -76,6 +96,8 @@ class Connections private constructor(
                     minimumIdle = 1
                     idleTimeout = IDLE.toMillis()
                     connectionTimeout = PATIENCE.toMillis()
+                    // A server starts without the database too; only what needs it has to wait.
+                    initializationFailTimeout = -1
                 }
             return Connections(HikariDataSource(config))
         }
