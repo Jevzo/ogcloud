@@ -20,7 +20,7 @@ spec:
       labels:
         {{- include "ogcloud.selector" $labels | nindent 8 }}
     spec:
-      {{- include "ogcloud.platformPod" (dict "root" . "service" "web") | nindent 6 }}
+      {{- include "ogcloud.caddyPod" (dict "root" . "service" "web") | nindent 6 }}
       containers:
         - name: web
           {{- include "ogcloud.caddyContainer" (dict "root" . "resources" .Values.web.resources) | nindent 10 }}

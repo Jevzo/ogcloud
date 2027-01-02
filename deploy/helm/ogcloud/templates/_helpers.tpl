@@ -396,7 +396,8 @@ merged on top, so a key both name appears once, as Spring requires, and the inst
 {{/*
 What every OgCloud pod's spec starts with. Service links stay off: they put a variable per Service into each container,
 which OgCloud's settings would read. A "service", named by its component, spreads its pods over the nodes. (dict "root" $
-["serviceAccount" name] ["restartPolicy" policy] ["withoutPriority" bool] ["service" component] ["drainSeconds" int])
+["serviceAccount" name] ["restartPolicy" policy] ["withoutPriority" bool] ["service" component] ["drainSeconds" int]
+["sysctls" list])
 */}}
 {{- define "ogcloud.platformPod" -}}
 {{ with .serviceAccount }}serviceAccountName: {{ . }}
@@ -411,6 +412,10 @@ priorityClassName: {{ .root.Values.priorityClasses.platform.name }}
 {{- end }}
 securityContext:
   {{- include "ogcloud.podSecurity" .root | nindent 2 }}
+  {{- with .sysctls }}
+  sysctls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 {{- with .service }}
 # Room for ogcloud.preStop and Spring's 30 seconds to finish its requests, on top of what the service itself asks for.
 terminationGracePeriodSeconds: {{ add 45 (default 0 $.drainSeconds) }}

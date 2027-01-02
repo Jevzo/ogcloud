@@ -292,6 +292,7 @@ class WebImageTest {
                     ?.withReadonlyRootfs(true)
                     ?.withMemory(MEMORY_BYTES)
                     ?.withMemorySwap(MEMORY_BYTES)
+                    ?.withSysctls(BUFFERS)
                     ?.withCapDrop(Capability.ALL)
                     ?.withSecurityOpts(listOf("no-new-privileges"))
             }.waitingFor(Wait.forHttp("/healthz"))
@@ -341,6 +342,11 @@ class WebImageTest {
 
         /** The chart's limit (`web.resources`), which an upload held back in memory would break. */
         const val MEMORY_BYTES = 256L * 1024 * 1024
+
+        /** How much of a connection the chart lets the kernel hold (`ogcloud.caddyPod`, D-0387). */
+        val BUFFERS =
+            mapOf("net.ipv4.tcp_rmem" to "4096 131072 1048576", "net.ipv4.tcp_wmem" to "4096 16384 1048576")
+
         const val PIECE_BYTES = 64 * 1024 * 1024
         const val MORE_THAN_MEMORY = 5
         const val REFUSALS = 10
