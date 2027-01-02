@@ -54,7 +54,7 @@ rewards:
   #   at: { x: 5.5, y: 65, z: 0.5, yaw: 90 }
 
 # Leaderboards in the air: the id of a game mode, the title while no server has played it yet, period all-time or
-# this-month, and how many places.
+# this-month, and how many places. It turns to whoever reads it, unless `at` has a yaw, as for a board on a wall.
 boards: {}
 #  bedwars: { mode: bedwars, title: BedWars, period: all-time, places: 10, at: { x: 10.5, y: 68, z: 0.5 } }
 

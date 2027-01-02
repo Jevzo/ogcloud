@@ -27,7 +27,9 @@ internal class Boards(
             val display =
                 world.spawn(at, TextDisplay::class.java) { text ->
                     text.isPersistent = false
-                    text.billboard = Display.Billboard.VERTICAL
+                    // On a wall it looks the way the config says; in the open it turns to whoever reads it.
+                    val isOnWall = it.part("at").has("yaw")
+                    text.billboard = if (isOnWall) Display.Billboard.FIXED else Display.Billboard.VERTICAL
                     text.lineWidth = WIDE
                 }
             Board(
