@@ -8,8 +8,9 @@ data:
   # Runs once, on an empty volume. The plugins get a user of their own, who owns this database and nothing else, since
   # whoever may read a template knows its password.
   games.sql: |
-    \set password `cat /var/run/secrets/games-db/password`
-    CREATE ROLE games LOGIN PASSWORD :'password';
+    DO $$ BEGIN
+      EXECUTE format('CREATE ROLE games LOGIN PASSWORD %L', pg_read_file('/var/run/secrets/games-db/password'));
+    END $$;
     CREATE DATABASE games OWNER games;
 ---
 apiVersion: v1
