@@ -16,6 +16,7 @@ import (
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/events"
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
+	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkakeys"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
@@ -134,7 +135,7 @@ func (s *Service) handle(ctx context.Context, session *Session, request *nodev1.
 			s.chat(ctx, session, message.Chat)
 		}
 	case *nodev1.SessionRequest_HeldMessage:
-		if s.permits(session, messageHeldMessage, backends) {
+		if s.permits(session, messageHeldMessage, proxiesAndBackends) {
 			s.heldMessage(ctx, session, message.HeldMessage)
 		}
 	default:
@@ -299,17 +300,23 @@ func (s *Service) emitTransfer(ctx context.Context, session *Session, transfer *
 		})
 }
 
-// checkOwnPlayer returns why a backend may not move a player, or nothing when they are on it.
+// checkOwnPlayer returns why a node may not act for a player, or nothing when they are on it.
 func (s *Service) checkOwnPlayer(ctx context.Context, session *Session, playerUUID string) string {
+	_, refusal := s.ownPlayer(ctx, session, playerUUID)
+	return refusal
+}
+
+// ownPlayer returns the session of a player on the sending node, or why there is none.
+func (s *Service) ownPlayer(ctx context.Context, session *Session, playerUUID string) (*internalv1.PlayerSession, string) {
 	player, err := s.State.Session(ctx, playerUUID)
 	switch {
 	case err != nil:
-		s.quiet.Warn(session.Peer.ServerID, "could not check a backend's transfer", "serverId", session.Peer.ServerID, "error", err)
-		return rejectUnavailable
+		s.quiet.Warn(session.Peer.ServerID, "could not check where a player is", "serverId", session.Peer.ServerID, "error", err)
+		return nil, rejectUnavailable
 	case !holds(session, player):
-		return rejectNotOwnServer
+		return nil, rejectNotOwnServer
 	}
-	return ""
+	return player, ""
 }
 
 // awaitArrival gives a player's arrival the time to show: a plugin may move them as they join, before their proxy's

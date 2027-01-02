@@ -85,11 +85,13 @@ class ProxyRuntime(
     scheduler: ScheduledExecutorService,
     callbacks: Executor,
     clock: Clock,
+    nanoTime: () -> Long = System::nanoTime,
     sessionOf: (SessionListener) -> NodeSession,
-) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, clock, sessionOf) {
+) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, clock, nanoTime, sessionOf) {
     val directory = ServerDirectory(platform)
     val router = Router(directory, network)
-    override val api: OgCloudProxy = ProxyApi(identity, queries, session, messages, live, ready, callbacks, mutes)
+    override val api: OgCloudProxy =
+        ProxyApi(identity, queries, session, messages, live, ready, callbacks, pluginPlayers())
 
     // The other proxies' players per backend: the network's count from the backends' heartbeats (D-0142), less this
     // proxy's own players there at the time, which it counts live instead (D-0176).
@@ -339,6 +341,7 @@ class ProxyRuntime(
         enRoute.remove(player)
         failures.remove(player)
         permissions.unload(player)
+        chatRules.forget(player)
         visibility.forget(player)
         toldMutes.remove(player)
         report(player) { setDisconnected(PlayerDisconnected.getDefaultInstance()) }

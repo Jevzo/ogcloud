@@ -9,8 +9,6 @@ import io.ogwars.cloud.node.client.DeliveryOutcome
 import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
 import io.ogwars.cloud.node.core.forwarding.ForwardedLogin
-import io.ogwars.cloud.node.core.moderation.ChatRules
-import io.ogwars.cloud.node.core.moderation.WritingGuard
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.sdk.ServerApi
@@ -48,21 +46,11 @@ class ServerRuntime(
     nanoTime: () -> Long = System::nanoTime,
     clock: Clock = Clock.systemUTC(),
     sessionOf: (SessionListener) -> NodeSession,
-) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, clock, sessionOf) {
+) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, clock, nanoTime, sessionOf) {
     private val server =
-        ServerApi(identity, queries, session, messages, live, ready, callbacks, mutes, npcs) { player ->
-            platform.onlinePlayers().any { it.uuid == player }
-        }
+        ServerApi(identity, queries, session, messages, live, ready, callbacks, pluginPlayers(), npcs)
     override val api: OgCloudServer = server
     override val gameState get() = server.gameState.toProto()
-
-    private val chatRules =
-        ChatRules(queries, messages, nanoTime) { held ->
-            session.send(SessionRequest.newBuilder().setHeldMessage(held).build())
-        }
-
-    /** Asked before anybody else gets to read what a player writes here. */
-    val writing = WritingGuard(mutes, chatRules, permissions, network)
 
     // Hidden moderators on their way in, and whom they come to stand beside (D-0363). Every login says it anew.
     private val besides = ConcurrentHashMap<UUID, UUID>()
@@ -70,9 +58,6 @@ class ServerRuntime(
 
     override fun startTasks() {
         every(HOLD_CHECK, "world hold", files, worldHold::check)
-        every(RULES_UPKEEP, "chat rules upkeep") {
-            chatRules.upkeep(platform.onlinePlayers().mapTo(HashSet(), OnlinePlayer::uuid))
-        }
     }
 
     /** On the server thread, before the server saves its worlds a last time; [close] may come after that. */
@@ -148,17 +133,13 @@ class ServerRuntime(
     override fun welcomed(welcome: Welcome) {
         npcsChanged()
         portalsChanged()
-        chatRulesChanged()
     }
 
     override fun npcsChanged() = platform.npcsChanged()
 
     override fun portalsChanged() = platform.portalsChanged()
 
-    override fun chatRulesChanged() = chatRules.refresh()
-
     private companion object {
         val HOLD_CHECK: Duration = Duration.ofSeconds(1)
-        val RULES_UPKEEP: Duration = Duration.ofSeconds(30)
     }
 }

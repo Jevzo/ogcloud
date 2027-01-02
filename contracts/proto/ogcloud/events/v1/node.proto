@@ -125,7 +125,7 @@ message PortalsUpdated {
   string group_id = 1;
 }
 
-// A chat rule changed: every backend loads them all again (D-0366).
+// A chat rule changed: every node loads them all again (D-0366).
 message ChatRulesUpdated {}
 
 // Topic ogcloud.node.command, key target. Run a console command on matching nodes.

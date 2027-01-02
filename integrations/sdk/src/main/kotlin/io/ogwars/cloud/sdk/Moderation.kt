@@ -16,6 +16,18 @@ interface Moderation {
     fun isMuted(player: UUID): CompletableFuture<Boolean>
 
     /**
+     * Whether what a player on this node is about to say in a chat of the plugin's own may go out. While they are muted
+     * or one of the network's chat rules holds [text] back it may not, and OgCloud tells them why. Ask once for each
+     * message, since a rule counts them. [to] tells apart who reads it, such as a friend's name: the same words to
+     * somebody else are no repetition.
+     */
+    fun mayWrite(
+        player: UUID,
+        text: String,
+        to: String,
+    ): CompletableFuture<Boolean>
+
+    /**
      * Punishes by the punishment template of this name, whose steps decide how long. Fails with [OgCloudException] for a
      * template nobody made and for a protected player who is online; a blank name throws IllegalArgumentException.
      * Completes once OgCloud took it. Nothing happens then while a punishment by the same template runs already, when the

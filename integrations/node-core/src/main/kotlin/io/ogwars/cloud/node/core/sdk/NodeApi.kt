@@ -13,6 +13,8 @@ import io.ogwars.cloud.contracts.node.v1.ServerCommandResult
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.core.moderation.MuteGuard
+import io.ogwars.cloud.node.core.moderation.WritingGuard
+import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.runtime.NodeIdentity
 import io.ogwars.cloud.node.core.text.Message
@@ -26,9 +28,11 @@ import io.ogwars.cloud.sdk.OgCloudNode
 import io.ogwars.cloud.sdk.OgCloudProxy
 import io.ogwars.cloud.sdk.OgCloudServer
 import io.ogwars.cloud.sdk.PlayerLocation
+import io.ogwars.cloud.sdk.PlayerRank
 import io.ogwars.cloud.sdk.RoutingStrategy
 import io.ogwars.cloud.sdk.RuntimeNpcs
 import io.ogwars.cloud.sdk.ServerInfo
+import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.TextField
 import io.ogwars.cloud.text.toPlain
 import java.util.Optional
@@ -37,6 +41,15 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import io.ogwars.cloud.contracts.node.v1.PlayerLocation as ProtoPlayerLocation
 import io.ogwars.cloud.contracts.node.v1.ServerInfo as ProtoServerInfo
+
+/** This node's players as its plugins may ask about them. */
+internal class PluginPlayers(
+    val permissions: PermissionCache,
+    val mutes: MuteGuard,
+    val writing: WritingGuard,
+    val isHere: (UUID) -> Boolean,
+    val tell: (UUID, RichText) -> Unit,
+)
 
 /**
  * The SDK (D-0131) over node-core: lookups ask the gateway, commands go through the session. Plugin callbacks run on
@@ -50,7 +63,7 @@ internal open class NodeApi(
     override val liveChannels: LiveChannels,
     private val ready: CompletableFuture<Unit>,
     private val callbacks: Executor,
-    private val mutes: MuteGuard,
+    private val players: PluginPlayers,
 ) : OgCloudNode {
     private val log = System.getLogger(NodeApi::class.java.name)
 
@@ -76,6 +89,19 @@ internal open class NodeApi(
     /** Whatever a plugin does with a moderator who hides, players might read it (D-0363). */
     private fun visible(location: ProtoPlayerLocation?): Optional<PlayerLocation> =
         Optional.ofNullable(location?.takeUnless { it.hidden }?.toSdk())
+
+    override fun rank(player: UUID): CompletableFuture<Optional<PlayerRank>> {
+        players.permissions
+            .rank(
+                player,
+            )?.let { return CompletableFuture.completedFuture(Optional.of(it.group.toSdk())) }
+        val group =
+            queries.profile(player).thenCompose { profile ->
+                profile?.let { queries.permissionGroup(it.permissionGroupId) }
+                    ?: CompletableFuture.completedFuture(null)
+            }
+        return lookup(group) { Optional.ofNullable(it?.toSdk()) }
+    }
 
     override fun requestServer(groupId: String): CompletableFuture<String> =
         command(ServerCommandRequest.newBuilder().setRequest(RequestServer.newBuilder().setGroupId(groupId)))
@@ -144,12 +170,24 @@ internal open class NodeApi(
         object : Moderation {
             override fun isMuted(player: UUID): CompletableFuture<Boolean> {
                 if (!reaches(player)) return failure(Message.ERROR_NOT_OWN_SERVER)
-                mutes.isMuted(player)?.let { return CompletableFuture.completedFuture(it) }
+                players.mutes.isMuted(player)?.let { return CompletableFuture.completedFuture(it) }
                 return lookup(queries.profile(player)) {
                     // Nobody keeps the profile of a player who is long gone, and "no" might be wrong then.
                     if (it == null) throw refusal(Message.ERROR_PLAYER_OFFLINE)
-                    mutes.isMuted(it)
+                    players.mutes.isMuted(it)
                 }
+            }
+
+            override fun mayWrite(
+                player: UUID,
+                text: String,
+                to: String,
+            ): CompletableFuture<Boolean> {
+                // Only the node a player is on knows their rank and what they said before.
+                if (!players.isHere(player)) return failure(Message.ERROR_NOT_OWN_SERVER)
+                val refusal = players.writing.said(player, text, to) ?: return CompletableFuture.completedFuture(true)
+                players.tell(player, refusal)
+                return CompletableFuture.completedFuture(false)
             }
 
             override fun punish(
@@ -225,12 +263,11 @@ internal class ServerApi(
     liveChannels: LiveChannels,
     ready: CompletableFuture<Unit>,
     callbacks: Executor,
-    mutes: MuteGuard,
+    private val players: PluginPlayers,
     override val npcs: RuntimeNpcs,
-    private val isHere: (UUID) -> Boolean,
-) : NodeApi(identity, queries, session, messages, liveChannels, ready, callbacks, mutes),
+) : NodeApi(identity, queries, session, messages, liveChannels, ready, callbacks, players),
     OgCloudServer {
-    override fun reaches(player: UUID) = isHere(player)
+    override fun reaches(player: UUID) = players.isHere(player)
 
     @Volatile
     private var state = GameState.LOBBY
@@ -264,6 +301,6 @@ internal class ProxyApi(
     liveChannels: LiveChannels,
     ready: CompletableFuture<Unit>,
     callbacks: Executor,
-    mutes: MuteGuard,
-) : NodeApi(identity, queries, session, messages, liveChannels, ready, callbacks, mutes),
+    players: PluginPlayers,
+) : NodeApi(identity, queries, session, messages, liveChannels, ready, callbacks, players),
     OgCloudProxy

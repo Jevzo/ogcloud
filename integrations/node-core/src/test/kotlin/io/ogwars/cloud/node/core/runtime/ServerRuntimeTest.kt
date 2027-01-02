@@ -10,6 +10,7 @@ import io.ogwars.cloud.contracts.events.v1.NodeCommand
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
 import io.ogwars.cloud.contracts.events.v1.PortalsUpdated
+import io.ogwars.cloud.contracts.events.v1.ServerState
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
 import io.ogwars.cloud.contracts.node.v1.ChatRule
 import io.ogwars.cloud.contracts.node.v1.Delivery
@@ -18,6 +19,7 @@ import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerLocation
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.ServerCommandResult
+import io.ogwars.cloud.contracts.node.v1.ServerInfo
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.contracts.node.v1.WordCheck
@@ -49,6 +51,7 @@ import java.util.concurrent.CompletionException
 import java.util.function.Consumer
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.writeText
+import io.ogwars.cloud.contracts.events.v1.GroupType as ProtoGroupType
 
 class ServerRuntimeTest {
     private val messages = Messages.load()
@@ -201,6 +204,57 @@ class ServerRuntimeTest {
                 .shouldBeInstanceOf<OgCloudException>()
                 .message shouldBe messages.text(Message.ERROR_UNAVAILABLE).toPlain()
         }
+    }
+
+    @Test
+    fun `a rank is asked for while the player is elsewhere, and known at once for one who is here`() {
+        api.rank(steve).join() shouldBe Optional.empty()
+
+        queries.permissionGroups["vip"] =
+            PermissionGroup
+                .newBuilder()
+                .setPermissionGroupId("vip")
+                .setName("VIP")
+                .setWeight(50)
+                .setChatPrefix("<gold>VIP ")
+                .setTabPrefix("<gold>V ")
+                .setNameFormat("<gold>{name}")
+                .build()
+        queries.profiles[steve] =
+            PlayerProfile
+                .newBuilder()
+                .setPlayerName("Steve")
+                .setPermissionGroupId("vip")
+                .build()
+        val rank = api.rank(steve).join().get()
+        listOf(rank.id, rank.name, rank.weight, rank.chatPrefix, rank.tabPrefix, rank.nameFormat) shouldBe
+            listOf("vip", "VIP", 50, "<gold>VIP ", "<gold>V ", "<gold>{name}")
+
+        runtime.joined(steve).join()
+        queries.profiles.clear()
+        api
+            .rank(steve)
+            .getNow(Optional.empty())
+            .get()
+            .id shouldBe "vip"
+    }
+
+    @Test
+    fun `a server goes by the name the dashboard shows`() {
+        queries.servers +=
+            ServerInfo
+                .newBuilder()
+                .setServerId("s-2")
+                .setDisplayName("bedwars-7cd2c8")
+                .setGroupId("bedwars")
+                .setGroupType(ProtoGroupType.GROUP_TYPE_DYNAMIC)
+                .setState(ServerState.SERVER_STATE_RUNNING)
+                .build()
+        api
+            .server("s-2")
+            .join()
+            .get()
+            .displayName shouldBe "bedwars-7cd2c8"
     }
 
     @Test

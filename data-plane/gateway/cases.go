@@ -141,7 +141,8 @@ func validLine(line *nodev1.ChatLine) bool {
 		length > 0 && length <= maxChatText && !strings.ContainsFunc(said.GetText(), unicode.IsControl)
 }
 
-// heldMessage passes on what a chat rule held back of a player on the sending server, for the API to count (D-0366).
+// heldMessage passes on what a chat rule held back of a player on the sending server, for the API to count (D-0366), or of
+// one on the sending proxy, whose plugins may have a chat of their own (D-0387).
 func (s *Service) heldMessage(ctx context.Context, session *Session, held *nodev1.HeldMessage) {
 	player, length := held.GetPlayerUuid(), utf8.RuneCountInString(held.GetText())
 	if !uuidText.MatchString(held.GetRuleId()) || !uuidText.MatchString(player) || length == 0 || length > maxHeldText ||
@@ -150,8 +151,14 @@ func (s *Service) heldMessage(ctx context.Context, session *Session, held *nodev
 		return
 	}
 	// Checked first, so that no server uses up what counts for a player of another one.
-	if refusal := s.checkOwnPlayer(ctx, session, player); refusal != "" {
+	where, refusal := s.ownPlayer(ctx, session, player)
+	if refusal != "" {
 		s.reject(session, messageHeldMessage, refusal)
+		return
+	}
+	if where.GetServerId() == "" {
+		// Nobody writes before they are on a server, and a case names the one it happened on.
+		s.reject(session, messageHeldMessage, rejectInvalid)
 		return
 	}
 	if !s.limits.held.Take(player, s.Now()) {
@@ -160,7 +167,7 @@ func (s *Service) heldMessage(ctx context.Context, session *Session, held *nodev
 	}
 	s.emit(ctx, session, messageHeldMessage, kafkatopics.ChatHeld, player, events.System(component),
 		func(metadata *eventsv1.EventMetadata) proto.Message {
-			return &eventsv1.ChatHeld{Metadata: metadata, ServerId: session.Peer.ServerID, RuleId: held.GetRuleId(), PlayerUuid: player, Text: held.GetText()}
+			return &eventsv1.ChatHeld{Metadata: metadata, ServerId: where.GetServerId(), RuleId: held.GetRuleId(), PlayerUuid: player, Text: held.GetText()}
 		})
 }
 

@@ -43,6 +43,17 @@ who was not online for a day it fails, since OgCloud does not keep it at hand fo
 
 What the [chat filter](/dashboard/chat-rules/) holds back, such a plugin still passes on.
 
+## A chat of your own
+
+OgCloud holds muted players and your network's [chat rules](/dashboard/chat-rules/) against Minecraft's chat, signs, books and the
+commands for talking. A chat of your plugin's, such as `/staff` or a party chat, it does not know. So ask before you send:
+
+<include>../../../examples/src/main/java/com/example/StaffChat.java#may-write</include>
+
+If the answer is no, the player has read why already, in the same words as anywhere else. Ask once for each message and only for players on
+your own server or proxy: a rule that punishes counts every time. The last argument tells apart who reads it, so that "Hello" to two
+friends is no repetition.
+
 ## What a plugin may do
 
 - One on a **proxy** reaches everybody in the network, one on a **game server** only the players there.

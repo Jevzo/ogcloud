@@ -139,7 +139,7 @@ message ChatLine {
   ogcloud.events.v1.SaidLine said = 2;
 }
 
-// What a chat rule that punishes held back on this backend, so the API can count it (D-0366).
+// What a chat rule that punishes held back of a player on this node, so the API can count it (D-0366).
 message HeldMessage {
   string rule_id = 1;
   string player_uuid = 2;

@@ -4,8 +4,12 @@ import io.ogwars.cloud.contracts.ModerationLimits
 import io.ogwars.cloud.contracts.NodeErrors
 import io.ogwars.cloud.contracts.events.v1.PunishmentKind.PUNISHMENT_KIND_MUTE
 import io.ogwars.cloud.contracts.node.v1.AdminRequestResult
+import io.ogwars.cloud.contracts.node.v1.ChatRule
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.contracts.node.v1.RepeatCheck
+import io.ogwars.cloud.contracts.node.v1.Welcome
+import io.ogwars.cloud.contracts.node.v1.WordCheck
 import io.ogwars.cloud.node.core.moderation.punishment
 import io.ogwars.cloud.node.core.query.FakeQueries
 import io.ogwars.cloud.node.core.runtime.FakeServerPlatform
@@ -77,6 +81,39 @@ class ModerationTest {
     }
 
     @Test
+    fun `what a player writes in a plugin's chat is held back like chat, and they read why`() {
+        queries.chatRules +=
+            ChatRule
+                .newBuilder()
+                .setRuleId("r-1")
+                .setPunishes(true)
+                .setWords(WordCheck.newBuilder().addWords("idiot"))
+                .build()
+        queries.chatRules += ChatRule.newBuilder().setRepeats(RepeatCheck.newBuilder().setSeconds(30)).build()
+        session.listener.welcomed(Welcome.getDefaultInstance())
+
+        moderation.mayWrite(steve, "Hello", "Alex").join() shouldBe true
+        moderation.mayWrite(steve, "Hello", "Rita").join() shouldBe true
+        platform.messages.size shouldBe 0
+        moderation.mayWrite(steve, "Hello", "Alex").join() shouldBe false
+        moderation.mayWrite(steve, "you idiot", "Alex").join() shouldBe false
+        platform.messages.map { it.first } shouldBe listOf(steve, steve)
+        session.sent
+            .single { it.hasHeldMessage() }
+            .heldMessage.text shouldBe "you idiot"
+    }
+
+    @Test
+    fun `a muted player writes in no plugin's chat either`() {
+        queries.permissionGroups["default"] = PermissionGroup.newBuilder().setPermissionGroupId("default").build()
+        queries.profiles[steve] = profile(muted = true)
+        runtime.joined(steve).join()
+
+        moderation.mayWrite(steve, "Hello", "Alex").join() shouldBe false
+        platform.messages.single().first shouldBe steve
+    }
+
+    @Test
     fun `punishments and reports go out in the plugin's own name`() {
         moderation.punish(steve, "Killaura").join()
         moderation.report(steve, " 14 hits in 2 s ").join()
@@ -92,6 +129,7 @@ class ModerationTest {
         val elsewhere = UUID.randomUUID()
         listOf(
             moderation.isMuted(elsewhere),
+            moderation.mayWrite(elsewhere, "Hello", ""),
             moderation.punish(elsewhere, "Killaura"),
             moderation.report(elsewhere, "Killaura"),
         ).forEach { refusal(it) shouldBe messages.text(Message.ERROR_NOT_OWN_SERVER).toPlain() }

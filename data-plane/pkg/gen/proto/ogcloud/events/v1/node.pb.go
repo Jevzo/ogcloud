@@ -958,7 +958,7 @@ func (x *PortalsUpdated) GetGroupId() string {
 	return ""
 }
 
-// A chat rule changed: every backend loads them all again (D-0366).
+// A chat rule changed: every node loads them all again (D-0366).
 type ChatRulesUpdated struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

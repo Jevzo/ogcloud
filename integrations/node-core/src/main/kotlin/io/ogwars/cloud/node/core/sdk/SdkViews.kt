@@ -1,8 +1,10 @@
 package io.ogwars.cloud.node.core.sdk
 
+import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.sdk.GameState
 import io.ogwars.cloud.sdk.GroupType
 import io.ogwars.cloud.sdk.PlayerLocation
+import io.ogwars.cloud.sdk.PlayerRank
 import io.ogwars.cloud.sdk.RoutingStrategy
 import io.ogwars.cloud.sdk.ServerInfo
 import io.ogwars.cloud.sdk.ServerState
@@ -17,6 +19,7 @@ import io.ogwars.cloud.contracts.node.v1.ServerInfo as ProtoServerInfo
 
 internal data class ServerView(
     override val serverId: String,
+    override val displayName: String,
     override val groupId: String,
     override val groupType: GroupType,
     override val profileId: String,
@@ -28,6 +31,15 @@ internal data class ServerView(
     override val maxPlayers: Int,
     override val groupMaintenance: Boolean,
 ) : ServerInfo
+
+internal data class RankView(
+    override val id: String,
+    override val name: String,
+    override val weight: Int,
+    override val chatPrefix: String,
+    override val tabPrefix: String,
+    override val nameFormat: String,
+) : PlayerRank
 
 internal data class LocationView(
     override val player: UUID,
@@ -42,6 +54,7 @@ internal fun ProtoServerInfo.toSdk(): ServerInfo? {
     val sdkState = state.toSdk() ?: return null
     return ServerView(
         serverId,
+        displayName,
         groupId,
         type,
         profileId,
@@ -57,6 +70,9 @@ internal fun ProtoServerInfo.toSdk(): ServerInfo? {
 
 internal fun ProtoPlayerLocation.toSdk(): PlayerLocation =
     LocationView(UUID.fromString(playerUuid), playerName, proxyId, Optional.ofNullable(serverId.ifEmpty { null }))
+
+internal fun PermissionGroup.toSdk(): PlayerRank =
+    RankView(permissionGroupId, name, weight, chatPrefix, tabPrefix, nameFormat)
 
 internal fun ProtoGroupType.toSdk(): GroupType? =
     when (this) {

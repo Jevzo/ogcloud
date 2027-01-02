@@ -86,7 +86,7 @@ func (r *Router) lifecycle(_ context.Context, event *eventsv1.ServerLifecycleCha
 func (r *Router) broadcast(ctx context.Context, broadcast *eventsv1.NodeBroadcast) error {
 	var targets []*Session
 	switch update := broadcast.GetUpdate().(type) {
-	case *eventsv1.NodeBroadcast_NetworkSettings, *eventsv1.NodeBroadcast_PermissionGroup:
+	case *eventsv1.NodeBroadcast_NetworkSettings, *eventsv1.NodeBroadcast_PermissionGroup, *eventsv1.NodeBroadcast_ChatRules:
 		targets = r.Sessions.Select((*Session).isNode)
 	case *eventsv1.NodeBroadcast_Group:
 		targets = r.Sessions.Select(func(s *Session) bool { return isProxy(s) || isBackendOf(s, update.Group.GetGroupId()) })
@@ -94,8 +94,6 @@ func (r *Router) broadcast(ctx context.Context, broadcast *eventsv1.NodeBroadcas
 		targets = r.Sessions.Select(func(s *Session) bool { return isBackendOf(s, update.Npc.GetGroupId()) })
 	case *eventsv1.NodeBroadcast_Portals:
 		targets = r.Sessions.Select(func(s *Session) bool { return isBackendOf(s, update.Portals.GetGroupId()) })
-	case *eventsv1.NodeBroadcast_ChatRules:
-		targets = r.Sessions.Select(isBackend)
 	case *eventsv1.NodeBroadcast_PlayerPermissions:
 		player, err := r.State.Session(ctx, update.PlayerPermissions.GetPlayerUuid())
 		if err != nil {
